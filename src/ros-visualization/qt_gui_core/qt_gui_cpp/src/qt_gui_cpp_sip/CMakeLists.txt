@@ -28,7 +28,7 @@ set(qt_gui_cpp_sip_DEPENDENT_FILES
 
 # maintain context for different named target
 set(qt_gui_cpp_sip_INCLUDE_DIRS ${qt_gui_cpp_INCLUDE_DIRS} "${CMAKE_CURRENT_SOURCE_DIR}/../../include")
-set(qt_gui_cpp_sip_LIBRARY_DIRS ${qt_gui_cpp_LIBRARY_DIRS} lib)
+set(qt_gui_cpp_sip_LIBRARY_DIRS ${qt_gui_cpp_LIBRARY_DIRS})
 set(qt_gui_cpp_sip_LDFLAGS_OTHER ${qt_gui_cpp_LDFLAGS_OTHER})
 
 ament_get_recursive_properties(deps_include_dirs deps_libraries ${pluginlib_TARGETS})
@@ -53,25 +53,32 @@ set(Python3_FIND_UNVERSIONED_NAMES FIRST)
 
 find_package(Python3 REQUIRED COMPONENTS Development)
 
-set(_qt_gui_cpp_sip_LIBRARIES
-  ${deps_libraries}
-  Python3::Python
-  qt_gui_cpp
-)
-
-# sip needs libraries to have resolved paths and cannot link to cmake targets
-foreach(_lib_name ${_qt_gui_cpp_sip_LIBRARIES})
-  if(TARGET ${_lib_name})
-    # Use a nifty cmake generator expression to resolve the target location
-    list(APPEND qt_gui_cpp_sip_LIBRARIES $<TARGET_FILE:${_lib_name}>)
-  else()
-    # This library should work as is
-    list(APPEND qt_gui_cpp_sip_LIBRARIES ${_lib_name})
-  endif()
-endforeach()
-
 find_package(python_qt_binding REQUIRED)
 include(${python_qt_binding_DIR}/sip_helper.cmake)
+
+if(sip_helper_SIP6)
+  # CMake retains transitive link interfaces and uses Python3::Module
+  # for the extension, so the host interpreter supplies the Python symbols.
+  set(qt_gui_cpp_sip_LIBRARIES qt_gui_cpp Qt5::Widgets pluginlib::pluginlib tinyxml2::tinyxml2)
+else()
+  list(APPEND qt_gui_cpp_sip_LIBRARY_DIRS lib)
+  set(_qt_gui_cpp_sip_LIBRARIES
+    ${deps_libraries}
+    Python3::Python
+    qt_gui_cpp
+  )
+
+  # Legacy SIP needs resolved paths and cannot link to CMake targets.
+  foreach(_lib_name ${_qt_gui_cpp_sip_LIBRARIES})
+    if(TARGET ${_lib_name})
+      # Use a nifty cmake generator expression to resolve the target location
+      list(APPEND qt_gui_cpp_sip_LIBRARIES $<TARGET_FILE:${_lib_name}>)
+    else()
+      # This library should work as is
+      list(APPEND qt_gui_cpp_sip_LIBRARIES ${_lib_name})
+    endif()
+  endforeach()
+endif()
 
 ament_export_dependencies(pluginlib)
 include_directories(${PROJECT_NAME} ${qt_gui_cpp_INCLUDE_DIRECTORIES} ${deps_include_dirs})
@@ -90,7 +97,15 @@ if(sip_helper_FOUND)
     DEPENDENCIES qt_gui_cpp
   )
 
-  if(APPLE)
+  if(sip_helper_SIP6)
+    if(CMAKE_INSTALL_RPATH)
+      # This module loads from the installed Python package. Link its final
+      # paths up front so repeated installs do not edit a signed Mach-O bundle.
+      set_target_properties(libqt_gui_cpp_sip PROPERTIES BUILD_WITH_INSTALL_RPATH TRUE)
+    endif()
+    install(TARGETS libqt_gui_cpp_sip LIBRARY DESTINATION ${PYTHON_INSTALL_DIR}/${PROJECT_NAME})
+    return()
+  elseif(APPLE)
     set(LIBQT_GUI_CPP_SIP_SUFFIX .so)
   elseif(WIN32)
     set(LIBQT_GUI_CPP_SIP_SUFFIX .pyd)

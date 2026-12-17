@@ -52,7 +52,7 @@ def _select_qt_binding(binding_name=None, binding_order=None):
 
     # order of default bindings can be changed here
     if platform.system() == 'Darwin':
-        DEFAULT_BINDING_ORDER = ['pyside']
+        DEFAULT_BINDING_ORDER = ['pyside', 'pyqt']
     else:
         DEFAULT_BINDING_ORDER = ['pyqt', 'pyside']
 

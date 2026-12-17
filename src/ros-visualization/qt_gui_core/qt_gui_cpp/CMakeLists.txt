@@ -95,7 +95,7 @@ if(BUILD_TESTING)
       TIMEOUT 90)
   endif()
 
-  if(TARGET qt_gui_cpp_sip)
+  if(TARGET qt_gui_cpp_sip OR TARGET libqt_gui_cpp_sip)
     ament_add_pytest_test(qt_gui_cpp_sip test/test_imports_sip.py
       APPEND_ENV PYTHONPATH=${CMAKE_CURRENT_BINARY_DIR}
       TIMEOUT 90)
