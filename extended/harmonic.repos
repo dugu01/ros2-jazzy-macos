@@ -1,0 +1,67 @@
+# Jazzy distribution cache sha256 6b0e7351ebd2afadabd37465177229cd5d5298cca16e65ef00a8a824bfad30e1
+# Harmonic collection sha256 622a3360bc609592750ae875990eb5123a37ad34b0df11d23647d612b05c84a5
+repositories:
+  gz-cmake:
+    type: git
+    url: https://github.com/gazebosim/gz-cmake.git
+    version: 7d2434628614a4e2d826f6968b9b508620210ff9
+  gz-common:
+    type: git
+    url: https://github.com/gazebosim/gz-common.git
+    version: 442a7ab4f213e435c3ca93947004216f26ec728d
+  gz-fuel-tools:
+    type: git
+    url: https://github.com/gazebosim/gz-fuel-tools.git
+    version: 8bc5aa47ef5604b0ee4414699f9e36d8c8eb1db9
+  gz-gui:
+    type: git
+    url: https://github.com/gazebosim/gz-gui.git
+    version: 8712a54b52625a62eb48a838b01f2c682723750d
+  gz-launch:
+    type: git
+    url: https://github.com/gazebosim/gz-launch.git
+    version: 82e0649317e9f845fdb37639cebf4fa44c79af84
+  gz-math:
+    type: git
+    url: https://github.com/gazebosim/gz-math.git
+    version: 19e3603712159403d1ce64af534cd21e14a1ddb7
+  gz-msgs:
+    type: git
+    url: https://github.com/gazebosim/gz-msgs.git
+    version: 292056c60b08a83b5d005e244dc3aa2c9a32a061
+  gz-physics:
+    type: git
+    url: https://github.com/gazebosim/gz-physics.git
+    version: 9f5b0f5b51c5ad3e8bf9d5081411365a3f983943
+  gz-plugin:
+    type: git
+    url: https://github.com/gazebosim/gz-plugin.git
+    version: 4fc5ab140242f3126aeb4e2e6fb578d36e04a80f
+  gz-rendering:
+    type: git
+    url: https://github.com/gazebosim/gz-rendering.git
+    version: 75563ff4c8c0bf4df4c61fcb5fea231fa1cd4bfa
+  gz-sensors:
+    type: git
+    url: https://github.com/gazebosim/gz-sensors.git
+    version: 75f34ea7553df3589e026147c7496431951ea95c
+  gz-sim:
+    type: git
+    url: https://github.com/gazebosim/gz-sim.git
+    version: 1f03fd8b5c61b68361dd5a8ea42532873eae810a
+  gz-tools:
+    type: git
+    url: https://github.com/gazebosim/gz-tools.git
+    version: 7a9e679bddcf3bfaee8852998fe2a09887c534fa
+  gz-transport:
+    type: git
+    url: https://github.com/gazebosim/gz-transport.git
+    version: a70380ad29d2c923ff5b40e078730d5451a072c0
+  gz-utils:
+    type: git
+    url: https://github.com/gazebosim/gz-utils.git
+    version: 513b36e6323b4ceb4b49d832dc7d163331e1cd11
+  sdformat:
+    type: git
+    url: https://github.com/gazebosim/sdformat.git
+    version: 97d9b0cea4a84003022d27d8d97b1def10b778ef

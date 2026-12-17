@@ -1,0 +1,185 @@
+key	rosdep_osx	robostack_osx	conda_names_found	consumers
+asio	homebrew	listed	1/1	io_context serial_driver udp_driver
+assimp	homebrew	listed	0/1	coal geometric_shapes gz_dartsim_vendor moveit_core
+assimp-dev	homebrew	listed	0/1	geometric_shapes gz_common_vendor
+benchmark	missing	listed	0/1	gz_physics_vendor gz_sim_vendor nav2_mppi_controller
+binutils	missing	empty	-	gz_launch_vendor
+boost	homebrew	listed	1/2	coal eigenpy moveit_core ompl pilz_industrial_motion_planner pinocchio slam_toolbox warehouse_ros_sqlite
+bullet	homebrew	listed	0/1	gz_dartsim_vendor gz_physics_vendor moveit_core
+catch2	homebrew	missing	-	jrl_cmakemodules
+clang	missing	missing	-	pinocchio
+clang-tidy	empty	listed	0/1	rsl
+cli11	missing	listed	0/1	ros_gz_sim
+cmake	homebrew	listed	1/1	backward_ros coal eigenpy gz_common_vendor gz_fuel_tools_vendor gz_gui_vendor gz_launch_vendor gz_msgs_vendor gz_physics_vendor gz_plugin_vendor gz_rendering_vendor gz_sensors_vendor gz_sim_vendor gz_tools_vendor gz_transport_vendor jrl_cmakemodules ompl pinocchio rmf_utils ros_industrial_cmake_boilerplate ruckig sdformat_test_files sdformat_vendor stomp
+cppcheck	homebrew	listed	1/1	ros_industrial_cmake_boilerplate
+curl	empty	listed	1/1	diagnostic_remote_logging
+cwiid	missing	missing	-	wiimote
+cwiid-dev	missing	missing	-	wiimote
+doxygen	homebrew	listed	1/2	coal eigenpy jrl_cmakemodules pinocchio rsl
+eigen	homebrew	listed	1/2	coal control_toolbox eigen_stl_containers eigenpy geometric_shapes gz_dartsim_vendor gz_physics_vendor jrl_cmakemodules kinematics_interface kinematics_interface_kdl kinematics_interface_pinocchio magnetometer_broadcaster moveit_core moveit_kinematics moveit_planners_ompl moveit_ros_occupancy_map_monitor moveit_ros_perception moveit_ros_planning moveit_ros_planning_interface moveit_ros_visualization nav2_smac_planner omni_wheel_drive_controller ompl pcl_conversions pcl_ros pinocchio robot_localization rsl slam_toolbox stomp
+ffmpeg	homebrew	listed	0/1	usb_cam
+ffmpeg-dev	missing	listed	0/1	gz_common_vendor
+fmt	homebrew	listed	1/1	control_toolbox controller_interface controller_manager generate_parameter_library gz_dartsim_vendor hardware_interface joint_limits moveit_ros_move_group moveit_ros_planning moveit_ros_warehouse moveit_setup_framework parameter_traits realtime_tools rsl transmission_interface
+geographiclib	missing	listed	0/1	gps_tools robot_localization
+git	homebrew	listed	1/1	behaviortree_cpp coal eigenpy jrl_cmakemodules osqp_vendor pinocchio rsl
+glslang-dev	missing	listed	0/1	gz_ogre_next_vendor
+glslc	missing	missing	-	gz_ogre_next_vendor
+glut	homebrew	empty	-	gz_rendering_vendor gz_sim_vendor moveit_ros_perception
+graphicsmagick	missing	listed	0/1	nav2_map_server
+gtest	homebrew	listed	0/1	ros_industrial_cmake_boilerplate stomp
+iwyu	missing	missing	-	ros_industrial_cmake_boilerplate
+lcov	missing	listed	0/1	nav2_system_tests ros_industrial_cmake_boilerplate
+libatomic	homebrew	missing	-	pal_statistics
+libbluetooth	missing	missing	-	wiimote
+libbluetooth-dev	missing	missing	-	wiimote
+libboost-date-time	missing	listed	1/1	moveit_ros_benchmarks random_numbers
+libboost-date-time-dev	missing	listed	1/1	gz_ogre_next_vendor moveit_ros_benchmarks random_numbers
+libboost-dev	missing	listed	1/1	cv_bridge filters geometric_shapes gz_dartsim_vendor gz_ogre_next_vendor moveit_ros_benchmarks pal_statistics random_numbers realtime_tools robot_localization srdfdom warehouse_ros
+libboost-filesystem	missing	listed	1/1	geometric_shapes moveit_ros_benchmarks
+libboost-filesystem-dev	missing	listed	1/1	geometric_shapes moveit_ros_benchmarks
+libboost-python	missing	listed	0/1	cv_bridge
+libboost-python-dev	missing	listed	0/1	cv_bridge jrl_cmakemodules
+libboost-random	missing	listed	1/1	random_numbers
+libboost-random-dev	missing	listed	1/1	random_numbers
+libboost-regex-dev	missing	listed	1/1	gz_dartsim_vendor
+libboost-system-dev	missing	listed	1/1	gz_dartsim_vendor
+libboost-thread	missing	listed	1/1	random_numbers
+libboost-thread-dev	missing	listed	1/1	gz_ogre_next_vendor random_numbers
+libcap-dev	missing	empty	-	realtime_tools
+libccd-dev	homebrew	listed	0/1	gz_dartsim_vendor
+libceres-dev	missing	listed	0/1	nav2_constrained_smoother slam_toolbox
+libclang-dev	missing	listed	0/1	ros_industrial_cmake_boilerplate
+libconsole-bridge-dev	homebrew	listed	1/1	srdfdom stomp
+libcurl-dev	missing	listed	1/1	gz_fuel_tools_vendor
+libdw-dev	homebrew	empty	-	backward_ros
+libexpected-dev	homebrew	listed	0/1	control_toolbox generate_parameter_library joint_trajectory_controller rsl
+libfcl	homebrew	listed	0/1	geometric_shapes
+libfcl-dev	homebrew	listed	0/1	geometric_shapes gz_dartsim_vendor moveit_core
+libflann-dev	homebrew	listed	0/1	ompl
+libfreeimage-dev	missing	listed	0/1	gz_common_vendor gz_ogre_next_vendor gz_rendering_vendor gz_sim_vendor
+libfreetype-dev	missing	listed	1/1	gz_ogre_next_vendor
+libgdal-dev	missing	listed	0/1	gz_common_vendor
+libgflags-dev	missing	listed	0/1	gz_fuel_tools_vendor gz_launch_vendor ros_gz_sim
+libglew-dev	homebrew	listed	1/1	gz_rendering_vendor gz_sim_vendor moveit_ros_perception
+libgps	missing	listed	0/1	gpsd_client
+libgts	missing	listed	1/1	gz_common_vendor
+libjsoncpp-dev	missing	listed	0/1	gz_fuel_tools_vendor
+liblapack-dev	empty	listed	1/1	slam_toolbox
+libnanoflann-dev	missing	listed	0/1	nav2_route
+liboctomap-dev	missing	listed	0/1	coal moveit_core moveit_ros_occupancy_map_monitor
+libogg	homebrew	listed	1/1	theora_image_transport
+libogre-dev	homebrew	listed	0/1	gz_rendering_vendor
+libomp-dev	homebrew	listed	1/1	moveit_planners_ompl moveit_ros_perception nav2_mppi_controller
+libopencv-dev	homebrew	listed	0/2	cv_bridge depth_image_proc image_geometry image_proc image_rotate
+libopencv-imgproc-dev	missing	listed	0/2	theora_image_transport
+libpcl-all-dev	homebrew	listed	1/4	pcl_conversions pcl_ros
+libpcl-common	homebrew	listed	0/1	pcl_conversions pcl_ros
+libpcl-features	homebrew	listed	0/1	pcl_ros
+libpcl-filters	homebrew	listed	0/1	pcl_ros
+libpcl-io	homebrew	listed	0/1	pcl_conversions pcl_ros
+libpcl-segmentation	homebrew	listed	0/1	pcl_ros
+libpcl-surface	homebrew	listed	0/1	pcl_ros
+libpoco-dev	homebrew	listed	1/1	gz_ogre_next_vendor
+libqhull	homebrew	listed	0/1	geometric_shapes
+libqt5-core	homebrew	qt6	0/1	gz_gui_vendor nav2_rviz_plugins slam_toolbox
+libqt5-gui	homebrew	qt6	0/1	nav2_rviz_plugins slam_toolbox
+libqt5-opengl	homebrew	qt6	0/1	nav2_rviz_plugins slam_toolbox
+libqt5-opengl-dev	homebrew	qt6	0/1	moveit_ros_visualization
+libqt5-qml	missing	missing	-	gz_gui_vendor
+libqt5-quick	missing	missing	-	gz_gui_vendor
+libqt5-widgets	homebrew	qt6	0/1	gz_gui_vendor nav2_rviz_plugins slam_toolbox
+libqtwidgets	missing	missing	-	rqt_gnss_skyview
+libshaderc-dev	missing	listed	0/1	gz_ogre_next_vendor
+libspnav-dev	homebrew	listed	0/2	spacenav
+libsqlite3-dev	missing	listed	0/1	behaviortree_cpp gz_transport_vendor warehouse_ros_sqlite
+libssl-dev	empty	listed	1/1	warehouse_ros
+libtheora	homebrew	listed	0/1	theora_image_transport
+liburdfdom-dev	homebrew	listed	0/1	gz_dartsim_vendor
+liburdfdom-headers-dev	homebrew	listed	0/1	sdformat_urdf
+libvulkan-dev	missing	empty	-	gz_ogre_next_vendor gz_rendering_vendor
+libwebsockets-dev	missing	missing	-	gz_launch_vendor
+libx11-dev	missing	listed	0/2	gz_ogre_next_vendor
+libx11-xcb-dev	missing	missing	-	gz_ogre_next_vendor
+libxaw	empty	listed	0/1	gz_ogre_next_vendor
+libxcb-randr0-dev	missing	missing	-	gz_ogre_next_vendor
+libxi-dev	missing	listed	0/1	gz_launch_vendor gz_rendering_vendor gz_sim_vendor
+libxml2-utils	empty	listed	1/1	sdformat_vendor
+libxmu-dev	missing	listed	0/1	gz_launch_vendor gz_rendering_vendor gz_sim_vendor
+libxrandr	empty	listed	0/1	gz_ogre_next_vendor
+libyaml-dev	missing	listed	1/1	gz_fuel_tools_vendor gz_launch_vendor
+libzip-dev	missing	listed	0/1	gz_fuel_tools_vendor
+libzmq3-dev	missing	listed	0/2	behaviortree_cpp gz_transport_vendor
+lm-sensors	missing	missing	-	diagnostic_common_diagnostics
+lz4	homebrew	listed	0/1	gz_dartsim_vendor
+matio	missing	missing	-	jrl_cmakemodules
+nanobind-dev	homebrew	listed	0/1	jrl_cmakemodules
+nlohmann-json-dev	missing	listed	0/1	nav2_route nav2_smac_planner
+opende	missing	missing	-	gz_dartsim_vendor
+opengl	empty	empty	-	gz_ogre_next_vendor moveit_ros_perception
+pkg-config	homebrew	listed	1/1	bondcpp geometric_shapes gpsd_client gz_common_vendor gz_transport_vendor jrl_cmakemodules moveit_core moveit_ros_visualization ompl ros_gz_bridge ros_gz_image ros_gz_sim theora_image_transport tracetools_image_pipeline
+protobuf-dev	homebrew	listed	0/2	gz_gui_vendor gz_msgs_vendor gz_sim_vendor gz_transport_vendor
+pybind11-dev	missing	listed	1/1	gz_sim_vendor gz_transport_vendor sdformat_vendor
+python3	homebrew	listed	1/1	coal eigenpy generate_parameter_library_py gz_msgs_vendor moveit_ros_planning_interface pinocchio
+python3-catkin-pkg	missing	listed	0/1	geodesy
+python3-coverage	missing	listed	0/1	controller_manager
+python3-deprecated	missing	listed	0/1	image_geometry
+python3-dev	missing	listed	1/1	gz_transport_vendor
+python3-filelock	missing	listed	0/1	controller_manager
+python3-graphviz	missing	missing	-	ros2controlcli
+python3-jinja2	missing	listed	0/1	generate_parameter_library_py
+python3-lxml	pip	listed	0/1	coal moveit_kinematics urdfdom_py
+python3-ntplib	missing	missing	-	diagnostic_common_diagnostics
+python3-numpy	missing	listed	1/1	coal cv_bridge eigenpy jrl_cmakemodules pinocchio tf_transformations vision_msgs_rviz_plugins
+python3-opencv	missing	listed	0/2	camera_calibration cv_bridge stereo_image_proc
+python3-packaging	missing	listed	1/1	generate_parameter_library_py joint_state_publisher
+python3-protobuf	missing	listed	0/1	gz_msgs_vendor
+python3-psutil	pip	listed	0/1	diagnostic_common_diagnostics gz_transport_vendor sdformat_vendor
+python3-pyproj	missing	listed	0/1	geodesy
+python3-pytest	pip	listed	0/1	bondpy camera_calibration diagnostic_updater generate_parameter_library_py gz_msgs_vendor gz_sim_vendor gz_transport_vendor joint_state_publisher joint_state_publisher_gui jrl_cmakemodules launch_param_builder moveit_py moveit_ros_trajectory_cache nav2_loopback_sim nav2_simple_commander ros2_controllers_test_nodes ros2controlcli rqt_controller_manager rqt_joint_trajectory_controller sdformat_vendor tf_transformations
+python3-requests	missing	listed	0/1	camera_calibration
+python3-rospkg	pip	listed	0/1	rqt_joint_trajectory_controller
+python3-scipy	pip	listed	0/1	eigenpy
+python3-semver	missing	listed	0/1	camera_calibration
+python3-setuptools	pip	listed	1/1	angles
+python3-sphinx-rtd-theme	missing	missing	-	moveit_core
+python3-transforms3d	missing	listed	0/1	nav2_loopback_sim tf_transformations
+python3-typeguard	pip	listed	0/1	generate_parameter_library_py
+python3-typing-extensions	missing	listed	0/1	jrl_cmakemodules
+python3-yaml	pip	listed	0/1	controller_manager generate_parameter_library_py gpsd_client launch_param_builder moveit_ros_trajectory_cache nav2_common urdfdom_py xacro
+python3-zmq	missing	listed	0/1	nav2_system_tests
+qml-module-qt-labs-folderlistmodel	missing	missing	-	gz_gui_vendor gz_sim_vendor
+qml-module-qt-labs-platform	missing	missing	-	gz_gui_vendor
+qml-module-qt-labs-settings	missing	missing	-	gz_gui_vendor gz_sim_vendor
+qml-module-qtcharts	missing	missing	-	gz_gui_vendor
+qml-module-qtgraphicaleffects	missing	missing	-	gz_gui_vendor gz_sim_vendor
+qml-module-qtlocation	missing	missing	-	gz_gui_vendor
+qml-module-qtpositioning	missing	missing	-	gz_gui_vendor
+qml-module-qtquick-controls	missing	missing	-	gz_gui_vendor gz_sim_vendor
+qml-module-qtquick-controls2	missing	missing	-	gz_gui_vendor gz_sim_vendor
+qml-module-qtquick-dialogs	missing	missing	-	gz_gui_vendor gz_sim_vendor
+qml-module-qtquick-extras	missing	qt6	0/1	gz_gui_vendor
+qml-module-qtquick-layouts	missing	missing	-	gz_gui_vendor gz_sim_vendor
+qml-module-qtquick-templates2	missing	missing	-	gz_gui_vendor
+qml-module-qtquick-window2	missing	missing	-	gz_gui_vendor
+qml-module-qtquick2	missing	missing	-	gz_gui_vendor gz_sim_vendor
+qt-base-dev	missing	qt6	0/1	rqt_gnss_skyview
+qtbase5-dev	homebrew	qt6	0/1	gz_gui_vendor gz_sim_vendor moveit_ros_visualization moveit_setup_assistant nav2_rviz_plugins rqt_image_view slam_toolbox
+qtdeclarative5-dev	missing	missing	-	gz_gui_vendor gz_sim_vendor
+qtquickcontrols2-5-dev	missing	missing	-	gz_gui_vendor
+range-v3	homebrew	listed	0/1	rsl
+rapidjson-dev	missing	listed	0/1	gz_ogre_next_vendor
+ruby	empty	listed	0/1	gz_tools_vendor
+sdl2	homebrew	listed	0/1	gz_ogre_next_vendor sdl2_vendor
+simde	missing	listed	0/1	jrl_cmakemodules
+spacenavd	homebrew	listed	0/1	spacenav
+suitesparse	homebrew	listed	0/2	slam_toolbox
+tbb	homebrew	listed	0/2	gz_ogre_next_vendor slam_toolbox
+texlive-latex-base	empty	missing	-	pinocchio
+tinyxml2	homebrew	listed	1/1	admittance_controller behaviortree_cpp gz_common_vendor gz_dartsim_vendor gz_fuel_tools_vendor gz_gui_vendor gz_launch_vendor gz_msgs_vendor gz_ogre_next_vendor gz_sim_vendor hardware_interface sdformat_vendor
+uuid	homebrew	empty	-	bondcpp gz_common_vendor gz_launch_vendor gz_rendering_vendor gz_sim_vendor gz_transport_vendor
+v4l-utils	missing	missing	-	usb_cam
+xsimd	missing	listed	0/1	nav2_mppi_controller
+xtensor	missing	listed	0/1	nav2_mppi_controller
+xvfb	missing	missing	-	gz_gui_vendor gz_launch_vendor gz_rendering_vendor gz_sensors_vendor gz_sim_vendor
+zlib	empty	listed	0/1	zstd_image_transport
+zziplib	homebrew	listed	0/1	gz_ogre_next_vendor

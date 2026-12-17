@@ -1,0 +1,338 @@
+# Jazzy distribution cache sha256 6b0e7351ebd2afadabd37465177229cd5d5298cca16e65ef00a8a824bfad30e1
+repositories:
+  ackermann_msgs:
+    type: git
+    url: https://github.com/ros-drivers/ackermann_msgs.git
+    version: df2fe51eb04e8bd3c0ba4f8a6ded8aea3815b660
+  actuator_msgs:
+    type: git
+    url: https://github.com/rudislabs/actuator_msgs.git
+    version: 4594004f568b81aa5222c02f4784e6be6baa81ba
+  ament_cmake_catch2:
+    type: git
+    url: https://github.com/open-rmf/ament_cmake_catch2.git
+    version: d42e48d11c4cf30cded135150305667330a477c7
+  angles:
+    type: git
+    url: https://github.com/ros/angles.git
+    version: a96224f9ab3ac51fe8fd981c1e1554528dc4345a
+  backward_ros:
+    type: git
+    url: https://github.com/pal-robotics/backward_ros.git
+    version: 3c71c9f184223f885459ad67a223eb36a5ca347f
+  behaviortree_cpp_v4:
+    type: git
+    url: https://github.com/BehaviorTree/BehaviorTree.CPP.git
+    version: 4a4d1ca18c2fba690e950ec2ef0a883c49162346
+  bond_core:
+    type: git
+    url: https://github.com/ros/bond_core.git
+    version: 8f024ddef9487916e721f688cc9339240e941a56
+  coal:
+    type: git
+    url: https://github.com/coal-library/coal.git
+    version: b768a1fac018e43ed727cd7ab252fec3fea0a09d
+  control_msgs:
+    type: git
+    url: https://github.com/ros-controls/control_msgs.git
+    version: ab911bf0746fb064b1a88a2c0d364d6b7abd477b
+  control_toolbox:
+    type: git
+    url: https://github.com/ros-controls/control_toolbox.git
+    version: 161c3c330314f7816e97174aa5acde8f16a53e61
+  cpp_polyfills:
+    type: git
+    url: https://github.com/PickNikRobotics/cpp_polyfills.git
+    version: 2122ee5317aa5c5bf276b4995be5274e3e624c92
+  diagnostics:
+    type: git
+    url: https://github.com/ros/diagnostics.git
+    version: 809c7da54886cc2cca8923125282e6a73e1fa276
+  eigen_stl_containers:
+    type: git
+    url: https://github.com/ros/eigen_stl_containers.git
+    version: 1ec35a18a1c4aed5c16c94f91e30a6fba44b1c9b
+  eigenpy:
+    type: git
+    url: https://github.com/stack-of-tasks/eigenpy.git
+    version: 579fdabd295357838e67abf9fc438a085047931e
+  filters:
+    type: git
+    url: https://github.com/ros/filters.git
+    version: ef8bad440cb65a54874dbaa8bf39b3acc2c03268
+  generate_parameter_library:
+    type: git
+    url: https://github.com/ros-tooling/generate_parameter_library.git
+    version: b7c2e005cc8d008b775042f4f477e0e51ddc5971
+  geographic_info:
+    type: git
+    url: https://github.com/ros-geographic-info/geographic_info.git
+    version: 24806adc767414eb3a34a58aefeb648ee415b09a
+  geometric_shapes:
+    type: git
+    url: https://github.com/ros-planning/geometric_shapes.git
+    version: 587583b8d7e5565701a7ec189d31a1b0ca1b615f
+  gps_umd:
+    type: git
+    url: https://github.com/swri-robotics/gps_umd.git
+    version: b1126e493ae87f0d1769c6fbfe8f1ae9f7709e62
+  gz_common_vendor:
+    type: git
+    url: https://github.com/gazebo-release/gz_common_vendor.git
+    version: 9cde321b457ad1d4e072c36ff0a851d50a1a6ca6
+  gz_dartsim_vendor:
+    type: git
+    url: https://github.com/gazebo-release/gz_dartsim_vendor.git
+    version: b8956de4c0ae0152dada98a22693f7f0e0655706
+  gz_fuel_tools_vendor:
+    type: git
+    url: https://github.com/gazebo-release/gz_fuel_tools_vendor.git
+    version: cd9a7cb58c2964aadcb46d687943be2ba309cc19
+  gz_gui_vendor:
+    type: git
+    url: https://github.com/gazebo-release/gz_gui_vendor.git
+    version: 770093be4f5427e9c4aee6227282d2136a85d036
+  gz_launch_vendor:
+    type: git
+    url: https://github.com/gazebo-release/gz_launch_vendor.git
+    version: e0427fcc5813530f7980e8bb34c8691db8b5d2fa
+  gz_msgs_vendor:
+    type: git
+    url: https://github.com/gazebo-release/gz_msgs_vendor.git
+    version: 6016bae281f2196e3522e0d2b0729eed9f4b5402
+  gz_ogre_next_vendor:
+    type: git
+    url: https://github.com/gazebo-release/gz_ogre_next_vendor.git
+    version: 3c4b98201c23ccd3f6fb00cc4937cbe490808836
+  gz_physics_vendor:
+    type: git
+    url: https://github.com/gazebo-release/gz_physics_vendor.git
+    version: 336d7665e6a33c48b39316aa90b000d3a1be15c3
+  gz_plugin_vendor:
+    type: git
+    url: https://github.com/gazebo-release/gz_plugin_vendor.git
+    version: 746e24236d23653eb72a983886f4852d36e56461
+  gz_rendering_vendor:
+    type: git
+    url: https://github.com/gazebo-release/gz_rendering_vendor.git
+    version: dda0ea90a3fa54bfd18844708d8d2eea4a76de62
+  gz_ros2_control:
+    type: git
+    url: https://github.com/ros-controls/gz_ros2_control.git
+    version: 89ca76ed20842377f879c711c756d444c5b7c20b
+  gz_sensors_vendor:
+    type: git
+    url: https://github.com/gazebo-release/gz_sensors_vendor.git
+    version: 2eb2572362bfce359156489b523c67d79d92b08f
+  gz_sim_vendor:
+    type: git
+    url: https://github.com/gazebo-release/gz_sim_vendor.git
+    version: 5e89a3914c7c506fa8b86d1f282f57807496a6b8
+  gz_tools_vendor:
+    type: git
+    url: https://github.com/gazebo-release/gz_tools_vendor.git
+    version: 192128159739e49143c2fa31d5be59c71f285ddb
+  gz_transport_vendor:
+    type: git
+    url: https://github.com/gazebo-release/gz_transport_vendor.git
+    version: 01d9b13d589d4e9f36638228ee79a4b3dd402f4c
+  image_pipeline:
+    type: git
+    url: https://github.com/ros-perception/image_pipeline.git
+    version: 6c3df3099bc7b1ec92215719215c8eefd0d3aa69
+  image_transport_plugins:
+    type: git
+    url: https://github.com/ros-perception/image_transport_plugins.git
+    version: bcc913e69d3db54b90b989c6b79c1b22d50e79c8
+  joint_state_publisher:
+    type: git
+    url: https://github.com/ros/joint_state_publisher.git
+    version: 17aa21a4d51fec04047f50ab5ec3931f59f42fab
+  joystick_drivers:
+    type: git
+    url: https://github.com/ros-drivers/joystick_drivers.git
+    version: 038a12722bac3983d7fee462ad074a8f18c7bd5f
+  jrl_cmakemodules:
+    type: git
+    url: https://github.com/jrl-umi3218/jrl-cmakemodules.git
+    version: 984234828e97557b82d30262ffa3a851b6be2383
+  kinematics_interface:
+    type: git
+    url: https://github.com/ros-controls/kinematics_interface.git
+    version: a13c2204884703fbd9967c81dfda8f8ac22857a6
+  launch_param_builder:
+    type: git
+    url: https://github.com/PickNikRobotics/launch_param_builder.git
+    version: 43a4636b4e5444bc03058802cab5b2f3ad73bfe0
+  marine_msgs:
+    type: git
+    url: https://github.com/apl-ocean-engineering/marine_msgs.git
+    version: 14bddb417a51767600e3feada3bc7fc378d0e6f9
+  moveit:
+    type: git
+    url: https://github.com/ros-planning/moveit2.git
+    version: 1ade0e9dcf50dbbbc3a984b995c786cf12736235
+  moveit_msgs:
+    type: git
+    url: https://github.com/ros-planning/moveit_msgs.git
+    version: 55f802fe3ac455123efcdba1037d3abf2c8e4dcb
+  moveit_resources:
+    type: git
+    url: https://github.com/ros-planning/moveit_resources.git
+    version: 9e3c48401260a3d225903b901ecb596ce609219f
+  nav2_minimal_turtlebot_simulation:
+    type: git
+    url: https://github.com/ros-navigation/nav2_minimal_turtlebot_simulation.git
+    version: 6b64127f0e0d677ecdaa458bce57b89119cb08ee
+  navigation2:
+    type: git
+    url: https://github.com/ros-planning/navigation2.git
+    version: 58e4019eb149ed4387938d9cd13f38659b86f754
+  object_recognition_msgs:
+    type: git
+    url: https://github.com/wg-perception/object_recognition_msgs.git
+    version: 811fb385ec4c1919dce2b30334fe9f49639073fd
+  octomap_msgs:
+    type: git
+    url: https://github.com/octomap/octomap_msgs.git
+    version: 50eece2bfc2f3163b2fb70b9157356e12d375dff
+  ompl:
+    type: git
+    url: https://github.com/ompl/ompl.git
+    version: eabb4d0f825666e4553a2ec0ecb9c7a5a33637dd
+  osqp_vendor:
+    type: git
+    url: https://github.com/moveit/osqp_vendor.git
+    version: 1ea3682dacc08bd05d301098b202e74bd6416251
+  pal_statistics:
+    type: git
+    url: https://github.com/pal-robotics/pal_statistics.git
+    version: fb01203897860844c038663b813a7ca7de7ba520
+  pcl_msgs:
+    type: git
+    url: https://github.com/ros-perception/pcl_msgs.git
+    version: 16c4174b4903982c8b031672c8cfcdd16a7430dc
+  perception_pcl:
+    type: git
+    url: https://github.com/ros-perception/perception_pcl.git
+    version: d7e4ae0755dfaf4940a9bd3d364a012d58cf73bc
+  pinocchio:
+    type: git
+    url: https://github.com/stack-of-tasks/pinocchio.git
+    version: 2ae77666e894a39127b283dcce3e2399ec19242d
+  random_numbers:
+    type: git
+    url: https://github.com/ros-planning/random_numbers.git
+    version: 4b100467d5c32cffda26efdf182cb8f2249e784c
+  realtime_tools:
+    type: git
+    url: https://github.com/ros-controls/realtime_tools.git
+    version: 7d8e6fabdf062e85e7c0ea45508ff26d124a1726
+  rmf_utils:
+    type: git
+    url: https://github.com/open-rmf/rmf_utils.git
+    version: 0887bd19828a638d5e83b5ad0c272beada770f9a
+  robot_localization:
+    type: git
+    url: https://github.com/cra-ros-pkg/robot_localization.git
+    version: fea7fc3dcad81c533121e4aa2fb1087a0565d8cc
+  ros2_control:
+    type: git
+    url: https://github.com/ros-controls/ros2_control.git
+    version: 1089078218e6fa392020dc711c46129639cef7fc
+  ros2_control_cmake:
+    type: git
+    url: https://github.com/ros-controls/ros2_control_cmake.git
+    version: 929a94a169b4a6255edf27dd19c694ca20092686
+  ros2_controllers:
+    type: git
+    url: https://github.com/ros-controls/ros2_controllers.git
+    version: bee185cbb98815116af9cfb00ff595b0b800e91a
+  ros_gz:
+    type: git
+    url: https://github.com/gazebosim/ros_gz.git
+    version: b87d7523400a695a10d47ca7b8cb5fa86d5b8d9d
+  ros_industrial_cmake_boilerplate:
+    type: git
+    url: https://github.com/ros-industrial/ros_industrial_cmake_boilerplate.git
+    version: a2029ed36c425dc4ef4530cd53b0b41735a710f3
+  rqt_image_view:
+    type: git
+    url: https://github.com/ros-visualization/rqt_image_view.git
+    version: 340d5df45100ab676b8f98caab76393bc91a3719
+  rsl:
+    type: git
+    url: https://github.com/PickNikRobotics/RSL.git
+    version: 85805a64e8a5fa216a6271ca0d757ba783cc1ae0
+  ruckig:
+    type: git
+    url: https://github.com/pantor/ruckig.git
+    version: 7de6b1035e1cad509251b31b3287d10fbcda6baf
+  sdformat_urdf:
+    type: git
+    url: https://github.com/ros/sdformat_urdf.git
+    version: 4b9e5fc3af148119cf9538c2662fca85b625d259
+  sdformat_vendor:
+    type: git
+    url: https://github.com/gazebo-release/sdformat_vendor.git
+    version: 19d78ba3dd51e3d47c3c6501b9e1480bcb54d1f4
+  simulation_interfaces:
+    type: git
+    url: https://github.com/ros-simulation/simulation_interfaces.git
+    version: a3c60ff2715dbe5e9d5cddce410d9a7ffe771960
+  slam_toolbox:
+    type: git
+    url: https://github.com/SteveMacenski/slam_toolbox.git
+    version: ec8f7635dea317b531c419f798f87d90a336f32e
+  srdfdom:
+    type: git
+    url: https://github.com/ros-planning/srdfdom.git
+    version: dc9ce7b367ed9e081cd687cf752b905744f60f8d
+  stomp:
+    type: git
+    url: https://github.com/ros-industrial/stomp.git
+    version: d6d2ed866d34f173017d775e523d9b289d80f843
+  tf_transformations:
+    type: git
+    url: https://github.com/DLu/tf_transformations.git
+    version: 457aa9be013e308e70c3f9cca04392ea2e430725
+  topic_tools:
+    type: git
+    url: https://github.com/ros-tooling/topic_tools.git
+    version: 462af78b06ad8baafc27ce09cb3dfee96421cfab
+  transport_drivers:
+    type: git
+    url: https://github.com/ros-drivers/transport_drivers.git
+    version: d3f510ce1b4be12967064d8251ebcac530921a04
+  udp_msgs:
+    type: git
+    url: https://github.com/flynneva/udp_msgs.git
+    version: 369f2e9b3f84ac7ff89014004ff9d9b754184e46
+  urdf_parser_py:
+    type: git
+    url: https://github.com/ros/urdf_parser_py.git
+    version: 9c8ab87a9c7457bd9e9851ff86c78ada161c9e7e
+  usb_cam:
+    type: git
+    url: https://github.com/ros-drivers/usb_cam.git
+    version: cb2ae6bc0a312de629f84fef933fb3e07dac1ef8
+  vision_msgs:
+    type: git
+    url: https://github.com/ros-perception/vision_msgs.git
+    version: e77fa2d97d69abaaa546592892d2d5d16cec9977
+  vision_opencv:
+    type: git
+    url: https://github.com/ros-perception/vision_opencv.git
+    version: f5b738d9694f0cee5904440d03912fc249943f8a
+  warehouse_ros:
+    type: git
+    url: https://github.com/ros-planning/warehouse_ros.git
+    version: 805e6e2fb9c5efecee5f7b0be27175cf4cf33893
+  warehouse_ros_sqlite:
+    type: git
+    url: https://github.com/ros-planning/warehouse_ros_sqlite.git
+    version: 9afa97d5ef930d76e5c358ed046cfdded435be83
+  xacro:
+    type: git
+    url: https://github.com/ros/xacro.git
+    version: 4328397b74af72791f4b15016600271c7b92f68d

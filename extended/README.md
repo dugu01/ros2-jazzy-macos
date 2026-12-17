@@ -1,0 +1,66 @@
+# Extended robotics on macOS arm64
+
+**2026-12-17.** The locks, dependency inventory, discovery checks and Darwin device probe have run. The extended source trees have yet to be fetched, compiled and tested. No overlay binary, benchmark against Ubuntu or hardware qualification is implied.
+
+## What is pinned
+
+- [jazzy.repos](jazzy.repos) locks 84 upstream ROS ecosystem repositories to Git commits. [dependencies.tsv](dependencies.tsv) lists 273 released packages, including sibling packages in each repository. The closure includes build, runtime and test dependencies. The test column repeats declared test dependencies for inspection. The 130 names supplied by [the core manifest](../ros2.repos) remain underlay requirements. No upstream ROS tree is replaced with a binary package.
+- [harmonic.repos](harmonic.repos) locks all 16 libraries in the [Gazebo Harmonic collection](https://github.com/gazebo-tooling/gazebodistro/blob/master/collection-harmonic.yaml). [harmonic.tsv](harmonic.tsv) records the release tags and corresponding Jazzy vendor packages. The three core vendors supply gz-cmake, gz-math and gz-utils. The ROS overlay includes the remaining vendors and gz_launch_vendor. Gazebo also has a separate build and test workspace because [ament_vendor](../src/ament/ament_cmake/ament_cmake_vendor_package/cmake/ament_vendor.cmake) disables nested third-party test builds upstream. Passing the vendor package tests alone cannot validate the actual simulator.
+- [providers.tsv](providers.tsv) maps each of 184 external dependency keys to its consumers. [providers.py](providers.py) compares the [rosdep macOS rules](https://github.com/ros/rosdistro/tree/751650aecd975a4cf269044e56d59471ea5c7c18/rosdep) with [RoboStack's mappings](https://github.com/RoboStack/robostack/blob/6380a6b670c6ac6432f08dfefadc8b880a05b2ff/shared/robostack.yaml). Forty-two keys lack a nonempty mapping in either source. Eight keys map to Qt 6 in RoboStack, requiring review against the project's Qt 5 ABI. An empty mapping can mean an SDK facility, a platform exception or missing porting work. The fraction counts candidate package names present in the Pixi Conda records at inspection time. It excludes pip, SDK and source builds and checks neither versions nor ABI. Treat this as triage data.
+- Resolution uses the [Jazzy distribution cache](https://repo.ros2.org/rosdistro_cache/jazzy-cache.yaml.gz), release tag versions and all 108 supplied core repository URLs. The cache and Harmonic collection hashes are in the manifests. ROS 2, Python 3 and Jazzy are selected when evaluating dependency conditions. The Gazebo environment override is unset for vendor builds. Release metadata can differ from development source declarations, especially generated packages. OMPL's upstream URL comes from its documentation stanza. Source locks exclude nested downloads, transitive system libraries and build outputs. Upstream licenses and notices stay in the checked-out trees.
+
+## Compatibility and validation matrix
+
+All ROS and Gazebo rows have unmeasured runtime performance on this port. Source references are linked for each component. Implementation notes describe work to verify or implement.
+
+| Component and upstream function | macOS work and dependencies | Build / tests | Next validation |
+|---|---|---|---|
+| [Gazebo Harmonic](https://gazebosim.org/docs/harmonic/install_osx_src/) simulation, sensors and rendering | gz-sim 8.16.0, DART, OGRE Next, Qt 5 QML, protobuf, ZeroMQ. Check OpenGL context creation, plugins and X11 dependencies on this SDK. | Pending / pending | Run a deterministic physics scene, compare step timing and camera frames. Validate GUI and server separately. |
+| [ros_gz_bridge 1.0.25](https://github.com/gazebosim/ros_gz/tree/1.0.25) transport conversion | Verify gz-msgs 10 and gz-transport 13 discovery and protobuf ABI. [Jazzy pairs with Harmonic](https://gazebosim.org/docs/harmonic/ros_installation/). | Pending / pending | Compare simulated clock, image and velocity payloads in both directions. |
+| [Navigation2 1.3.14](https://github.com/ros-navigation/navigation2/tree/1.3.14) navigation | BehaviorTree.CPP, Ceres, xtensor, xsimd. Audit SSE flags and Apple Clang vectorization. Check [route compilation](https://github.com/ros-navigation/navigation2/issues/5660) against this exact release. | Pending / pending | Run upstream system tests and compare route tracking, recovery, obstacle avoidance and controller deadlines. |
+| [SLAM Toolbox 2.8.5](https://github.com/SteveMacenski/slam_toolbox/tree/2.8.5) mapping | Ceres, SuiteSparse, Boost serialization and Qt 5 RViz plugin need a consistent ABI. | Pending / pending | Replay a fixed scan bag, compare trajectories and save/reload a pose graph. |
+| [MoveIt 2.12.4](https://github.com/moveit/moveit2/tree/2.12.4) planning and perception | OMPL, FCL, OctoMap, Boost, PCL, Python extensions and OpenGL. Check GLUT event handling and main-thread GUI work. | Pending / pending | Plan a collision-free path, verify collision rejection, Python bindings and RViz display. |
+| [ros2_control 4.50.0](https://control.ros.org/jazzy/doc/ros2_control/controller_manager/doc/userdoc.html) and controllers 4.43.1 | Audit realtime_tools and scheduler requests on Darwin. Never assume Linux FIFO priority, CPU affinity or deterministic latency. | Pending / pending | Run mock components, switch controllers, inject faults, measure missed deadlines and p99 loop jitter before physical use. |
+| [cv_bridge 4.1.0](https://github.com/ros-perception/vision_opencv/tree/4.1.0) image conversion | OpenCV C++ and Python, Boost.Python, NumPy and one CPython ABI. | Pending / pending | Check byte order, noncontiguous rows, color conversion, compressed and depth round trips. |
+| [PCL ROS 2.6.6](https://github.com/ros-perception/perception_pcl/tree/2.6.6) point clouds | PCL, Eigen, FLANN, Qhull and Boost. Check ARM vector alignment and plugin loading. | Pending / pending | Verify organized and sparse PointCloud2 round trips including NaNs, padding and transform accuracy. |
+| [Serial and UDP drivers 1.2.0](https://github.com/ros-drivers/transport_drivers/tree/1.2.0), [joysticks 3.3.0](https://github.com/ros-drivers/joystick_drivers/tree/3.3.0) | Check Asio, Darwin termios, IOKit and SDL2. Linux joystick, Bluetooth and Wii-specific backends need explicit platform handling. | Pending / pending | Validate disconnect, reconnect, flow control, baud rates and HID mapping with devices. |
+| [usb_cam 0.8.1](https://github.com/ros-drivers/usb_cam/tree/0.8.1) capture | The V4L2 backend depends on Linux interfaces. AVFoundation capture, timestamp and control mapping need engineering. | Pending / pending | With separate camera permission, validate camera calibration, formats, drops and unplug behavior. |
+| [Darwin probe](darwin_probe.mm) | New PTY pair, binary payload checks, IOKit service counts, AVFoundation discovery. No production ROS driver. | Native arm64 compiled / passed | Two local runs detailed below. Physical devices and ROS timing remain untested. |
+
+[Community macOS work](https://github.com/idesign0/ros2_macOS/tree/jazzy) and [RoboStack Jazzy patches](https://github.com/RoboStack/robostack/tree/6380a6b670c6ac6432f08dfefadc8b880a05b2ff/distros/jazzy/patch) provide useful comparisons for native builds, MPPI compiler flags, GLUT, Python module linkage and Qt. No third-party patch is applied by this overlay. Review the release, target architecture and proposed feature changes before reuse.
+
+## Reproduction
+
+Run from the project root in a clean shell after provisioning the core Pixi environment. No system install command is included. The ROS mode also requires the core underlay. The following light checks leave the release locks unchanged.
+
+```bash
+py="$PWD/.pixi/envs/default/bin/python"
+"$py" extended/overlay.py check
+"$py" extended/overlay.py check --harmonic
+"$py" extended/test_overlay.py -v
+bash extended/probe.sh
+"$py" extended/providers.py > extended/reports/current-providers.tsv
+"$py" extended/overlay.py remote
+"$py" extended/overlay.py remote --harmonic
+```
+
+The two modes use separate source, build, install, log and report paths. The top-level COLCON_IGNORE keeps recursive scans from inadvertently merging workspaces. Both scripts select their own src path explicitly. The following steps require significant disk space and further native dependency resolution. Verify the external libraries before treating any successful build as usable.
+
+```bash
+"$py" extended/overlay.py fetch --harmonic
+bash extended/build.sh harmonic
+"$py" extended/overlay.py fetch
+bash extended/build.sh ros
+```
+
+Fetch checks each released tag against its immutable commit, initializes pinned submodules for new clones and rejects unexpected entries or modifications in existing source checkouts. The build checks pins again, reports discrepancies against the released package inventory, and requests the full discovered build and test sets with BUILD_TESTING enabled. Discovery gaps set the exit status to failure while allowing independent builds to proceed. No package selection or skip list is applied. The two modes share the core Pixi tools but keep their library prefixes separate. Do not source both direct Gazebo and vendor builds at the same time.
+
+Review timestamped reports and colcon logs under `extended/` or `extended/harmonic/`. Verify test skips, blocked packages, nested libraries and timestamps of incremental test files individually. A build command alone gives no evidence of system behavior. For development after successful ROS overlay verification, activate core first and then source `extended/install/local_setup.bash` in Bash.
+
+For a deliberate metadata update, download the Jazzy cache and the Harmonic collection linked above. Run `"$py" extended/overlay.py refresh --cache jazzy-cache.yaml.gz --collection collection-harmonic.yaml`. Review both manifests and both tables, rerun the provider audit, and reconcile regression counts against changed releases before committing. This operation rewrites the lock files and never updates existing source trees.
+
+## Recorded checks
+
+The core Pixi Python 3.11 environment passed five offline lock and discovery tests. Colcon recognized all 273 extracted release manifests and all 16 Harmonic manifests fetched by pinned commit in a metadata-only run. Removing ros_gz_bridge or duplicating names caused failure as expected. This validates discovery logic only. The fetch path and build/test wrappers await a full run.
+
+On an M3 MacBook Air with macOS 27.3 and Apple Clang 21, the native probe verified 256 binary round trips per run with 256 bytes in each direction. The two successful runs measured median 27.709 and 14.667 µs, p99 62.542 and 16.333 µs, and maximum 149.125 and 28.791 µs. The first development run exposed a valid empty IOKit result with a null iterator, now handled per the SDK contract. Discovery counted five IOSerialBSDClient entries, zero USB host device matches and two visible AVFoundation cameras. Counts are process-visible metadata. No device identifiers, serial device data or camera frames were collected. PTY timing measures local software turnaround with no baud-rate pacing.

@@ -1,0 +1,17 @@
+repository	tag	vendor
+gz-cmake	gz-cmake3_3.7.0	gz_cmake_vendor
+gz-common	gz-common5_5.9.0	gz_common_vendor
+gz-fuel-tools	gz-fuel-tools9_9.1.1	gz_fuel_tools_vendor
+gz-gui	gz-gui8_8.5.0	gz_gui_vendor
+gz-launch	gz-launch7_7.1.2	gz_launch_vendor
+gz-math	gz-math7_7.7.0	gz_math_vendor
+gz-msgs	gz-msgs10_10.4.0	gz_msgs_vendor
+gz-physics	gz-physics7_7.9.0	gz_physics_vendor
+gz-plugin	gz-plugin2_2.0.4	gz_plugin_vendor
+gz-rendering	gz-rendering8_8.3.0	gz_rendering_vendor
+gz-sensors	gz-sensors8_8.4.0	gz_sensors_vendor
+gz-sim	gz-sim8_8.16.0	gz_sim_vendor
+gz-tools	gz-tools2_2.0.4	gz_tools_vendor
+gz-transport	gz-transport13_13.7.1	gz_transport_vendor
+gz-utils	gz-utils2_2.2.1	gz_utils_vendor
+sdformat	sdformat14_14.9.0	sdformat_vendor
