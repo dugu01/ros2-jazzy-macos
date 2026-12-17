@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <stdexcept>
 #include <vector>
 
 #include "rttest/rttest.h"
@@ -92,15 +93,20 @@ public:
   {
     // This call will block until rttest is finished, calling loop_callback at periodic intervals
     // specified on the command line.
-    rttest_spin(RttExecutor::loop_callback, static_cast<void *>(this));
+    const int status = rttest_spin(RttExecutor::loop_callback, static_cast<void *>(this));
 
     // Clean up state and write results after rttest has finished spinning.
     running = false;
-    rttest_write_results();
+    if (status == 0 && rttest_running()) {
+      rttest_write_results();
+    }
     if (rttest_running()) {
       rttest_finish();
     }
     rttest_ready = rttest_running();
+    if (status != 0) {
+      throw std::runtime_error("rttest failed during executor spin");
+    }
   }
 
   /// Core component of the executor. Do a little bit of work and update extra state.
@@ -119,9 +125,9 @@ public:
 
     // Retrieve rttest statistics accumulated so far and store them in the executor.
     if (rttest_get_statistics(&executor->results) >= 0) {
-      executor->results_available = true;
+      executor->results_available = rttest_get_sample_at(
+        executor->results.iteration, &executor->last_sample) == 0;
     }
-    rttest_get_sample_at(executor->results.iteration, &executor->last_sample);
     // In case this boolean wasn't set, notify that we've recently run the callback.
     executor->running = true;
     return 0;

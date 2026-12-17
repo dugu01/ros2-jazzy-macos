@@ -49,6 +49,7 @@ struct rttest_results
   double mean_latency;
   double latency_stddev;
 
+  // Darwin reports process-wide faults. Linux uses per-thread faults.
   size_t minor_pagefaults;
   size_t major_pagefaults;
 };
@@ -135,6 +136,13 @@ int rttest_spin_once(
 /// \return Error code to propagate to main
 int rttest_lock_memory();
 
+#ifdef __APPLE__
+/// Wire only the current rttest sample arrays until reinitialization or finish.
+/// This operation provides no guarantee for the rest of the process or future allocations.
+/// Returns zero on success or -1 with errno set on failure.
+int rttest_lock_sample_buffers(void);
+#endif
+
 /// \brief Prefault the stack.
 /// \param[in] stack_size The size of the stack
 /// \return Error code to propagate to main
@@ -150,7 +158,7 @@ int rttest_prefault_stack();
 int rttest_lock_and_prefault_dynamic();
 
 /// \brief Set the priority and scheduling policy for this thread (pthreads)
-/// \param[in] sched_priority The scheduling priority. Max is 99.
+/// \param[in] sched_priority The scheduling priority in the system policy range.
 /// \param[in] policy The scheduling policy (FIFO, Round Robin, etc.)
 /// \return Error code to propagate to main
 int rttest_set_sched_priority(const size_t sched_priority, const int policy);

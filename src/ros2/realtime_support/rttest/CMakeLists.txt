@@ -2,8 +2,8 @@ cmake_minimum_required(VERSION 3.5)
 
 project(rttest)
 
-if(WIN32 OR APPLE OR ANDROID)
-  message(STATUS "rttest is only supported on Linux, skipping...")
+if(WIN32 OR ANDROID OR (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin"))
+  message(STATUS "rttest requires Linux or macOS, skipping...")
   return()
 endif()
 
@@ -23,7 +23,11 @@ if(${ament_cmake_FOUND})
   find_package(Threads REQUIRED)
 
   add_library(rttest SHARED src/rttest.cpp)
-  target_link_libraries(rttest PRIVATE m stdc++ Threads::Threads)
+  if(APPLE)
+    target_link_libraries(rttest PRIVATE Threads::Threads)
+  else()
+    target_link_libraries(rttest PRIVATE m stdc++ Threads::Threads)
+  endif()
   target_include_directories(rttest PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
     "$<INSTALL_INTERFACE:include/${PROJECT_NAME}>")
@@ -81,11 +85,18 @@ else()
 
   find_package(Threads REQUIRED)
   add_library(rttest ${PROJECT_SOURCE_DIR}/src/rttest.cpp)
-  target_link_libraries(rttest m stdc++ ${CMAKE_THREAD_LIBS_INIT})
+  if(APPLE)
+    target_link_libraries(rttest Threads::Threads)
+  else()
+    target_link_libraries(rttest m stdc++ ${CMAKE_THREAD_LIBS_INIT})
+  endif()
 
-  include_directories(rttest ${PROJECT_SOURCE_DIR}/include)
+  target_include_directories(rttest PUBLIC
+    "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>"
+    "$<INSTALL_INTERFACE:${INSTALL_INCLUDE_DIR}>")
 
   install(TARGETS rttest
+    EXPORT rttestTargets
     LIBRARY DESTINATION ${INSTALL_LIB_DIR}
     ARCHIVE DESTINATION ${INSTALL_LIB_DIR}
   )
@@ -94,12 +105,19 @@ else()
     DIRECTORY include/
     DESTINATION ${INSTALL_INCLUDE_DIR})
 
-  export(PACKAGE ${PROJECT_NAME})
+  if(NOT APPLE)
+    export(PACKAGE ${PROJECT_NAME})
+  endif()
 
   set(rttest_INCLUDE_DIR ${CMAKE_INSTALL_PREFIX}/include)
   set(rttest_LIB_DIR ${CMAKE_INSTALL_PREFIX}/lib)
   set(rttest_CMAKE_DIR
     ${CMAKE_INSTALL_PREFIX}/share/${CMAKE_PROJECT_NAME}/CMake)
+  if(APPLE)
+    install(EXPORT rttestTargets
+      NAMESPACE rttest::
+      DESTINATION ${rttest_CMAKE_DIR})
+  endif()
   configure_file(${CMAKE_PROJECT_NAME}Config.cmake.in
     ${CMAKE_BINARY_DIR}/InstallFiles/${CMAKE_PROJECT_NAME}Config.cmake
     @ONLY)

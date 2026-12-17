@@ -121,7 +121,7 @@ TEST(TestApi, spin_once) {
   clock_gettime(CLOCK_MONOTONIC, &start_time);
   EXPECT_EQ(0, rttest_spin_once(test_callback, static_cast<void *>(&counter), &start_time, 0));
   // Block for longer than the update period
-  clock_nanosleep(CLOCK_MONOTONIC, 0, &update_period, NULL);
+  EXPECT_EQ(0, nanosleep(&update_period, NULL));
   EXPECT_EQ(counter, 1u);
 
   EXPECT_EQ(0, rttest_finish());
@@ -157,7 +157,7 @@ TEST(TestApi, get_statistics) {
   // Coarse-grained latency test: Insert an artificial pause before spin_once
   clock_gettime(CLOCK_MONOTONIC, &start_time);
   for (size_t i = 0; i < 50; ++i) {
-    clock_nanosleep(CLOCK_MONOTONIC, 0, &update_period, NULL);
+    EXPECT_EQ(0, nanosleep(&update_period, NULL));
     EXPECT_EQ(0, rttest_spin_once(test_callback, static_cast<void *>(&counter), &start_time, i));
   }
 

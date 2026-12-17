@@ -42,6 +42,10 @@ using TLSFAllocator = tlsf_heap_allocator<T>;
 
 int main(int argc, char * argv[])
 {
+#ifdef __APPLE__
+  // The teleop launch test observes a message before interrupting the infinite loop.
+  setbuf(stdout, nullptr);
+#endif
   // Initialization phase.
   // In the initialization phase of a realtime program, non-realtime-safe operations such as
   // allocation memory are permitted.
@@ -63,7 +67,10 @@ int main(int argc, char * argv[])
 
   // Pass the input arguments to rttest.
   // rttest will store relevant parameters and allocate buffers for data collection
-  rttest_read_args(argc, argv);
+  if (rttest_read_args(argc, argv) != 0) {
+    perror("Could not initialize rttest");
+    return 1;
+  }
 
   // Pass the input arguments to rclcpp and initialize the signal handler.
   rclcpp::init(argc, argv);
@@ -214,6 +221,20 @@ int main(int argc, char * argv[])
   auto logger_publisher_timer = controller_node->create_wall_timer(
     logger_publisher_period, logger_publish_callback);
 
+#ifdef __APPLE__
+  fprintf(
+    stderr, "Darwin soft real-time measurement: faults are process-wide. "
+    "Only the rttest sample buffers can be locked.\n");
+  if (rttest_set_thread_default_priority() != 0) {
+    perror("Could not set thread priority and policy");
+  }
+  if (rttest_prefault_stack() != 0) {
+    perror("Could not prefault the requested stack size");
+  }
+  if (rttest_lock_sample_buffers() != 0) {
+    perror("Could not lock rttest sample buffers");
+  }
+#else
   // Set the priority of this thread to the maximum safe value, and set its scheduling policy to a
   // deterministic (real-time safe) algorithm, round robin.
   if (rttest_set_sched_priority(98, SCHED_RR)) {
@@ -231,6 +252,7 @@ int main(int argc, char * argv[])
     fprintf(stderr, "Couldn't lock all cached virtual memory.\n");
     fprintf(stderr, "Pagefaults from reading pages not yet mapped into RAM will be recorded.\n");
   }
+#endif
 
   // End initialization phase
 

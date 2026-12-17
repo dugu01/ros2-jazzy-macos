@@ -22,6 +22,15 @@
 #endif
 #endif
 
+#ifdef __APPLE__
+#include <pthread.h>
+
+#include <atomic>
+#include <cerrno>
+#include <cstdio>
+#include <mutex>
+#include <system_error>
+#endif
 #include <chrono>
 #include <cmath>
 #include <memory>
@@ -80,6 +89,13 @@ public:
     uint64_to_timespec(physics_update_period_.count(), &physics_update_timespec_);
 
     // Initialize a separate high-priority thread to run the physics update loop.
+#ifdef __APPLE__
+    const int status = pthread_create(
+      &physics_update_thread_, nullptr, &PendulumMotor::physics_update_wrapper, this);
+    if (status) {
+      throw std::system_error(status, std::generic_category(), "Pendulum physics thread");
+    }
+#else
     pthread_attr_init(&thread_attr_);
     sched_param thread_param;
     thread_param.sched_priority = 90;
@@ -88,12 +104,24 @@ public:
     pthread_create(
       &physics_update_thread_, &thread_attr_,
       &pendulum_control::PendulumMotor::physics_update_wrapper, this);
+#endif
   }
+
+#ifdef __APPLE__
+  ~PendulumMotor()
+  {
+    set_done(true);
+    pthread_join(physics_update_thread_, nullptr);
+  }
+#endif
 
   /// Update the position of motor based on the command.
   // \param[in] msg Received command.
   void on_command_message(pendulum_msgs::msg::JointCommand::ConstSharedPtr msg)
   {
+#ifdef __APPLE__
+    std::lock_guard<std::mutex> lock(state_mutex_);
+#endif
     ++messages_received;
     // Assume direct, instantaneous position control
     // (It would be more realistic to simulate a motor model)
@@ -115,7 +143,14 @@ public:
   // \return The sensor message
   const pendulum_msgs::msg::JointState & get_next_sensor_message() const
   {
+#ifdef __APPLE__
+    // The single executor reads a stable snapshot while physics advances.
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    sensor_snapshot_ = sensor_message_;
+    return sensor_snapshot_;
+#else
     return sensor_message_;
+#endif
   }
 
   /// Get the status of the next message
@@ -150,6 +185,9 @@ public:
   // \return Position of the pendulum.
   double get_position() const
   {
+#ifdef __APPLE__
+    std::lock_guard<std::mutex> lock(state_mutex_);
+#endif
     return state_.position;
   }
 
@@ -157,6 +195,9 @@ public:
   // \return State of the pendulum.
   PendulumState get_state() const
   {
+#ifdef __APPLE__
+    std::lock_guard<std::mutex> lock(state_mutex_);
+#endif
     return state_;
   }
 
@@ -164,6 +205,9 @@ public:
   // \param[in] state State to set.
   void set_state(const PendulumState & state)
   {
+#ifdef __APPLE__
+    std::lock_guard<std::mutex> lock(state_mutex_);
+#endif
     state_ = state;
   }
 
@@ -171,13 +215,22 @@ public:
   // \return Properties of the pendulum.
   const PendulumProperties & get_properties() const
   {
+#ifdef __APPLE__
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    properties_snapshot_ = properties_;
+    return properties_snapshot_;
+#else
     return properties_;
+#endif
   }
 
   /// Set the properties of the pendulum.
   // \param[in] properties Properties to set.
   void set_properties(const PendulumProperties & properties)
   {
+#ifdef __APPLE__
+    std::lock_guard<std::mutex> lock(state_mutex_);
+#endif
     properties_ = properties;
   }
 
@@ -196,31 +249,60 @@ private:
   // Set kinematic and dynamic properties of the pendulum based on state inputs
   void * physics_update()
   {
+#ifdef __APPLE__
+    const int priority = sched_get_priority_max(SCHED_RR);
+    if (priority <= 0 || rttest_set_sched_priority(priority - 1, SCHED_RR) != 0) {
+      perror("Could not set physics thread priority and policy");
+    }
+    if (rttest_prefault_stack_size(64 * 1024) != 0) {
+      perror("Could not prefault physics thread stack");
+    }
+#else
     rttest_lock_and_prefault_dynamic();
+#endif
     while (!done_) {
-      state_.acceleration = GRAVITY * std::sin(state_.position - M_PI / 2.0) / properties_.length +
-        state_.torque / (properties_.mass * properties_.length * properties_.length);
-      state_.velocity += state_.acceleration * dt_;
-      state_.position += state_.velocity * dt_;
-      if (state_.position > M_PI) {
-        state_.position = M_PI;
-      } else if (state_.position < 0) {
-        state_.position = 0;
+      update_physics_state();
+      // High resolution sleep outside the state lock.
+#ifdef __APPLE__
+      timespec remaining = physics_update_timespec_;
+      while (nanosleep(&remaining, &remaining) != 0) {
+        if (errno != EINTR) {
+          perror("Pendulum physics sleep failed");
+          set_done(true);
+          return nullptr;
+        }
       }
-
-      if (std::isnan(state_.position)) {
-        throw std::runtime_error("Tried to set state to NaN in on_command_message callback");
-      }
-
-      sensor_message_.velocity = state_.velocity;
-      // Simulate a noisy sensor on position
-      sensor_message_.position = state_.position;
-
-      message_ready_ = true;
-      // high resolution sleep
+#else
       clock_nanosleep(CLOCK_MONOTONIC, 0, &physics_update_timespec_, NULL);
+#endif
     }
     return 0;
+  }
+
+  void update_physics_state()
+  {
+#ifdef __APPLE__
+    std::lock_guard<std::mutex> lock(state_mutex_);
+#endif
+    state_.acceleration = GRAVITY * std::sin(state_.position - M_PI / 2.0) / properties_.length +
+      state_.torque / (properties_.mass * properties_.length * properties_.length);
+    state_.velocity += state_.acceleration * dt_;
+    state_.position += state_.velocity * dt_;
+    if (state_.position > M_PI) {
+      state_.position = M_PI;
+    } else if (state_.position < 0) {
+      state_.position = 0;
+    }
+
+    if (std::isnan(state_.position)) {
+      throw std::runtime_error("Tried to set state to NaN in on_command_message callback");
+    }
+
+    sensor_message_.velocity = state_.velocity;
+    // Simulate a noisy sensor on position
+    sensor_message_.position = state_.position;
+
+    message_ready_ = true;
   }
 
   // motor should publish more frequently than the controller
@@ -244,11 +326,18 @@ private:
 
   std::chrono::nanoseconds physics_update_period_;
   pendulum_msgs::msg::JointState sensor_message_;
+#ifdef __APPLE__
+  mutable std::mutex state_mutex_;
+  mutable pendulum_msgs::msg::JointState sensor_snapshot_;
+  mutable PendulumProperties properties_snapshot_;
+  std::atomic<bool> message_ready_;
+  std::atomic<bool> done_;
+#else
   bool message_ready_;
   bool done_;
-
-  pthread_t physics_update_thread_;
   pthread_attr_t thread_attr_;
+#endif
+  pthread_t physics_update_thread_;
 };
 
 }  // namespace pendulum_control

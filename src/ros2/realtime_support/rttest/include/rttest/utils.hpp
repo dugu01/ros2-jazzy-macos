@@ -18,7 +18,9 @@
 #include <stdint.h>
 #include <time.h>
 
+#ifndef NSEC_PER_SEC
 #define NSEC_PER_SEC 1000000000
+#endif
 
 static inline bool timespec_gt(
   const struct timespec * t1,
@@ -36,7 +38,7 @@ static inline bool timespec_gt(
 static inline void normalize_timespec(struct timespec * t)
 {
   // TODO(jacquelinekay) improve
-  while (t->tv_nsec >= NSEC_PER_SEC) {
+  while (t->tv_nsec >= static_cast<decltype(t->tv_nsec)>(NSEC_PER_SEC)) {
     t->tv_nsec -= NSEC_PER_SEC;
     t->tv_sec++;
   }

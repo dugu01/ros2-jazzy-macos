@@ -2,8 +2,8 @@ cmake_minimum_required(VERSION 3.5)
 
 project(pendulum_control)
 
-if(APPLE OR WIN32)
-  message(STATUS "The pendulum_control demo is only supported on Linux. Package will not be built.")
+if(WIN32 OR (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin"))
+  message(STATUS "The pendulum_control demo requires Linux or macOS. Package will not be built.")
   return()
 endif()
 
@@ -21,8 +21,13 @@ endif()
 
 find_package(rclcpp REQUIRED)
 find_package(pendulum_msgs REQUIRED)
-find_package(rttest)
-find_package(tlsf_cpp)
+if(APPLE)
+  find_package(rttest REQUIRED)
+  find_package(tlsf_cpp REQUIRED)
+else()
+  find_package(rttest)
+  find_package(tlsf_cpp)
+endif()
 
 include_directories(include)
 
@@ -78,9 +83,11 @@ if(BUILD_TESTING)
     # fail this test, which requires that no actual allocation happens during
     # execution.
     set(SKIP_TEST "")
-    if(
+    # Run both launch tests on macOS for every installed RMW. A pass only
+    # validates the tested output. It does not establish allocation freedom.
+    if(NOT APPLE AND (
       ${rmw_implementation} STREQUAL "rmw_fastrtps_cpp" OR
-      ${rmw_implementation} STREQUAL "rmw_fastrtps_dynamic_cpp"
+      ${rmw_implementation} STREQUAL "rmw_fastrtps_dynamic_cpp")
     )
       set(SKIP_TEST "SKIP_TEST")
     endif()
@@ -118,7 +125,7 @@ if(BUILD_TESTING)
       WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test_pendulum__${rmw_implementation}"
       ${SKIP_TEST}
     )
-    if(TEST test_pendulum__${rmw_implementation})
+    if(NOT APPLE AND TEST test_pendulum__${rmw_implementation})
       set_tests_properties(test_pendulum__${rmw_implementation}
         PROPERTIES DEPENDS "test_pendulum__${rmw_implementation} test_pendulum__${rmw_implementation}")
     endif()
@@ -132,7 +139,7 @@ if(BUILD_TESTING)
       RMW_IMPLEMENTATION=${rmw_implementation}
       ${SKIP_TEST}
     )
-    if(TEST test_pendulum_teleop__${rmw_implementation})
+    if(NOT APPLE AND TEST test_pendulum_teleop__${rmw_implementation})
       set_tests_properties(test_pendulum_teleop__${rmw_implementation}
         PROPERTIES DEPENDS "test_pendulum_teleop__${rmw_implementation} test_pendulum_teleop__${rmw_implementation}")
     endif()
