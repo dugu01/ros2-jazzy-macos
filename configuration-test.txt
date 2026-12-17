@@ -1,0 +1,6 @@
+tlsf/tlsf arm64 active
+realtime_support/tlsf_cpp arm64 active
+rviz/rviz_ogre_vendor arm64 args=-DCMAKE_SKIP_INSTALL_RPATH:BOOL=ON;-DOGRE_ENABLE_PRECOMPILED_HEADERS:BOOL=OFF;-DCMAKE_OSX_ARCHITECTURES:STRING=arm64
+tlsf/tlsf x86_64 -- tlsf allocator does not target Windows, non-arm64 Apple targets or Android, skipping...
+realtime_support/tlsf_cpp x86_64 -- tlsf allocator does not target Windows, non-arm64 Apple targets or Android, skipping...
+rviz/rviz_ogre_vendor x86_64 args=-DCMAKE_SKIP_INSTALL_RPATH:BOOL=ON;-DOGRE_ENABLE_PRECOMPILED_HEADERS:BOOL=OFF;-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64
