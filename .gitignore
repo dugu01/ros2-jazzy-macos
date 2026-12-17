@@ -1,0 +1,12 @@
+/.tools/
+/.cache/
+/.ros/
+/.pixi/
+/build/
+/install/
+/log/
+/logs/
+/results/
+/native.log
+__pycache__/
+.DS_Store

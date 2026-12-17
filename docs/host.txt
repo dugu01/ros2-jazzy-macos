@@ -1,0 +1,40 @@
+ProductName:		macOS
+ProductVersion:		27.3
+BuildVersion:		26C62
+27.3.0 Darwin Kernel Version 27.3.0: Sat Nov 14 16:57:49 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T8122 arm64
+      Model Name: MacBook Air
+      Model Identifier: Mac15,13
+      Chip: Apple M3
+      Total Number of Cores: 8 (4 Performance and 4 Efficiency)
+      Memory: 8 GB
+      Chipset Model: Apple M3
+      Total Number of Cores: 10
+      Metal Support: Metal 4
+Filesystem      Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk3s5   228Gi   155Gi    46Gi    78%    2.8M  485M    1%   /System/Volumes/Data
+/Library/Developer/CommandLineTools
+package-id: com.apple.pkg.CLTools_Executables
+version: 27.3.0.0.1796019205
+volume: /
+location: /
+install-time: 1797421061
+27.3
+Apple clang version 21.0.0 (clang-2100.5.3.3)
+Target: arm64-apple-darwin27.3.0
+Thread model: posix
+InstalledDir: /Library/Developer/CommandLineTools/usr/bin
+System Integrity Protection status: enabled.
+/opt/local/bin/git: Mach-O 64-bit executable arm64
+git version 2.50.1
+/opt/homebrew/bin/brew: Bourne-Again shell script text executable, ASCII text
+Homebrew 7.0.21
+/opt/homebrew/bin/python3: Mach-O 64-bit executable arm64
+Python 3.14.6
+/opt/local/bin/cmake: Mach-O 64-bit executable arm64
+cmake version 3.31.7
+/opt/miniconda3/bin/conda: a /opt/miniconda3/bin/python script text executable, ASCII text
+conda 25.7.0
+.tools/pixi: Mach-O 64-bit executable arm64
+pixi 0.87.0
+.pixi/envs/default/bin/ninja: Mach-O 64-bit executable arm64
+1.13.2
