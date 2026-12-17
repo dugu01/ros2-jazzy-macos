@@ -1,0 +1,49 @@
+[workspace]
+name = "apple-ros"
+version = "0.1.0"
+channels = ["conda-forge"]
+platforms = ["osx-arm64"]
+
+[system-requirements]
+macos = "14.0"
+
+[dependencies]
+python = "3.11.*"
+cmake = ">=3.24,<4"
+ninja = "*"
+pkg-config = "*"
+git = "*"
+openssl = "*"
+asio = ">=1.18,<1.31"
+eigen = "3.*"
+tinyxml2 = "*"
+tinyxml = "*"
+yaml-cpp = "*"
+yaml = "*"
+console_bridge = "*"
+libcurl = "*"
+libsqlite = "*"
+zstd = "*"
+lz4-c = "*"
+libxml2 = "*"
+qt-main = "5.*"
+pyqt = "5.*"
+sip = "*"
+freetype = "*"
+glew = "*"
+libpng = "*"
+poco = "*"
+graphviz = "*"
+pygraphviz = "*"
+numpy = "1.*"
+pybind11 = "2.*"
+libboost-devel = "*"
+fmt = "*"
+spdlog = "*"
+uncrustify = "*"
+cppcheck = "*"
+pip = "*"
+setuptools = ">=68,<70"
+
+[tasks]
+native = "bash checks/native.sh"
