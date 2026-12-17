@@ -1,6 +1,20 @@
-// SPDX-License-Identifier: Apache-2.0
-#ifndef ROS2_TRACETOOLS_SIGNPOST_H_
-#define ROS2_TRACETOOLS_SIGNPOST_H_
+// Copyright 2026 Apple ROS contributors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+
+#ifndef SIGNPOST_H_
+#define SIGNPOST_H_
 
 #include <os/signpost.h>
 #include <pthread.h>
@@ -32,13 +46,16 @@ static os_log_t ros_signpost_log(void)
   "context_handle=%{private}p", \
   context_handle
 #define ROS_FORMAT_rcl_node_init(node_handle, rmw_handle, node_name, node_namespace, ...) \
-  "node_handle=%{private}p rmw_handle=%{private}p node_name=%{private}s node_namespace=%{private}s", \
+  "node_handle=%{private}p rmw_handle=%{private}p node_name=%{private}s " \
+  "node_namespace=%{private}s", \
   node_handle, rmw_handle, node_name, node_namespace
 #define ROS_FORMAT_rmw_publisher_init(rmw_publisher_handle, gid, ...) \
   "rmw_publisher_handle=%{private}p gid=%{private}p", \
   rmw_publisher_handle, gid
-#define ROS_FORMAT_rcl_publisher_init(publisher_handle, node_handle, rmw_publisher_handle, topic_name, queue_depth, ...) \
-  "publisher_handle=%{private}p node_handle=%{private}p rmw_publisher_handle=%{private}p topic_name=%{private}s queue_depth=%zu", \
+#define ROS_FORMAT_rcl_publisher_init( \
+  publisher_handle, node_handle, rmw_publisher_handle, topic_name, queue_depth, ...) \
+  "publisher_handle=%{private}p node_handle=%{private}p rmw_publisher_handle=%{private}p " \
+  "topic_name=%{private}s queue_depth=%zu", \
   publisher_handle, node_handle, rmw_publisher_handle, topic_name, queue_depth
 #define ROS_FORMAT_rclcpp_publish(message, ...) \
   "message=%{private}p", \
@@ -55,8 +72,10 @@ static os_log_t ros_signpost_log(void)
 #define ROS_FORMAT_rmw_subscription_init(rmw_subscription_handle, gid, ...) \
   "rmw_subscription_handle=%{private}p gid=%{private}p", \
   rmw_subscription_handle, gid
-#define ROS_FORMAT_rcl_subscription_init(subscription_handle, node_handle, rmw_subscription_handle, topic_name, queue_depth, ...) \
-  "subscription_handle=%{private}p node_handle=%{private}p rmw_subscription_handle=%{private}p topic_name=%{private}s queue_depth=%zu", \
+#define ROS_FORMAT_rcl_subscription_init( \
+  subscription_handle, node_handle, rmw_subscription_handle, topic_name, queue_depth, ...) \
+  "subscription_handle=%{private}p node_handle=%{private}p rmw_subscription_handle=%{private}p " \
+  "topic_name=%{private}s queue_depth=%zu", \
   subscription_handle, node_handle, rmw_subscription_handle, topic_name, queue_depth
 #define ROS_FORMAT_rclcpp_subscription_init(subscription_handle, subscription, ...) \
   "subscription_handle=%{private}p subscription=%{private}p", \
@@ -73,14 +92,18 @@ static os_log_t ros_signpost_log(void)
 #define ROS_FORMAT_rclcpp_take(message, ...) \
   "message=%{private}p", \
   message
-#define ROS_FORMAT_rcl_service_init(service_handle, node_handle, rmw_service_handle, service_name, ...) \
-  "service_handle=%{private}p node_handle=%{private}p rmw_service_handle=%{private}p service_name=%{private}s", \
+#define ROS_FORMAT_rcl_service_init( \
+  service_handle, node_handle, rmw_service_handle, service_name, ...) \
+  "service_handle=%{private}p node_handle=%{private}p rmw_service_handle=%{private}p " \
+  "service_name=%{private}s", \
   service_handle, node_handle, rmw_service_handle, service_name
 #define ROS_FORMAT_rclcpp_service_callback_added(service_handle, callback, ...) \
   "service_handle=%{private}p callback=%{private}p", \
   service_handle, callback
-#define ROS_FORMAT_rcl_client_init(client_handle, node_handle, rmw_client_handle, service_name, ...) \
-  "client_handle=%{private}p node_handle=%{private}p rmw_client_handle=%{private}p service_name=%{private}s", \
+#define ROS_FORMAT_rcl_client_init( \
+  client_handle, node_handle, rmw_client_handle, service_name, ...) \
+  "client_handle=%{private}p node_handle=%{private}p rmw_client_handle=%{private}p " \
+  "service_name=%{private}s", \
   client_handle, node_handle, rmw_client_handle, service_name
 #define ROS_FORMAT_rcl_timer_init(timer_handle, period, ...) \
   "timer_handle=%{private}p period=%lld", \
@@ -131,4 +154,4 @@ static os_log_t ros_signpost_log(void)
   "buffer=%{private}p", \
   buffer
 
-#endif  // ROS2_TRACETOOLS_SIGNPOST_H_
+#endif  // SIGNPOST_H_

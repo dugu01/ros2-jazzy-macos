@@ -12,10 +12,10 @@
 
   <license>BSD</license>
 
+  <url type="website">http://www.ros.org/wiki/geometry2</url>
+
   <author email="tfoote@osrfoundation.org">Tully Foote</author>
   <author>Tully Foote</author>
-
-  <url type="website">http://www.ros.org/wiki/geometry2</url>
 
   <author>Tully Foote</author>
 

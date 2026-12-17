@@ -66,8 +66,10 @@ constexpr auto USER_WRITABLE = _S_IWRITE;
 #endif
 }  // namespace permissions
 
-// Deal with binary API quirks in 64 bit MacOS.
-#if defined(__MACH__) && defined(_DARWIN_FEATURE_64_BIT_INODE)
+// Darwin uses the suffix only when both inode ABIs exist. On arm64 the
+// unsuffixed opendir and stat symbols already use 64-bit inodes.
+#if defined(__MACH__) && defined(_DARWIN_FEATURE_64_BIT_INODE) && \
+  !defined(_DARWIN_FEATURE_ONLY_64_BIT_INODE)
 #define MOCKING_UTILS_FILESYSTEM_PATCH_TARGET(scope, function) \
   (std::string(RCUTILS_STRINGIFY(function) "$INODE64") + "@" + (scope))
 #else
