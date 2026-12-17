@@ -22,7 +22,12 @@
  * places here due to a bug with LTTng. Try again when bumping to a newer LTTng-UST version once
  * this fix gets merged: https://review.lttng.org/c/lttng-ust/+/9001
  */
-#ifndef TRACETOOLS_TRACEPOINTS_EXCLUDED
+#if defined(__APPLE__) && !defined(TRACETOOLS_TRACEPOINTS_EXCLUDED)
+# include "signpost.h"
+# define _CONDITIONAL_TP(...) ROS_SIGNPOST(__VA_ARGS__)
+# define _CONDITIONAL_TP_ENABLED(event_name) os_signpost_enabled(ros_signpost_log())
+# define _CONDITIONAL_DO_TP(...) ROS_SIGNPOST(__VA_ARGS__)
+#elif !defined(TRACETOOLS_TRACEPOINTS_EXCLUDED)
 # include "tracetools/tp_call.h"
 // *INDENT-OFF*
 # define _CONDITIONAL_TP(...) \

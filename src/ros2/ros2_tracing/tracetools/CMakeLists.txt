@@ -16,7 +16,7 @@ endif()
 find_package(ament_cmake_gen_version_h REQUIRED)
 find_package(ament_cmake_ros REQUIRED)
 
-if(WIN32 OR APPLE OR ANDROID)
+if(WIN32 OR ANDROID)
   set(DISABLED_DEFAULT ON)
   set(STATUS_CHECKING_TOOL_DEFAULT OFF)
 else()
@@ -32,7 +32,7 @@ if(TRACETOOLS_DISABLED)
   set(TRACETOOLS_TRACEPOINTS_EXCLUDED TRUE)
 endif()
 
-if(NOT TRACETOOLS_TRACEPOINTS_EXCLUDED)
+if(NOT TRACETOOLS_TRACEPOINTS_EXCLUDED AND NOT APPLE)
   find_package(PkgConfig REQUIRED)
   pkg_check_modules(LTTNG REQUIRED lttng-ust)
 endif()
@@ -52,7 +52,7 @@ set(HEADERS
   include/${PROJECT_NAME}/utils.hpp
   include/${PROJECT_NAME}/visibility_control.hpp
 )
-if(NOT TRACETOOLS_TRACEPOINTS_EXCLUDED)
+if(NOT TRACETOOLS_TRACEPOINTS_EXCLUDED AND NOT APPLE)
   # We only need these if we're using LTTng
   list(APPEND SOURCES
     src/tp_call.c
@@ -68,7 +68,7 @@ else()
   # only export a target with headers when disabled
   add_library(${PROJECT_NAME} INTERFACE)
 endif()
-if(NOT TRACETOOLS_TRACEPOINTS_EXCLUDED)
+if(NOT TRACETOOLS_TRACEPOINTS_EXCLUDED AND NOT APPLE)
   target_link_libraries(${PROJECT_NAME} ${LTTNG_LIBRARIES})
 endif()
 if(NOT TRACETOOLS_DISABLED)
@@ -78,7 +78,7 @@ if(NOT TRACETOOLS_DISABLED)
   # using function pointers directly/without std::bind()
   # (the flag should not be used on Windows, but TRACETOOLS_DISABLED
   # should never be false on Windows anyway, so there is no need to check)
-  if(NOT TRACETOOLS_NO_RDYNAMIC)
+  if(NOT TRACETOOLS_NO_RDYNAMIC AND NOT APPLE)
     target_link_libraries(${PROJECT_NAME} "-rdynamic")
   endif()
   # Explicitly linking against dl for dladdr() seems to be required for RHEL
@@ -163,7 +163,7 @@ ament_export_include_directories("include/${PROJECT_NAME}")
 if(NOT TRACETOOLS_TRACEPOINTS_EXCLUDED)
   ament_export_libraries(${PROJECT_NAME} ${LTTNG_LIBRARIES})
   # Export -rdynamic for downstream packages using classic CMake variables
-  if(NOT TRACETOOLS_NO_RDYNAMIC)
+  if(NOT TRACETOOLS_NO_RDYNAMIC AND NOT APPLE)
     ament_export_link_flags("-rdynamic")
   endif()
 elseif(NOT TRACETOOLS_DISABLED)
