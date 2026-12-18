@@ -148,7 +148,10 @@ protected:
 
   virtual void unsubscribe()
   {
+    // The disconnect function refers to the filter's signal by raw pointer.
+    // onDisable() and the destructor can both unsubscribe the same display.
     subscription_callback_.disconnect();
+    subscription_callback_ = message_filters::Connection{};
     subscription_.reset();
   }
 

@@ -30,16 +30,19 @@ def main():
     with Background([sys.executable, os.path.join(HERE, 'scene.py')], env), \
             tempfile.TemporaryDirectory() as folder:
         clean = 0
+        failures = []
         for i in range(rounds):
             prefix = os.path.join(folder, f'round{i}')
             p = subprocess.run([tool, '8', prefix, '-d', os.path.join(HERE, 'data/scene.rviz')],
                                env=env, capture_output=True, text=True, timeout=120)
             clean += p.returncode == 0
+            if p.returncode:
+                failures.append(f'round {i + 1} exit {p.returncode}\n{p.stderr[-700:]}')
             if i == 0:
                 found = {f: colours(os.path.join(folder, f)) for f in sorted(os.listdir(folder))}
                 check('3D scene and image are drawn', len(found) == 2 and min(found.values()) > 40,
                       f'colours per view: {found}\n' + p.stdout + p.stderr)
-        check(f'window closes cleanly, {clean} of {rounds}', clean == rounds, '')
+        check(f'window closes cleanly, {clean} of {rounds}', clean == rounds, '\n'.join(failures))
     print(f'\n{sum(results)} of {len(results)} passed')
     return 0 if all(results) else 1
 

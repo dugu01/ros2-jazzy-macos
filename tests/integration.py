@@ -232,7 +232,11 @@ class Trial:
             with self.command('rviz2') as rviz:
                 self.metrics['opengl'] = rviz.wait_text(r'OpenGl version: ([0-9.]+)')[0]
                 rviz.wait_text('Stereo is ')
-                time.sleep(3)
+                # The OpenGL message precedes plugin construction. A service reply
+                # verifies that the RViz executor is processing its event loop.
+                params = self.run('ros2', 'param', 'list', '/rviz', '--no-daemon',
+                                  '--spin-time', '2', timeout=45)
+                require('use_sim_time' in params, 'RViz parameter service did not reply')
                 require('[ERROR]' not in rviz.output, 'RViz logged an error')
         elif case == 'rqt':
             with self.command('rqt', '--verbose', '--clear-config', '--standalone', 'rqt_graph.ros_graph.RosGraph') as rqt:
