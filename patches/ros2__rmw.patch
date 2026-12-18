@@ -1,0 +1,189 @@
+diff --git a/rmw/test/test_message_sequence.cpp b/rmw/test/test_message_sequence.cpp
+index 5ee77d79..b02eab62 100644
+--- a/rmw/test/test_message_sequence.cpp
++++ b/rmw/test/test_message_sequence.cpp
+@@ -16,7 +16,7 @@
+ 
+ #include "rcutils/allocator.h"
+ 
+-#include "./time_bomb_allocator_testing_utils.h"
++#include "./time_bomb_allocator_testing_utils.hpp"
+ #include "rmw/error_handling.h"
+ #include "rmw/message_sequence.h"
+ 
+diff --git a/rmw/test/test_names_and_types.cpp b/rmw/test/test_names_and_types.cpp
+index 0d47dbca..410bcd5e 100644
+--- a/rmw/test/test_names_and_types.cpp
++++ b/rmw/test/test_names_and_types.cpp
+@@ -15,7 +15,7 @@
+ #include "gmock/gmock.h"
+ #include "osrf_testing_tools_cpp/scope_exit.hpp"
+ 
+-#include "./time_bomb_allocator_testing_utils.h"
++#include "./time_bomb_allocator_testing_utils.hpp"
+ #include "rcutils/error_handling.h"
+ #include "rmw/error_handling.h"
+ #include "rmw/names_and_types.h"
+diff --git a/rmw/test/test_security_options.cpp b/rmw/test/test_security_options.cpp
+index 3c77a94d..ea2cb7aa 100644
+--- a/rmw/test/test_security_options.cpp
++++ b/rmw/test/test_security_options.cpp
+@@ -14,7 +14,7 @@
+ 
+ #include "gmock/gmock.h"
+ 
+-#include "./time_bomb_allocator_testing_utils.h"
++#include "./time_bomb_allocator_testing_utils.hpp"
+ #include "rmw/error_handling.h"
+ #include "rmw/security_options.h"
+ 
+diff --git a/rmw/test/test_serialized_message.cpp b/rmw/test/test_serialized_message.cpp
+index f70b42de..c270af9a 100644
+--- a/rmw/test/test_serialized_message.cpp
++++ b/rmw/test/test_serialized_message.cpp
+@@ -21,7 +21,7 @@
+ #include "rmw/error_handling.h"
+ #include "rmw/types.h"
+ 
+-#include "./time_bomb_allocator_testing_utils.h"
++#include "./time_bomb_allocator_testing_utils.hpp"
+ 
+ TEST(test_serialized_message, default_initialization) {
+   auto serialized_msg = rmw_get_zero_initialized_serialized_message();
+diff --git a/rmw/test/test_subscription_content_filter_options.cpp b/rmw/test/test_subscription_content_filter_options.cpp
+index 7cf689e5..7b9c87e3 100644
+--- a/rmw/test/test_subscription_content_filter_options.cpp
++++ b/rmw/test/test_subscription_content_filter_options.cpp
+@@ -16,7 +16,7 @@
+ 
+ #include "rcutils/strdup.h"
+ 
+-#include "./time_bomb_allocator_testing_utils.h"
++#include "./time_bomb_allocator_testing_utils.hpp"
+ #include "rmw/error_handling.h"
+ #include "rmw/subscription_content_filter_options.h"
+ 
+diff --git a/rmw/test/test_topic_endpoint_info.cpp b/rmw/test/test_topic_endpoint_info.cpp
+index 2a3603d3..7937069e 100644
+--- a/rmw/test/test_topic_endpoint_info.cpp
++++ b/rmw/test/test_topic_endpoint_info.cpp
+@@ -12,6 +12,8 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ 
++#include <new>
++
+ #include "gmock/gmock.h"
+ #include "osrf_testing_tools_cpp/scope_exit.hpp"
+ #include "rcutils/allocator.h"
+@@ -24,6 +26,9 @@ char * get_mallocd_string(const char * s)
+ {
+   size_t size = strlen(s) + 1;
+   char * c = reinterpret_cast<char *>(malloc(size));
++  if (!c) {
++    throw std::bad_alloc();
++  }
+   memcpy(c, s, size);
+   return c;
+ }
+diff --git a/rmw/test/time_bomb_allocator_testing_utils.h b/rmw/test/time_bomb_allocator_testing_utils.hpp
+similarity index 74%
+rename from rmw/test/time_bomb_allocator_testing_utils.h
+rename to rmw/test/time_bomb_allocator_testing_utils.hpp
+index 61d402cc..6bae9e77 100644
+--- a/rmw/test/time_bomb_allocator_testing_utils.h
++++ b/rmw/test/time_bomb_allocator_testing_utils.hpp
+@@ -12,8 +12,8 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ 
+-#ifndef TIME_BOMB_ALLOCATOR_TESTING_UTILS_H_
+-#define TIME_BOMB_ALLOCATOR_TESTING_UTILS_H_
++#ifndef TIME_BOMB_ALLOCATOR_TESTING_UTILS_HPP_
++#define TIME_BOMB_ALLOCATOR_TESTING_UTILS_HPP_
+ 
+ #ifdef __cplusplus
+ extern "C"
+@@ -36,8 +36,8 @@ typedef struct __time_bomb_allocator_state
+ static void *
+ time_bomb_malloc(size_t size, void * state)
+ {
+-  if (((__time_bomb_allocator_state *)state)->malloc_count_until_failure >= 0 &&
+-    ((__time_bomb_allocator_state *)state)->malloc_count_until_failure-- == 0)
++  if (static_cast<__time_bomb_allocator_state *>(state)->malloc_count_until_failure >= 0 &&
++    static_cast<__time_bomb_allocator_state *>(state)->malloc_count_until_failure-- == 0)
+   {
+     printf("Malloc time bomb countdown reached 0, returning nullptr\n");
+     return nullptr;
+@@ -48,8 +48,8 @@ time_bomb_malloc(size_t size, void * state)
+ static void *
+ time_bomb_realloc(void * pointer, size_t size, void * state)
+ {
+-  if (((__time_bomb_allocator_state *)state)->realloc_count_until_failure >= 0 &&
+-    ((__time_bomb_allocator_state *)state)->realloc_count_until_failure-- == 0)
++  if (static_cast<__time_bomb_allocator_state *>(state)->realloc_count_until_failure >= 0 &&
++    static_cast<__time_bomb_allocator_state *>(state)->realloc_count_until_failure-- == 0)
+   {
+     printf("Realloc time bomb countdown reached 0, returning nullptr\n");
+     return nullptr;
+@@ -61,8 +61,8 @@ time_bomb_realloc(void * pointer, size_t size, void * state)
+ static void
+ time_bomb_free(void * pointer, void * state)
+ {
+-  if (((__time_bomb_allocator_state *)state)->free_count_until_failure >= 0 &&
+-    ((__time_bomb_allocator_state *)state)->free_count_until_failure-- == 0)
++  if (static_cast<__time_bomb_allocator_state *>(state)->free_count_until_failure >= 0 &&
++    static_cast<__time_bomb_allocator_state *>(state)->free_count_until_failure-- == 0)
+   {
+     printf("Free time bomb countdown reached 0, not freeing memory\n");
+     return;
+@@ -73,8 +73,8 @@ time_bomb_free(void * pointer, void * state)
+ static void *
+ time_bomb_calloc(size_t number_of_elements, size_t size_of_element, void * state)
+ {
+-  if (((__time_bomb_allocator_state *)state)->calloc_count_until_failure >= 0 &&
+-    ((__time_bomb_allocator_state *)state)->calloc_count_until_failure-- == 0)
++  if (static_cast<__time_bomb_allocator_state *>(state)->calloc_count_until_failure >= 0 &&
++    static_cast<__time_bomb_allocator_state *>(state)->calloc_count_until_failure-- == 0)
+   {
+     printf("Calloc time bomb countdown reached 0, returning nullptr\n");
+     return nullptr;
+@@ -118,29 +118,33 @@ get_time_bomb_allocator(void)
+ static inline void
+ set_time_bomb_allocator_malloc_count(rcutils_allocator_t & time_bomb_allocator, int count)
+ {
+-  ((__time_bomb_allocator_state *)time_bomb_allocator.state)->malloc_count_until_failure = count;
++  auto * state = static_cast<__time_bomb_allocator_state *>(time_bomb_allocator.state);
++  state->malloc_count_until_failure = count;
+ }
+ 
+ static inline void
+ set_time_bomb_allocator_realloc_count(rcutils_allocator_t & time_bomb_allocator, int count)
+ {
+-  ((__time_bomb_allocator_state *)time_bomb_allocator.state)->realloc_count_until_failure = count;
++  auto * state = static_cast<__time_bomb_allocator_state *>(time_bomb_allocator.state);
++  state->realloc_count_until_failure = count;
+ }
+ 
+ static inline void
+ set_time_bomb_allocator_free_count(rcutils_allocator_t & time_bomb_allocator, int count)
+ {
+-  ((__time_bomb_allocator_state *)time_bomb_allocator.state)->free_count_until_failure = count;
++  auto * state = static_cast<__time_bomb_allocator_state *>(time_bomb_allocator.state);
++  state->free_count_until_failure = count;
+ }
+ 
+ static inline void
+ set_time_bomb_allocator_calloc_count(rcutils_allocator_t & time_bomb_allocator, int count)
+ {
+-  ((__time_bomb_allocator_state *)time_bomb_allocator.state)->calloc_count_until_failure = count;
++  auto * state = static_cast<__time_bomb_allocator_state *>(time_bomb_allocator.state);
++  state->calloc_count_until_failure = count;
+ }
+ 
+ #ifdef __cplusplus
+ }
+ #endif
+ 
+-#endif  // TIME_BOMB_ALLOCATOR_TESTING_UTILS_H_
++#endif  // TIME_BOMB_ALLOCATOR_TESTING_UTILS_HPP_

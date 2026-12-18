@@ -1,0 +1,106 @@
+diff --git a/rosidl_adapter/rosidl_adapter/resource/__init__.py b/rosidl_adapter/rosidl_adapter/resource/__init__.py
+index b629021a..5cf2059c 100644
+--- a/rosidl_adapter/rosidl_adapter/resource/__init__.py
++++ b/rosidl_adapter/rosidl_adapter/resource/__init__.py
+@@ -91,7 +91,6 @@ def evaluate_template(template_name, data):
+ 
+ 
+ def _evaluate_template(template_name, **kwargs):
+-    global _interpreter
+     template_path = os.path.join(os.path.dirname(__file__), template_name)
+     with open(template_path, 'r') as h:
+         _interpreter.invoke(
+diff --git a/rosidl_pycommon/rosidl_pycommon/__init__.py b/rosidl_pycommon/rosidl_pycommon/__init__.py
+index 36d88711..71f55427 100644
+--- a/rosidl_pycommon/rosidl_pycommon/__init__.py
++++ b/rosidl_pycommon/rosidl_pycommon/__init__.py
+@@ -132,7 +132,6 @@ template_prefix_path = []
+ 
+ 
+ def get_template_path(template_name):
+-    global template_prefix_path
+     for basepath in template_prefix_path:
+         template_path = basepath / template_name
+         if template_path.exists():
+@@ -153,7 +152,6 @@ def expand_template(
+         template_basepath = template_name.parent
+         template_name = template_name.name
+ 
+-    global template_prefix_path
+     template_prefix_path.append(template_basepath)
+     template_path = get_template_path(template_name)
+ 
+@@ -231,7 +229,6 @@ def _add_helper_functions(data):
+ 
+ 
+ def _expand_template(template_name, **kwargs):
+-    global interpreter
+     template_path = get_template_path(template_name)
+     _add_helper_functions(kwargs)
+     with template_path.open('r') as h:
+diff --git a/rosidl_runtime_c/test/test_primitives_sequence_functions.cpp b/rosidl_runtime_c/test/test_primitives_sequence_functions.cpp
+index 6c0bbc32..0838187b 100644
+--- a/rosidl_runtime_c/test/test_primitives_sequence_functions.cpp
++++ b/rosidl_runtime_c/test/test_primitives_sequence_functions.cpp
+@@ -85,7 +85,7 @@
+  \
+   TEST(primitives_sequence_functions, test_ ## STRUCT_NAME ## _copy) \
+   { \
+-    rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence input, output; \
++    rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence input{}, output{}; \
+     EXPECT_FALSE(rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence__copy(nullptr, nullptr)); \
+     EXPECT_FALSE(rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence__copy(nullptr, &output)); \
+     EXPECT_FALSE(rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence__copy(&input, nullptr)); \
+@@ -108,7 +108,7 @@
+       EXPECT_FALSE( \
+         rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence__init(&sequence, overflow_size)); \
+     } \
+-    rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence input, output; \
++    rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence input{}, output{}; \
+     EXPECT_TRUE(rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence__init(&input, 1u)); \
+     EXPECT_TRUE(rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence__init(&output, 0u)); \
+     if (overflow_size > 0u) { \
+diff --git a/rosidl_runtime_c/test/test_string_functions.cpp b/rosidl_runtime_c/test/test_string_functions.cpp
+index f3da91c5..775a271a 100644
+--- a/rosidl_runtime_c/test/test_string_functions.cpp
++++ b/rosidl_runtime_c/test/test_string_functions.cpp
+@@ -143,7 +143,7 @@ TEST(string_functions, equality_comparison) {
+ }
+ 
+ TEST(string_functions, copy) {
+-  rosidl_runtime_c__String input, output;
++  rosidl_runtime_c__String input{}, output{};
+ 
+   EXPECT_FALSE(rosidl_runtime_c__String__copy(nullptr, nullptr));
+   EXPECT_FALSE(rosidl_runtime_c__String__copy(&input, nullptr));
+@@ -236,7 +236,7 @@ TEST(string_functions, sequence_equality_comparison) {
+ }
+ 
+ TEST(string_functions, copy_sequence) {
+-  rosidl_runtime_c__String__Sequence input, output;
++  rosidl_runtime_c__String__Sequence input{}, output{};
+ 
+   EXPECT_FALSE(rosidl_runtime_c__String__Sequence__copy(nullptr, nullptr));
+   EXPECT_FALSE(rosidl_runtime_c__String__Sequence__copy(&input, nullptr));
+diff --git a/rosidl_runtime_c/test/test_u16string_functions.cpp b/rosidl_runtime_c/test/test_u16string_functions.cpp
+index f4408804..c3440c07 100644
+--- a/rosidl_runtime_c/test/test_u16string_functions.cpp
++++ b/rosidl_runtime_c/test/test_u16string_functions.cpp
+@@ -175,7 +175,7 @@ TEST(u16string_functions, equality_comparison) {
+ }
+ 
+ TEST(u16string_functions, copy) {
+-  rosidl_runtime_c__U16String input, output;
++  rosidl_runtime_c__U16String input{}, output{};
+ 
+   EXPECT_FALSE(rosidl_runtime_c__U16String__copy(nullptr, nullptr));
+   EXPECT_FALSE(rosidl_runtime_c__U16String__copy(&input, nullptr));
+@@ -275,7 +275,7 @@ TEST(u16string_functions, sequence_equality_comparison) {
+ }
+ 
+ TEST(u16string_functions, copy_sequence) {
+-  rosidl_runtime_c__U16String__Sequence input, output;
++  rosidl_runtime_c__U16String__Sequence input{}, output{};
+ 
+   EXPECT_FALSE(rosidl_runtime_c__U16String__Sequence__copy(nullptr, nullptr));
+   EXPECT_FALSE(rosidl_runtime_c__U16String__Sequence__copy(&input, nullptr));

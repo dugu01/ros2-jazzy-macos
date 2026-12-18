@@ -1,0 +1,81 @@
+diff --git a/rmw_dds_common/test/allocator_testing_utils.h b/rmw_dds_common/test/allocator_testing_utils.hpp
+similarity index 82%
+rename from rmw_dds_common/test/allocator_testing_utils.h
+rename to rmw_dds_common/test/allocator_testing_utils.hpp
+index 786b2f79..83b561b2 100644
+--- a/rmw_dds_common/test/allocator_testing_utils.h
++++ b/rmw_dds_common/test/allocator_testing_utils.hpp
+@@ -12,8 +12,8 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ 
+-#ifndef ALLOCATOR_TESTING_UTILS_H_
+-#define ALLOCATOR_TESTING_UTILS_H_
++#ifndef ALLOCATOR_TESTING_UTILS_HPP_
++#define ALLOCATOR_TESTING_UTILS_HPP_
+ 
+ #ifdef __cplusplus
+ extern "C"
+@@ -32,7 +32,7 @@ typedef struct __failing_allocator_state
+ void *
+ failing_malloc(size_t size, void * state)
+ {
+-  if (((__failing_allocator_state *)state)->is_failing) {
++  if (static_cast<__failing_allocator_state *>(state)->is_failing) {
+     return nullptr;
+   }
+   return rcutils_get_default_allocator().allocate(size, rcutils_get_default_allocator().state);
+@@ -41,7 +41,7 @@ failing_malloc(size_t size, void * state)
+ void *
+ failing_realloc(void * pointer, size_t size, void * state)
+ {
+-  if (((__failing_allocator_state *)state)->is_failing) {
++  if (static_cast<__failing_allocator_state *>(state)->is_failing) {
+     return nullptr;
+   }
+   return rcutils_get_default_allocator().reallocate(
+@@ -51,7 +51,7 @@ failing_realloc(void * pointer, size_t size, void * state)
+ void
+ failing_free(void * pointer, void * state)
+ {
+-  if (((__failing_allocator_state *)state)->is_failing) {
++  if (static_cast<__failing_allocator_state *>(state)->is_failing) {
+     return;
+   }
+   rcutils_get_default_allocator().deallocate(pointer, rcutils_get_default_allocator().state);
+@@ -60,7 +60,7 @@ failing_free(void * pointer, void * state)
+ void *
+ failing_calloc(size_t number_of_elements, size_t size_of_element, void * state)
+ {
+-  if (((__failing_allocator_state *)state)->is_failing) {
++  if (static_cast<__failing_allocator_state *>(state)->is_failing) {
+     return nullptr;
+   }
+   return rcutils_get_default_allocator().zero_allocate(
+@@ -84,11 +84,11 @@ get_failing_allocator(void)
+ static inline void
+ set_failing_allocator_is_failing(rcutils_allocator_t & failing_allocator, bool state)
+ {
+-  ((__failing_allocator_state *)failing_allocator.state)->is_failing = state;
++  static_cast<__failing_allocator_state *>(failing_allocator.state)->is_failing = state;
+ }
+ 
+ #ifdef __cplusplus
+ }
+ #endif
+ 
+-#endif  // ALLOCATOR_TESTING_UTILS_H_
++#endif  // ALLOCATOR_TESTING_UTILS_HPP_
+diff --git a/rmw_dds_common/test/test_graph_cache.cpp b/rmw_dds_common/test/test_graph_cache.cpp
+index c9927ad3..26472adf 100644
+--- a/rmw_dds_common/test/test_graph_cache.cpp
++++ b/rmw_dds_common/test/test_graph_cache.cpp
+@@ -27,7 +27,7 @@
+ #include "rmw/qos_profiles.h"
+ #include "rmw/topic_endpoint_info.h"
+ #include "rmw/topic_endpoint_info_array.h"
+-#include "./allocator_testing_utils.h"
++#include "./allocator_testing_utils.hpp"
+ 
+ #include "rmw_dds_common/gid_utils.hpp"
+ #include "rmw_dds_common/graph_cache.hpp"

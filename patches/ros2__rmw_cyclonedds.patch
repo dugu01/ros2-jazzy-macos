@@ -1,0 +1,24 @@
+diff --git a/rmw_cyclonedds_cpp/src/rmw_node.cpp b/rmw_cyclonedds_cpp/src/rmw_node.cpp
+index 0b4053cc..b6876bb8 100644
+--- a/rmw_cyclonedds_cpp/src/rmw_node.cpp
++++ b/rmw_cyclonedds_cpp/src/rmw_node.cpp
+@@ -1231,6 +1231,19 @@ static bool check_create_domain(dds_domainid_t did, rmw_discovery_options_t * di
+     const char * get_env_error;
+     const char * config_from_env;
+     if ((get_env_error = rcutils_get_env("CYCLONEDDS_URI", &config_from_env)) == nullptr) {
++#ifdef __APPLE__
++      // On Darwin a non-loopback interface can prevent local peer discovery
++      // and delivery of the unicast receive thread's shutdown packet.
++      // Preserve external interfaces for static peers and user profiles.
++      if (add_localhost_as_static_peer && discovery_options->static_peers_count == 0 &&
++        config_from_env[0] == '\0')
++      {
++        config +=
++          "<CycloneDDS><Domain><General><Interfaces>"
++          "<NetworkInterface name=\"lo0\"/>"
++          "</Interfaces></General></Domain></CycloneDDS>";
++      }
++#endif
+       config += std::string(config_from_env);
+     } else {
+       RCUTILS_LOG_ERROR_NAMED(

@@ -1,0 +1,396 @@
+diff --git a/rcl/test/rcl/allocator_testing_utils.h b/rcl/test/rcl/allocator_testing_utils.hpp
+similarity index 81%
+rename from rcl/test/rcl/allocator_testing_utils.h
+rename to rcl/test/rcl/allocator_testing_utils.hpp
+index f3a0d7fc..5f2bea6b 100644
+--- a/rcl/test/rcl/allocator_testing_utils.h
++++ b/rcl/test/rcl/allocator_testing_utils.hpp
+@@ -12,8 +12,8 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ 
+-#ifndef RCL__ALLOCATOR_TESTING_UTILS_H_
+-#define RCL__ALLOCATOR_TESTING_UTILS_H_
++#ifndef RCL__ALLOCATOR_TESTING_UTILS_HPP_
++#define RCL__ALLOCATOR_TESTING_UTILS_HPP_
+ 
+ #ifdef __cplusplus
+ extern "C"
+@@ -32,7 +32,7 @@ typedef struct __failing_allocator_state
+ void *
+ failing_malloc(size_t size, void * state)
+ {
+-  if (((__failing_allocator_state *)state)->is_failing) {
++  if (static_cast<__failing_allocator_state *>(state)->is_failing) {
+     return nullptr;
+   }
+   return rcutils_get_default_allocator().allocate(size, rcutils_get_default_allocator().state);
+@@ -41,7 +41,7 @@ failing_malloc(size_t size, void * state)
+ void *
+ failing_realloc(void * pointer, size_t size, void * state)
+ {
+-  if (((__failing_allocator_state *)state)->is_failing) {
++  if (static_cast<__failing_allocator_state *>(state)->is_failing) {
+     return nullptr;
+   }
+   return rcutils_get_default_allocator().reallocate(
+@@ -51,7 +51,7 @@ failing_realloc(void * pointer, size_t size, void * state)
+ void
+ failing_free(void * pointer, void * state)
+ {
+-  if (((__failing_allocator_state *)state)->is_failing) {
++  if (static_cast<__failing_allocator_state *>(state)->is_failing) {
+     return;
+   }
+   rcutils_get_default_allocator().deallocate(pointer, rcutils_get_default_allocator().state);
+@@ -60,7 +60,7 @@ failing_free(void * pointer, void * state)
+ void *
+ failing_calloc(size_t number_of_elements, size_t size_of_element, void * state)
+ {
+-  if (((__failing_allocator_state *)state)->is_failing) {
++  if (static_cast<__failing_allocator_state *>(state)->is_failing) {
+     return nullptr;
+   }
+   return rcutils_get_default_allocator().zero_allocate(
+@@ -84,7 +84,7 @@ get_failing_allocator(void)
+ static inline void
+ set_failing_allocator_is_failing(rcutils_allocator_t & failing_allocator, bool state)
+ {
+-  ((__failing_allocator_state *)failing_allocator.state)->is_failing = state;
++  static_cast<__failing_allocator_state *>(failing_allocator.state)->is_failing = state;
+ }
+ 
+ typedef struct time_bomb_allocator_state
+@@ -94,7 +94,7 @@ typedef struct time_bomb_allocator_state
+ 
+ static void * time_bomb_malloc(size_t size, void * state)
+ {
+-  time_bomb_allocator_state * time_bomb_state = (time_bomb_allocator_state *)state;
++  auto * time_bomb_state = static_cast<time_bomb_allocator_state *>(state);
+   if (time_bomb_state->count_until_failure >= 0 &&
+     time_bomb_state->count_until_failure-- == 0)
+   {
+@@ -106,7 +106,7 @@ static void * time_bomb_malloc(size_t size, void * state)
+ static void *
+ time_bomb_realloc(void * pointer, size_t size, void * state)
+ {
+-  time_bomb_allocator_state * time_bomb_state = (time_bomb_allocator_state *)state;
++  auto * time_bomb_state = static_cast<time_bomb_allocator_state *>(state);
+   if (time_bomb_state->count_until_failure >= 0 &&
+     time_bomb_state->count_until_failure-- == 0)
+   {
+@@ -119,7 +119,7 @@ time_bomb_realloc(void * pointer, size_t size, void * state)
+ static void
+ time_bomb_free(void * pointer, void * state)
+ {
+-  time_bomb_allocator_state * time_bomb_state = (time_bomb_allocator_state *)state;
++  auto * time_bomb_state = static_cast<time_bomb_allocator_state *>(state);
+   if (time_bomb_state->count_until_failure >= 0 &&
+     time_bomb_state->count_until_failure-- == 0)
+   {
+@@ -131,7 +131,7 @@ time_bomb_free(void * pointer, void * state)
+ static void *
+ time_bomb_calloc(size_t number_of_elements, size_t size_of_element, void * state)
+ {
+-  time_bomb_allocator_state * time_bomb_state = (time_bomb_allocator_state *)state;
++  auto * time_bomb_state = static_cast<time_bomb_allocator_state *>(state);
+   if (time_bomb_state->count_until_failure >= 0 &&
+     time_bomb_state->count_until_failure-- == 0)
+   {
+@@ -158,11 +158,12 @@ get_time_bombed_allocator(void)
+ static inline void
+ set_time_bombed_allocator_count(rcutils_allocator_t & time_bombed_allocator, int count)
+ {
+-  ((time_bomb_allocator_state *)time_bombed_allocator.state)->count_until_failure = count;
++  auto * state = static_cast<time_bomb_allocator_state *>(time_bombed_allocator.state);
++  state->count_until_failure = count;
+ }
+ 
+ #ifdef __cplusplus
+ }
+ #endif
+ 
+-#endif  // RCL__ALLOCATOR_TESTING_UTILS_H_
++#endif  // RCL__ALLOCATOR_TESTING_UTILS_HPP_
+diff --git a/rcl/test/rcl/test_arguments.cpp b/rcl/test/rcl/test_arguments.cpp
+index 3d944f51..6673d742 100644
+--- a/rcl/test/rcl/test_arguments.cpp
++++ b/rcl/test/rcl/test_arguments.cpp
+@@ -28,7 +28,7 @@
+ 
+ #include "rcutils/testing/fault_injection.h"
+ 
+-#include "./allocator_testing_utils.h"
++#include "./allocator_testing_utils.hpp"
+ #include "./arguments_impl.h"
+ 
+ class TestArgumentsFixture : public ::testing::Test
+diff --git a/rcl/test/rcl/test_expand_topic_name.cpp b/rcl/test/rcl/test_expand_topic_name.cpp
+index 8ec900a9..0b635634 100644
+--- a/rcl/test/rcl/test_expand_topic_name.cpp
++++ b/rcl/test/rcl/test_expand_topic_name.cpp
+@@ -29,7 +29,7 @@
+ #include "rmw/validate_namespace.h"
+ #include "rmw/validate_node_name.h"
+ 
+-#include "./allocator_testing_utils.h"
++#include "./allocator_testing_utils.hpp"
+ #include "../mocking_utils/patch.hpp"
+ 
+ using namespace std::string_literals;
+diff --git a/rcl/test/rcl/test_init.cpp b/rcl/test/rcl/test_init.cpp
+index 6ac629eb..aa160da5 100644
+--- a/rcl/test/rcl/test_init.cpp
++++ b/rcl/test/rcl/test_init.cpp
+@@ -27,7 +27,7 @@
+ 
+ #include "rmw/rmw.h"
+ 
+-#include "./allocator_testing_utils.h"
++#include "./allocator_testing_utils.hpp"
+ #include "../mocking_utils/patch.hpp"
+ #include "../src/rcl/init_options_impl.h"
+ 
+diff --git a/rcl/test/rcl/test_log_level.cpp b/rcl/test/rcl/test_log_level.cpp
+index 80054375..82e5844f 100644
+--- a/rcl/test/rcl/test_log_level.cpp
++++ b/rcl/test/rcl/test_log_level.cpp
+@@ -21,7 +21,7 @@
+ #include "rcutils/logging.h"
+ 
+ #include "./arg_macros.hpp"
+-#include "./allocator_testing_utils.h"
++#include "./allocator_testing_utils.hpp"
+ #include "../mocking_utils/patch.hpp"
+ 
+ int setup_and_parse_log_level_args(const char * log_level_string)
+diff --git a/rcl/test/rcl/test_network_flow_endpoints.cpp b/rcl/test/rcl/test_network_flow_endpoints.cpp
+index 857a4516..ef4e5abc 100644
+--- a/rcl/test/rcl/test_network_flow_endpoints.cpp
++++ b/rcl/test/rcl/test_network_flow_endpoints.cpp
+@@ -23,7 +23,7 @@
+ #include "rcl/subscription.h"
+ #include "test_msgs/msg/basic_types.h"
+ 
+-#include "./allocator_testing_utils.h"
++#include "./allocator_testing_utils.hpp"
+ #include "../mocking_utils/patch.hpp"
+ 
+ class TestNetworkFlowEndpointsNode : public ::testing::Test
+diff --git a/rcl/test/rcl/test_remap.cpp b/rcl/test/rcl/test_remap.cpp
+index 90b70154..5ae25486 100644
+--- a/rcl/test/rcl/test_remap.cpp
++++ b/rcl/test/rcl/test_remap.cpp
+@@ -19,7 +19,7 @@
+ #include "rcl/remap.h"
+ #include "rcl/error_handling.h"
+ 
+-#include "./allocator_testing_utils.h"
++#include "./allocator_testing_utils.hpp"
+ #include "./arg_macros.hpp"
+ #include "./arguments_impl.h"
+ 
+diff --git a/rcl/test/rcl/test_security.cpp b/rcl/test/rcl/test_security.cpp
+index 7eca4c56..d55ad175 100644
+--- a/rcl/test/rcl/test_security.cpp
++++ b/rcl/test/rcl/test_security.cpp
+@@ -30,7 +30,7 @@
+ 
+ #include "osrf_testing_tools_cpp/scope_exit.hpp"
+ 
+-#include "./allocator_testing_utils.h"
++#include "./allocator_testing_utils.hpp"
+ #include "../mocking_utils/patch.hpp"
+ 
+ #define TEST_SECURITY_DIRECTORY_RESOURCES_DIR_NAME "/test_security_directory"
+diff --git a/rcl/test/rcl/test_service.cpp b/rcl/test/rcl/test_service.cpp
+index 0d637c74..92c0e889 100644
+--- a/rcl/test/rcl/test_service.cpp
++++ b/rcl/test/rcl/test_service.cpp
+@@ -24,7 +24,7 @@
+ #include "rmw/validate_namespace.h"
+ 
+ #include "wait_for_entity_helpers.hpp"
+-#include "./allocator_testing_utils.h"
++#include "./allocator_testing_utils.hpp"
+ #include "../mocking_utils/patch.hpp"
+ 
+ class TestServiceFixture : public ::testing::Test
+diff --git a/rcl/test/rcl/test_subscription.cpp b/rcl/test/rcl/test_subscription.cpp
+index 707d353d..f2bb7633 100644
+--- a/rcl/test/rcl/test_subscription.cpp
++++ b/rcl/test/rcl/test_subscription.cpp
+@@ -38,7 +38,7 @@
+ #include "rcutils/env.h"
+ #include "wait_for_entity_helpers.hpp"
+ 
+-#include "./allocator_testing_utils.h"
++#include "./allocator_testing_utils.hpp"
+ #include "../mocking_utils/patch.hpp"
+ 
+ class TestSubscriptionFixture : public ::testing::Test
+diff --git a/rcl/test/rcl/test_time.cpp b/rcl/test/rcl/test_time.cpp
+index 503bdfd5..6c500637 100644
+--- a/rcl/test/rcl/test_time.cpp
++++ b/rcl/test/rcl/test_time.cpp
+@@ -24,7 +24,7 @@
+ #include "rcl/error_handling.h"
+ #include "rcl/time.h"
+ 
+-#include "./allocator_testing_utils.h"
++#include "./allocator_testing_utils.hpp"
+ 
+ using osrf_testing_tools_cpp::memory_tools::on_unexpected_malloc;
+ using osrf_testing_tools_cpp::memory_tools::on_unexpected_realloc;
+diff --git a/rcl/test/rcl/test_timer.cpp b/rcl/test/rcl/test_timer.cpp
+index 8384e43d..ee512589 100644
+--- a/rcl/test/rcl/test_timer.cpp
++++ b/rcl/test/rcl/test_timer.cpp
+@@ -23,7 +23,7 @@
+ #include "osrf_testing_tools_cpp/scope_exit.hpp"
+ #include "rcl/error_handling.h"
+ 
+-#include "./allocator_testing_utils.h"
++#include "./allocator_testing_utils.hpp"
+ 
+ class TestTimerFixture : public ::testing::Test
+ {
+@@ -991,6 +991,11 @@ TEST_F(TestPreInitTimer, test_timer_call) {
+   EXPECT_EQ(RCL_S_TO_NS(1), old_period);
+   ASSERT_EQ(RCL_RET_OK, rcl_timer_call(&timer)) << rcl_get_error_string().str;
+   EXPECT_EQ(times_called, 4);
++#ifdef __APPLE__
++  // Darwin realtime readings can share a microsecond tick. Cross a tick
++  // before checking that the remaining time strictly decreased.
++  std::this_thread::sleep_for(std::chrono::milliseconds(1));
++#endif
+   EXPECT_EQ(RCL_RET_OK, rcl_timer_get_time_until_next_call(&timer, &next_call_end));
+   EXPECT_GT(next_call_start, next_call_end);
+ 
+diff --git a/rcl/test/rcl/test_wait.cpp b/rcl/test/rcl/test_wait.cpp
+index f0b7a3f9..c60de3cb 100644
+--- a/rcl/test/rcl/test_wait.cpp
++++ b/rcl/test/rcl/test_wait.cpp
+@@ -29,7 +29,7 @@
+ 
+ #include "rcutils/logging_macros.h"
+ 
+-#include "./allocator_testing_utils.h"
++#include "./allocator_testing_utils.hpp"
+ #include "../mocking_utils/patch.hpp"
+ 
+ #ifndef _WIN32
+diff --git a/rcl_yaml_param_parser/test/test_parser.cpp b/rcl_yaml_param_parser/test/test_parser.cpp
+index 609dccf9..bfd4e46f 100644
+--- a/rcl_yaml_param_parser/test/test_parser.cpp
++++ b/rcl_yaml_param_parser/test/test_parser.cpp
+@@ -31,7 +31,7 @@
+ #include "rcutils/types/string_array.h"
+ 
+ #include "./mocking_utils/patch.hpp"
+-#include "./time_bomb_allocator_testing_utils.h"
++#include "./time_bomb_allocator_testing_utils.hpp"
+ 
+ TEST(RclYamlParamParser, node_init_fini) {
+   rcutils_allocator_t allocator = rcutils_get_default_allocator();
+diff --git a/rcl_yaml_param_parser/test/time_bomb_allocator_testing_utils.h b/rcl_yaml_param_parser/test/time_bomb_allocator_testing_utils.hpp
+similarity index 74%
+rename from rcl_yaml_param_parser/test/time_bomb_allocator_testing_utils.h
+rename to rcl_yaml_param_parser/test/time_bomb_allocator_testing_utils.hpp
+index 61d402cc..6bae9e77 100644
+--- a/rcl_yaml_param_parser/test/time_bomb_allocator_testing_utils.h
++++ b/rcl_yaml_param_parser/test/time_bomb_allocator_testing_utils.hpp
+@@ -12,8 +12,8 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ 
+-#ifndef TIME_BOMB_ALLOCATOR_TESTING_UTILS_H_
+-#define TIME_BOMB_ALLOCATOR_TESTING_UTILS_H_
++#ifndef TIME_BOMB_ALLOCATOR_TESTING_UTILS_HPP_
++#define TIME_BOMB_ALLOCATOR_TESTING_UTILS_HPP_
+ 
+ #ifdef __cplusplus
+ extern "C"
+@@ -36,8 +36,8 @@ typedef struct __time_bomb_allocator_state
+ static void *
+ time_bomb_malloc(size_t size, void * state)
+ {
+-  if (((__time_bomb_allocator_state *)state)->malloc_count_until_failure >= 0 &&
+-    ((__time_bomb_allocator_state *)state)->malloc_count_until_failure-- == 0)
++  if (static_cast<__time_bomb_allocator_state *>(state)->malloc_count_until_failure >= 0 &&
++    static_cast<__time_bomb_allocator_state *>(state)->malloc_count_until_failure-- == 0)
+   {
+     printf("Malloc time bomb countdown reached 0, returning nullptr\n");
+     return nullptr;
+@@ -48,8 +48,8 @@ time_bomb_malloc(size_t size, void * state)
+ static void *
+ time_bomb_realloc(void * pointer, size_t size, void * state)
+ {
+-  if (((__time_bomb_allocator_state *)state)->realloc_count_until_failure >= 0 &&
+-    ((__time_bomb_allocator_state *)state)->realloc_count_until_failure-- == 0)
++  if (static_cast<__time_bomb_allocator_state *>(state)->realloc_count_until_failure >= 0 &&
++    static_cast<__time_bomb_allocator_state *>(state)->realloc_count_until_failure-- == 0)
+   {
+     printf("Realloc time bomb countdown reached 0, returning nullptr\n");
+     return nullptr;
+@@ -61,8 +61,8 @@ time_bomb_realloc(void * pointer, size_t size, void * state)
+ static void
+ time_bomb_free(void * pointer, void * state)
+ {
+-  if (((__time_bomb_allocator_state *)state)->free_count_until_failure >= 0 &&
+-    ((__time_bomb_allocator_state *)state)->free_count_until_failure-- == 0)
++  if (static_cast<__time_bomb_allocator_state *>(state)->free_count_until_failure >= 0 &&
++    static_cast<__time_bomb_allocator_state *>(state)->free_count_until_failure-- == 0)
+   {
+     printf("Free time bomb countdown reached 0, not freeing memory\n");
+     return;
+@@ -73,8 +73,8 @@ time_bomb_free(void * pointer, void * state)
+ static void *
+ time_bomb_calloc(size_t number_of_elements, size_t size_of_element, void * state)
+ {
+-  if (((__time_bomb_allocator_state *)state)->calloc_count_until_failure >= 0 &&
+-    ((__time_bomb_allocator_state *)state)->calloc_count_until_failure-- == 0)
++  if (static_cast<__time_bomb_allocator_state *>(state)->calloc_count_until_failure >= 0 &&
++    static_cast<__time_bomb_allocator_state *>(state)->calloc_count_until_failure-- == 0)
+   {
+     printf("Calloc time bomb countdown reached 0, returning nullptr\n");
+     return nullptr;
+@@ -118,29 +118,33 @@ get_time_bomb_allocator(void)
+ static inline void
+ set_time_bomb_allocator_malloc_count(rcutils_allocator_t & time_bomb_allocator, int count)
+ {
+-  ((__time_bomb_allocator_state *)time_bomb_allocator.state)->malloc_count_until_failure = count;
++  auto * state = static_cast<__time_bomb_allocator_state *>(time_bomb_allocator.state);
++  state->malloc_count_until_failure = count;
+ }
+ 
+ static inline void
+ set_time_bomb_allocator_realloc_count(rcutils_allocator_t & time_bomb_allocator, int count)
+ {
+-  ((__time_bomb_allocator_state *)time_bomb_allocator.state)->realloc_count_until_failure = count;
++  auto * state = static_cast<__time_bomb_allocator_state *>(time_bomb_allocator.state);
++  state->realloc_count_until_failure = count;
+ }
+ 
+ static inline void
+ set_time_bomb_allocator_free_count(rcutils_allocator_t & time_bomb_allocator, int count)
+ {
+-  ((__time_bomb_allocator_state *)time_bomb_allocator.state)->free_count_until_failure = count;
++  auto * state = static_cast<__time_bomb_allocator_state *>(time_bomb_allocator.state);
++  state->free_count_until_failure = count;
+ }
+ 
+ static inline void
+ set_time_bomb_allocator_calloc_count(rcutils_allocator_t & time_bomb_allocator, int count)
+ {
+-  ((__time_bomb_allocator_state *)time_bomb_allocator.state)->calloc_count_until_failure = count;
++  auto * state = static_cast<__time_bomb_allocator_state *>(time_bomb_allocator.state);
++  state->calloc_count_until_failure = count;
+ }
+ 
+ #ifdef __cplusplus
+ }
+ #endif
+ 
+-#endif  // TIME_BOMB_ALLOCATOR_TESTING_UTILS_H_
++#endif  // TIME_BOMB_ALLOCATOR_TESTING_UTILS_HPP_

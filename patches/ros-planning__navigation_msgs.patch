@@ -1,0 +1,20 @@
+diff --git a/map_msgs/package.xml b/map_msgs/package.xml
+index ec9dbe2e..ab9a09d4 100644
+--- a/map_msgs/package.xml
++++ b/map_msgs/package.xml
+@@ -14,12 +14,12 @@
+ 
+     <license>BSD</license>
+ 
+-    <author email="mabel@openrobotics.org">Mabel Zhang</author>
+-    <author>Stéphane Magnenat</author>
+-
+     <url type="website">http://ros.org/wiki/map_msgs</url>
+     <url type="bugtracker">https://github.com/ros-planning/navigation_msgs/issues</url>
+ 
++    <author email="mabel@openrobotics.org">Mabel Zhang</author>
++    <author>Stéphane Magnenat</author>
++
+     <buildtool_depend>ament_cmake</buildtool_depend>
+ 
+     <buildtool_depend>rosidl_default_generators</buildtool_depend>

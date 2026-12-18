@@ -1,0 +1,217 @@
+diff --git a/rviz_ogre_vendor/CMakeLists.txt b/rviz_ogre_vendor/CMakeLists.txt
+index 7f60ad56..85e15283 100644
+--- a/rviz_ogre_vendor/CMakeLists.txt
++++ b/rviz_ogre_vendor/CMakeLists.txt
+@@ -78,7 +78,18 @@ endif()
+ 
+ if(APPLE)
+   list(APPEND OGRE_CMAKE_ARGS -DOGRE_ENABLE_PRECOMPILED_HEADERS:BOOL=OFF)
+-  list(APPEND OGRE_CMAKE_ARGS -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64)
++  # The nested configure must resolve the same Assimp as RViz. Older MacPorts
++  # exports can inject bare -lminizip even with an isolated outer build.
++  if(DEFINED ENV{CONDA_PREFIX})
++    find_package(assimp CONFIG REQUIRED PATHS "$ENV{CONDA_PREFIX}" NO_DEFAULT_PATH)
++    list(APPEND OGRE_CMAKE_ARGS "-DASSIMP_DIR:PATH=${assimp_DIR}")
++  endif()
++  # Keep the vendor build on the same architecture as its native dependencies.
++  if(CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
++    list(APPEND OGRE_CMAKE_ARGS -DCMAKE_OSX_ARCHITECTURES:STRING=arm64)
++  else()
++    list(APPEND OGRE_CMAKE_ARGS -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64)
++  endif()
+ endif()
+ 
+ ament_vendor(ogre_vendor
+diff --git a/rviz_ogre_vendor/patches/0005-fix-macos-arm64.patch b/rviz_ogre_vendor/patches/0005-fix-macos-arm64.patch
+new file mode 100644
+index 00000000..9494cc9a
+--- /dev/null
++++ b/rviz_ogre_vendor/patches/0005-fix-macos-arm64.patch
+@@ -0,0 +1,19 @@
++diff --git a/CMakeLists.txt b/CMakeLists.txt
++index f4d8fd4..ffae9c8 100644
++--- a/CMakeLists.txt
+++++ b/CMakeLists.txt
++@@ -270,14 +270,6 @@ elseif(EMSCRIPTEN)
++   set(OGRE_CONFIG_THREADS "0" CACHE STRING "Threading is unstable on Emscripten" FORCE)
++ elseif (APPLE AND NOT APPLE_IOS)
++ 
++-  set(XCODE_ATTRIBUTE_SDKROOT macosx)
++-  if(CMAKE_GENERATOR STREQUAL "Unix Makefiles")
++-    execute_process(COMMAND xcodebuild -version -sdk "${XCODE_ATTRIBUTE_SDKROOT}" Path | head -n 1 OUTPUT_VARIABLE CMAKE_OSX_SYSROOT)
++-    string(REGEX REPLACE "(\r?\n)+$" "" CMAKE_OSX_SYSROOT "${CMAKE_OSX_SYSROOT}")
++-  else()
++-    set(CMAKE_OSX_SYSROOT macosx)
++-  endif()
++-
++   # Make sure that the OpenGL render system is selected for non-iOS Apple builds
++   set(OGRE_BUILD_RENDERSYSTEM_GLES2 FALSE)
++ endif ()
+diff --git a/rviz_ogre_vendor/patches/0006-fix-char16.patch b/rviz_ogre_vendor/patches/0006-fix-char16.patch
+new file mode 100644
+index 00000000..dfc080bb
+--- /dev/null
++++ b/rviz_ogre_vendor/patches/0006-fix-char16.patch
+@@ -0,0 +1,17 @@
++diff --git a/Components/Overlay/include/OgreUTFString.h b/Components/Overlay/include/OgreUTFString.h
++index 4b29f9d..bb55630 100644
++--- a/Components/Overlay/include/OgreUTFString.h
+++++ b/Components/Overlay/include/OgreUTFString.h
++@@ -183,10 +183,10 @@ namespace Ogre {
++         static const size_type npos = static_cast<size_type>(~0);
++ 
++         //! a single 32-bit Unicode character
++-        typedef uint32 unicode_char;
+++        typedef char32_t unicode_char;
++ 
++         //! a single UTF-16 code point
++-        typedef uint16 code_point;
+++        typedef char16_t code_point;
++ 
++         //! value type typedef for use in iterators
++         typedef code_point value_type;
+diff --git a/rviz_ogre_vendor/patches/0007-restore-context-after-swap.patch b/rviz_ogre_vendor/patches/0007-restore-context-after-swap.patch
+new file mode 100644
+index 00000000..b3abb2c3
+--- /dev/null
++++ b/rviz_ogre_vendor/patches/0007-restore-context-after-swap.patch
+@@ -0,0 +1,22 @@
++diff --git a/RenderSystems/GLSupport/src/OSX/OgreOSXCocoaWindow.mm b/RenderSystems/GLSupport/src/OSX/OgreOSXCocoaWindow.mm
++--- a/RenderSystems/GLSupport/src/OSX/OgreOSXCocoaWindow.mm
+++++ b/RenderSystems/GLSupport/src/OSX/OgreOSXCocoaWindow.mm
++@@ -602,6 +602,9 @@
++     {
++         if(!mIsExternalGLControl)
++         {
+++            // The render system tracks the current context and is not told about this switch.
+++            // Without switching back, destroying this window later leaves no valid context.
+++            NSOpenGLContext* previous = [NSOpenGLContext currentContext];
++             CGLLockContext((CGLContextObj)[mGLContext CGLContextObj]);
++             [mGLContext makeCurrentContext];
++ 
++@@ -610,6 +613,8 @@
++ 
++             [mGLContext flushBuffer];
++             CGLUnlockContext((CGLContextObj)[mGLContext CGLContextObj]);
+++            if(previous && previous != mGLContext)
+++                [previous makeCurrentContext];
++         }
++     }
++ 	
+diff --git a/rviz_rendering/src/rviz_rendering/ogre_render_window_impl.cpp b/rviz_rendering/src/rviz_rendering/ogre_render_window_impl.cpp
+index c40f82cd..cc779ed7 100644
+--- a/rviz_rendering/src/rviz_rendering/ogre_render_window_impl.cpp
++++ b/rviz_rendering/src/rviz_rendering/ogre_render_window_impl.cpp
+@@ -129,6 +129,14 @@ RenderWindowImpl::render()
+   }
+ }
+ 
++void
++RenderWindowImpl::setActive(bool active)
++{
++  if (ogre_render_window_) {
++    ogre_render_window_->setActive(active);
++  }
++}
++
+ void
+ RenderWindowImpl::renderLater()
+ {
+@@ -273,12 +281,21 @@ RenderWindowImpl::resize(size_t width, size_t height)
+     return;
+   }
+   if (ogre_render_window_) {
+-    this->setCameraAspectRatio();
+-    ogre_render_window_->resize(
+-      static_cast<unsigned int>(width),  // NOLINT
+-      static_cast<unsigned int>(height)  // NOLINT
+-    );
+-    ogre_render_window_->windowMovedOrResized();
++    // Skip the costly Ogre resize / windowMovedOrResized when the size has
++    // not actually changed. On macOS Sonoma+, windowMovedOrResized triggers
++    // [NSOpenGLContext update] -> CGLSetVirtualScreen, which is hundreds of
++    // ms per call under the OpenGL-on-Metal compatibility path; each call
++    // also re-fires an expose event, so calling it on every expose creates
++    // a positive-feedback loop that makes the splash screen never progress.
++    const auto w = static_cast<unsigned int>(width);
++    const auto h = static_cast<unsigned int>(height);
++    if (w != last_resize_width_ || h != last_resize_height_) {
++      last_resize_width_ = w;
++      last_resize_height_ = h;
++      this->setCameraAspectRatio();
++      ogre_render_window_->resize(w, h);
++      ogre_render_window_->windowMovedOrResized();
++    }
+   }
+   this->renderLater();
+ }
+diff --git a/rviz_rendering/src/rviz_rendering/ogre_render_window_impl.hpp b/rviz_rendering/src/rviz_rendering/ogre_render_window_impl.hpp
+index e65b0550..711a345a 100644
+--- a/rviz_rendering/src/rviz_rendering/ogre_render_window_impl.hpp
++++ b/rviz_rendering/src/rviz_rendering/ogre_render_window_impl.hpp
+@@ -71,6 +71,10 @@ public:
+ 
+   virtual ~RenderWindowImpl();
+ 
++  /// Control participation in Ogre::Root's global rendering pass.
++  void
++  setActive(bool active);
++
+   void
+   screenShot(Ogre::String imageName);
+ 
+@@ -149,6 +153,9 @@ protected:
+ 
+   bool animating_;
+ 
++  unsigned int last_resize_width_{0};
++  unsigned int last_resize_height_{0};
++
+   Ogre::Viewport * ogre_viewport_;
+ 
+   // std::function<void()> pre_render_callback_;  ///< Functor which is called before each render
+diff --git a/rviz_rendering/src/rviz_rendering/render_window.cpp b/rviz_rendering/src/rviz_rendering/render_window.cpp
+index 1ca58b25..02bdcfc3 100644
+--- a/rviz_rendering/src/rviz_rendering/render_window.cpp
++++ b/rviz_rendering/src/rviz_rendering/render_window.cpp
+@@ -49,6 +49,7 @@
+ #include <string>
+ 
+ #include <QMouseEvent>  // NOLINT
++#include <QPlatformSurfaceEvent>  // NOLINT
+ #include <QTimer>   // NOLINT
+ #include <QWindow>   // NOLINT
+ #include <QMetaEnum>   // NOLINT
+@@ -156,6 +157,20 @@ bool
+ RenderWindow::event(QEvent * event)
+ {
+   switch (event->type()) {
++#ifdef Q_OS_MACOS
++    case QEvent::Hide:
++      impl_->setActive(false);
++      return QWindow::event(event);
++    case QEvent::PlatformSurface:
++      if (static_cast<QPlatformSurfaceEvent *>(event)->surfaceEventType() ==
++        QPlatformSurfaceEvent::SurfaceAboutToBeDestroyed)
++      {
++        // Other windows and VisualizationManager can render through Ogre::Root.
++        // Stop swapping this target before Qt releases the native Cocoa view.
++        impl_->setActive(false);
++      }
++      return QWindow::event(event);
++#endif
+     case QEvent::Resize:
+       if (this->isExposed()) {
+         impl_->resize(this->width(), this->height());
+@@ -187,6 +202,11 @@ RenderWindow::exposeEvent(QExposeEvent * expose_event)
+ {
+   Q_UNUSED(expose_event);
+ 
++#ifdef Q_OS_MACOS
++  // Resume only after Qt exposes the native surface again.
++  impl_->setActive(this->isExposed());
++#endif
++
+   if (this->isExposed()) {
+     impl_->resize(this->width(), this->height());
+     if (this->width() > 0 && this->height() > 0) {

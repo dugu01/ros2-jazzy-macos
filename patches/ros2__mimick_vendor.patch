@@ -1,0 +1,49 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 110b4c99..ff0e2e84 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -4,7 +4,13 @@ project(mimick_vendor)
+ find_package(ament_cmake REQUIRED)
+ find_package(ament_cmake_vendor_package REQUIRED)
+ 
++set(mimick_patches)
++if(APPLE)
++  list(APPEND mimick_patches darwin-main-image.patch)
++endif()
++
+ ament_vendor(mimick_vendor
++  PATCHES ${mimick_patches}
+   VCS_URL https://github.com/ros2/Mimick.git
+   VCS_VERSION 4dbd495e9f3d87a83c3201ef9d851e85f7133db7
+ )
+diff --git a/darwin-main-image.patch b/darwin-main-image.patch
+new file mode 100644
+index 00000000..90c2746d
+--- /dev/null
++++ b/darwin-main-image.patch
+@@ -0,0 +1,25 @@
++--- a/src/plt-mach-o.c
+++++ b/src/plt-mach-o.c
++@@ -192,8 +192,20 @@
++ plt_offset *plt_get_offsets(plt_ctx ctx, plt_lib lib, const char *name, size_t *count)
++ {
++     mmk_assert(lib);
++-    if (lib == -1)
++-        lib = 0;
+++    if (lib == -1) {
+++        /* An injected library may precede the executable in dyld's image
+++         * list, for example when running the memory_tools test fixture. */
+++        uint32_t count_images = _dyld_image_count();
+++        for (uint32_t i = 0; i < count_images; ++i) {
+++            const struct mach_header *candidate = _dyld_get_image_header(i);
+++            if (candidate && candidate->filetype == MH_EXECUTE) {
+++                lib = i;
+++                break;
+++            }
+++        }
+++        if (lib == -1)
+++            return NULL;
+++    }
++ 
++     const struct mach_header *hdr = _dyld_get_image_header(lib);
++ 

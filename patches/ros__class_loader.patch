@@ -1,0 +1,57 @@
+diff --git a/src/class_loader.cpp b/src/class_loader.cpp
+index a9a8823c..719ebfbb 100644
+--- a/src/class_loader.cpp
++++ b/src/class_loader.cpp
+@@ -72,7 +72,15 @@ ClassLoader::~ClassLoader()
+     "%s",
+     "class_loader.ClassLoader: Destroying class loader, "
+     "unloading associated library...\n");
+-  unloadLibrary();  // TODO(mikaelarguedas): while(unloadLibrary() > 0){} ??
++  // Explicit unloadLibrary() still propagates errors to callers. A destructor
++  // cannot propagate them safely, especially during exception unwinding.
++  try {
++    unloadLibrary();
++  } catch (const std::exception & ex) {
++    CONSOLE_BRIDGE_logError("Failed to unload %s: %s", getLibraryPath().c_str(), ex.what());
++  } catch (...) {
++    CONSOLE_BRIDGE_logError("Failed to unload %s", getLibraryPath().c_str());
++  }
+ }
+ 
+ const std::string & ClassLoader::getLibraryPath() const
+diff --git a/src/multi_library_class_loader.cpp b/src/multi_library_class_loader.cpp
+index d7ba9078..32a971c6 100644
+--- a/src/multi_library_class_loader.cpp
++++ b/src/multi_library_class_loader.cpp
+@@ -34,6 +34,8 @@
+ #include <string>
+ #include <vector>
+ 
++#include "console_bridge/console.h"
++
+ namespace class_loader
+ {
+ 
+@@ -55,6 +57,9 @@ protected:
+     class_loader::impl::getCurrentlyLoadingLibraryName();
+     class_loader::impl::getCurrentlyActiveClassLoader();
+     class_loader::impl::hasANonPurePluginLibraryBeenOpened();
++    // ~ClassLoader() logs through console_bridge, so its output handler (a function-local
++    // static in console_bridge) has to outlive `class_loader_ptrs_` as well
++    console_bridge::getLogLevel();
+   }
+ };
+ 
+diff --git a/test/fviz_case_study/fviz_main.cpp b/test/fviz_case_study/fviz_main.cpp
+index cb385178..82727100 100644
+--- a/test/fviz_case_study/fviz_main.cpp
++++ b/test/fviz_case_study/fviz_main.cpp
+@@ -32,7 +32,7 @@ int main(void)
+     loader.createInstance<FvizPluginBase>("Baz")->speak();
+   } catch (const class_loader::ClassLoaderException & e) {
+     fprintf(stderr, "ClassLoaderException: %s\n", e.what());
+-    throw;
++    return 1;
+   }
+   foo("shutting down fviz");
+   return 0;

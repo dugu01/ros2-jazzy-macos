@@ -1,0 +1,37 @@
+diff --git a/src/core/ddsi/src/ddsi_udp.c b/src/core/ddsi/src/ddsi_udp.c
+index e9e6ad46..4f1ec660 100644
+--- a/src/core/ddsi/src/ddsi_udp.c
++++ b/src/core/ddsi/src/ddsi_udp.c
+@@ -86,6 +86,10 @@ static ssize_t ddsi_udp_conn_read (ddsi_tran_conn_t conn_cmn, unsigned char * bu
+     rc = ddsrt_recvmsg (conn->m_sock, &msghdr, 0, &nrecv);
+   } while (rc == DDS_RETCODE_INTERRUPTED);
+ 
++#if defined(__APPLE__)
++  if (allow_spurious && rc == DDS_RETCODE_TRY_AGAIN)
++    return 0; /* recheck rtps_keepgoing after a receive timeout */
++#endif
+   if (nrecv > 0)
+   {
+     if (srcloc)
+@@ -497,6 +501,21 @@ static dds_return_t ddsi_udp_create_conn (ddsi_tran_conn_t *conn_out, ddsi_tran_
+     goto fail;
+   }
+ 
++#if defined(__APPLE__)
++  /* The local datagram used to wake a dedicated receiver at shutdown may
++     be lost when routing changes (for example after sleep). Bound the
++     blocking read independently of packet delivery. */
++  if (qos->m_purpose == DDSI_TRAN_QOS_RECV_UC || qos->m_purpose == DDSI_TRAN_QOS_RECV_MC)
++  {
++    const struct timeval timeout = { 0, 250000 };
++    if ((rc = ddsrt_setsockopt (sock, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof (timeout))) != DDS_RETCODE_OK)
++    {
++      GVERROR ("ddsi_udp_create_conn: set SO_RCVTIMEO failed: %s\n", dds_strretcode (rc));
++      goto fail_w_socket;
++    }
++  }
++#endif
++
+   if (reuse_addr && (rc = ddsrt_setsockreuse (sock, true)) != DDS_RETCODE_OK) {
+     if (rc != DDS_RETCODE_UNSUPPORTED) {
+       GVERROR ("ddsi_udp_create_conn: failed to enable port reuse: %s\n", dds_strretcode(rc));

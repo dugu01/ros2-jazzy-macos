@@ -1,0 +1,258 @@
+diff --git a/lttngpy/CMakeLists.txt b/lttngpy/CMakeLists.txt
+index d345e793..dce4856b 100644
+--- a/lttngpy/CMakeLists.txt
++++ b/lttngpy/CMakeLists.txt
+@@ -90,7 +90,13 @@ if(NOT LTTNGPY_DISABLED)
+   )
+ endif()
+ 
+-pybind11_add_module(_lttngpy_pybind11 SHARED ${SOURCES})
++if(APPLE)
++  # Use the interpreter that imported this extension, including for the
++  # status-only build where liblttng-ctl is unavailable.
++  pybind11_add_module(_lttngpy_pybind11 MODULE ${SOURCES})
++else()
++  pybind11_add_module(_lttngpy_pybind11 SHARED ${SOURCES})
++endif()
+ 
+ if(_lttngpy_enable_ipo)
+   include(CheckIPOSupported)
+diff --git a/tracetools/CMakeLists.txt b/tracetools/CMakeLists.txt
+index d9784c6f..aa0debb2 100644
+--- a/tracetools/CMakeLists.txt
++++ b/tracetools/CMakeLists.txt
+@@ -16,7 +16,7 @@ endif()
+ find_package(ament_cmake_gen_version_h REQUIRED)
+ find_package(ament_cmake_ros REQUIRED)
+ 
+-if(WIN32 OR APPLE OR ANDROID)
++if(WIN32 OR ANDROID)
+   set(DISABLED_DEFAULT ON)
+   set(STATUS_CHECKING_TOOL_DEFAULT OFF)
+ else()
+@@ -32,7 +32,7 @@ if(TRACETOOLS_DISABLED)
+   set(TRACETOOLS_TRACEPOINTS_EXCLUDED TRUE)
+ endif()
+ 
+-if(NOT TRACETOOLS_TRACEPOINTS_EXCLUDED)
++if(NOT TRACETOOLS_TRACEPOINTS_EXCLUDED AND NOT APPLE)
+   find_package(PkgConfig REQUIRED)
+   pkg_check_modules(LTTNG REQUIRED lttng-ust)
+ endif()
+@@ -52,7 +52,7 @@ set(HEADERS
+   include/${PROJECT_NAME}/utils.hpp
+   include/${PROJECT_NAME}/visibility_control.hpp
+ )
+-if(NOT TRACETOOLS_TRACEPOINTS_EXCLUDED)
++if(NOT TRACETOOLS_TRACEPOINTS_EXCLUDED AND NOT APPLE)
+   # We only need these if we're using LTTng
+   list(APPEND SOURCES
+     src/tp_call.c
+@@ -68,7 +68,7 @@ else()
+   # only export a target with headers when disabled
+   add_library(${PROJECT_NAME} INTERFACE)
+ endif()
+-if(NOT TRACETOOLS_TRACEPOINTS_EXCLUDED)
++if(NOT TRACETOOLS_TRACEPOINTS_EXCLUDED AND NOT APPLE)
+   target_link_libraries(${PROJECT_NAME} ${LTTNG_LIBRARIES})
+ endif()
+ if(NOT TRACETOOLS_DISABLED)
+@@ -78,7 +78,7 @@ if(NOT TRACETOOLS_DISABLED)
+   # using function pointers directly/without std::bind()
+   # (the flag should not be used on Windows, but TRACETOOLS_DISABLED
+   # should never be false on Windows anyway, so there is no need to check)
+-  if(NOT TRACETOOLS_NO_RDYNAMIC)
++  if(NOT TRACETOOLS_NO_RDYNAMIC AND NOT APPLE)
+     target_link_libraries(${PROJECT_NAME} "-rdynamic")
+   endif()
+   # Explicitly linking against dl for dladdr() seems to be required for RHEL
+@@ -163,7 +163,7 @@ ament_export_include_directories("include/${PROJECT_NAME}")
+ if(NOT TRACETOOLS_TRACEPOINTS_EXCLUDED)
+   ament_export_libraries(${PROJECT_NAME} ${LTTNG_LIBRARIES})
+   # Export -rdynamic for downstream packages using classic CMake variables
+-  if(NOT TRACETOOLS_NO_RDYNAMIC)
++  if(NOT TRACETOOLS_NO_RDYNAMIC AND NOT APPLE)
+     ament_export_link_flags("-rdynamic")
+   endif()
+ elseif(NOT TRACETOOLS_DISABLED)
+diff --git a/tracetools/src/signpost.h b/tracetools/src/signpost.h
+new file mode 100644
+index 00000000..b36ba710
+--- /dev/null
++++ b/tracetools/src/signpost.h
+@@ -0,0 +1,157 @@
++// Copyright 2026 Apple ROS contributors
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++
++#ifndef SIGNPOST_H_
++#define SIGNPOST_H_
++
++#include <os/signpost.h>
++#include <pthread.h>
++
++// One subsystem per process. Cache it without a race on first use.
++static os_log_t ros_log;
++static pthread_once_t ros_log_once = PTHREAD_ONCE_INIT;
++
++static void init_ros_log(void)
++{
++  ros_log = os_log_create("org.ros2.tracetools", "ros2");
++}
++
++static os_log_t ros_signpost_log(void)
++{
++  pthread_once(&ros_log_once, init_ros_log);
++  return ros_log;
++}
++
++// Keep statically named events for Instruments. Pointers and strings are private.
++// The GID argument is an opaque buffer, never interpret it as a C string.
++#define ROS_SIGNPOST(...) ROS_SIGNPOST_IMPL(__VA_ARGS__, 0)
++#define ROS_SIGNPOST_IMPL(name, ...) \
++  os_signpost_event_emit(ros_signpost_log(), OS_SIGNPOST_ID_EXCLUSIVE, #name, \
++    ROS_FORMAT_ ## name(__VA_ARGS__))
++
++#define ROS_FORMAT_rclcpp_executor_get_next_ready(...) ""
++#define ROS_FORMAT_rcl_init(context_handle, ...) \
++  "context_handle=%{private}p", \
++  context_handle
++#define ROS_FORMAT_rcl_node_init(node_handle, rmw_handle, node_name, node_namespace, ...) \
++  "node_handle=%{private}p rmw_handle=%{private}p node_name=%{private}s " \
++  "node_namespace=%{private}s", \
++  node_handle, rmw_handle, node_name, node_namespace
++#define ROS_FORMAT_rmw_publisher_init(rmw_publisher_handle, gid, ...) \
++  "rmw_publisher_handle=%{private}p gid=%{private}p", \
++  rmw_publisher_handle, gid
++#define ROS_FORMAT_rcl_publisher_init( \
++    publisher_handle, node_handle, rmw_publisher_handle, topic_name, queue_depth, ...) \
++  "publisher_handle=%{private}p node_handle=%{private}p rmw_publisher_handle=%{private}p " \
++  "topic_name=%{private}s queue_depth=%zu", \
++  publisher_handle, node_handle, rmw_publisher_handle, topic_name, queue_depth
++#define ROS_FORMAT_rclcpp_publish(message, ...) \
++  "message=%{private}p", \
++  message
++#define ROS_FORMAT_rclcpp_intra_publish(publisher_handle, message, ...) \
++  "publisher_handle=%{private}p message=%{private}p", \
++  publisher_handle, message
++#define ROS_FORMAT_rcl_publish(publisher_handle, message, ...) \
++  "publisher_handle=%{private}p message=%{private}p", \
++  publisher_handle, message
++#define ROS_FORMAT_rmw_publish(rmw_publisher_handle, message, timestamp, ...) \
++  "rmw_publisher_handle=%{private}p message=%{private}p timestamp=%lld", \
++  rmw_publisher_handle, message, timestamp
++#define ROS_FORMAT_rmw_subscription_init(rmw_subscription_handle, gid, ...) \
++  "rmw_subscription_handle=%{private}p gid=%{private}p", \
++  rmw_subscription_handle, gid
++#define ROS_FORMAT_rcl_subscription_init( \
++    subscription_handle, node_handle, rmw_subscription_handle, topic_name, queue_depth, ...) \
++  "subscription_handle=%{private}p node_handle=%{private}p rmw_subscription_handle=%{private}p " \
++  "topic_name=%{private}s queue_depth=%zu", \
++  subscription_handle, node_handle, rmw_subscription_handle, topic_name, queue_depth
++#define ROS_FORMAT_rclcpp_subscription_init(subscription_handle, subscription, ...) \
++  "subscription_handle=%{private}p subscription=%{private}p", \
++  subscription_handle, subscription
++#define ROS_FORMAT_rclcpp_subscription_callback_added(subscription, callback, ...) \
++  "subscription=%{private}p callback=%{private}p", \
++  subscription, callback
++#define ROS_FORMAT_rmw_take(rmw_subscription_handle, message, source_timestamp, taken, ...) \
++  "rmw_subscription_handle=%{private}p message=%{private}p source_timestamp=%lld taken=%d", \
++  rmw_subscription_handle, message, source_timestamp, taken
++#define ROS_FORMAT_rcl_take(message, ...) \
++  "message=%{private}p", \
++  message
++#define ROS_FORMAT_rclcpp_take(message, ...) \
++  "message=%{private}p", \
++  message
++#define ROS_FORMAT_rcl_service_init( \
++    service_handle, node_handle, rmw_service_handle, service_name, ...) \
++  "service_handle=%{private}p node_handle=%{private}p rmw_service_handle=%{private}p " \
++  "service_name=%{private}s", \
++  service_handle, node_handle, rmw_service_handle, service_name
++#define ROS_FORMAT_rclcpp_service_callback_added(service_handle, callback, ...) \
++  "service_handle=%{private}p callback=%{private}p", \
++  service_handle, callback
++#define ROS_FORMAT_rcl_client_init( \
++    client_handle, node_handle, rmw_client_handle, service_name, ...) \
++  "client_handle=%{private}p node_handle=%{private}p rmw_client_handle=%{private}p " \
++  "service_name=%{private}s", \
++  client_handle, node_handle, rmw_client_handle, service_name
++#define ROS_FORMAT_rcl_timer_init(timer_handle, period, ...) \
++  "timer_handle=%{private}p period=%lld", \
++  timer_handle, period
++#define ROS_FORMAT_rclcpp_timer_callback_added(timer_handle, callback, ...) \
++  "timer_handle=%{private}p callback=%{private}p", \
++  timer_handle, callback
++#define ROS_FORMAT_rclcpp_timer_link_node(timer_handle, node_handle, ...) \
++  "timer_handle=%{private}p node_handle=%{private}p", \
++  timer_handle, node_handle
++#define ROS_FORMAT_rclcpp_callback_register(callback, function_symbol, ...) \
++  "callback=%{private}p function_symbol=%{private}s", \
++  callback, function_symbol
++#define ROS_FORMAT_callback_start(callback, is_intra_process, ...) \
++  "callback=%{private}p is_intra_process=%d", \
++  callback, is_intra_process
++#define ROS_FORMAT_callback_end(callback, ...) \
++  "callback=%{private}p", \
++  callback
++#define ROS_FORMAT_rcl_lifecycle_state_machine_init(node_handle, state_machine, ...) \
++  "node_handle=%{private}p state_machine=%{private}p", \
++  node_handle, state_machine
++#define ROS_FORMAT_rcl_lifecycle_transition(state_machine, start_label, goal_label, ...) \
++  "state_machine=%{private}p start_label=%{private}s goal_label=%{private}s", \
++  state_machine, start_label, goal_label
++#define ROS_FORMAT_rclcpp_executor_wait_for_work(timeout, ...) \
++  "timeout=%lld", \
++  timeout
++#define ROS_FORMAT_rclcpp_executor_execute(handle, ...) \
++  "handle=%{private}p", \
++  handle
++#define ROS_FORMAT_rclcpp_ipb_to_subscription(ipb, subscription, ...) \
++  "ipb=%{private}p subscription=%{private}p", \
++  ipb, subscription
++#define ROS_FORMAT_rclcpp_buffer_to_ipb(buffer, ipb, ...) \
++  "buffer=%{private}p ipb=%{private}p", \
++  buffer, ipb
++#define ROS_FORMAT_rclcpp_construct_ring_buffer(buffer, capacity, ...) \
++  "buffer=%{private}p capacity=%llu", \
++  buffer, capacity
++#define ROS_FORMAT_rclcpp_ring_buffer_enqueue(buffer, index, size, overwritten, ...) \
++  "buffer=%{private}p index=%llu size=%llu overwritten=%d", \
++  buffer, index, size, overwritten
++#define ROS_FORMAT_rclcpp_ring_buffer_dequeue(buffer, index, size, ...) \
++  "buffer=%{private}p index=%llu size=%llu", \
++  buffer, index, size
++#define ROS_FORMAT_rclcpp_ring_buffer_clear(buffer, ...) \
++  "buffer=%{private}p", \
++  buffer
++
++#endif  // SIGNPOST_H_
+diff --git a/tracetools/src/tracetools.c b/tracetools/src/tracetools.c
+index 015a4353..23f72337 100644
+--- a/tracetools/src/tracetools.c
++++ b/tracetools/src/tracetools.c
+@@ -22,7 +22,12 @@
+  * places here due to a bug with LTTng. Try again when bumping to a newer LTTng-UST version once
+  * this fix gets merged: https://review.lttng.org/c/lttng-ust/+/9001
+  */
+-#ifndef TRACETOOLS_TRACEPOINTS_EXCLUDED
++#if defined(__APPLE__) && !defined(TRACETOOLS_TRACEPOINTS_EXCLUDED)
++# include "signpost.h"
++# define _CONDITIONAL_TP(...) ROS_SIGNPOST(__VA_ARGS__)
++# define _CONDITIONAL_TP_ENABLED(event_name) os_signpost_enabled(ros_signpost_log())
++# define _CONDITIONAL_DO_TP(...) ROS_SIGNPOST(__VA_ARGS__)
++#elif !defined(TRACETOOLS_TRACEPOINTS_EXCLUDED)
+ # include "tracetools/tp_call.h"
+ // *INDENT-OFF*
+ # define _CONDITIONAL_TP(...) \

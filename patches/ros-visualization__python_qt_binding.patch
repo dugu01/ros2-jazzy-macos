@@ -1,0 +1,137 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 919969e5..dde6264e 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -11,6 +11,7 @@ install(FILES
+   cmake/shiboken_helper.cmake
+   cmake/sip_configure.py
+   cmake/sip_helper.cmake
++  cmake/sip6.toml.in
+   DESTINATION share/${PROJECT_NAME}/cmake)
+ 
+ if(BUILD_TESTING)
+diff --git a/cmake/sip6.toml.in b/cmake/sip6.toml.in
+new file mode 100644
+index 00000000..9a5991fa
+--- /dev/null
++++ b/cmake/sip6.toml.in
+@@ -0,0 +1,16 @@
++[project]
++name = "lib@PROJECT_NAME@"
++version = "0"
++
++[build-system]
++requires = ["sip>=6,<7"]
++build-backend = "sipbuild.api"
++
++[tool.sip.project]
++sip-module = "PyQt5.sip"
++sip-files-dir = "@sip_SOURCE_DIR@"
++
++[tool.sip.bindings.lib@PROJECT_NAME@]
++sip-file = "@SIP_FILE@"
++exceptions = true
++concatenate = 1
+diff --git a/cmake/sip_configure.py b/cmake/sip_configure.py
+index 5210ee5e..f0ec0cc7 100644
+--- a/cmake/sip_configure.py
++++ b/cmake/sip_configure.py
+@@ -177,7 +177,6 @@ def custom_platform_lib_function(self, clib, framework=0):
+     if os.path.isabs(clib) or clib.startswith('-l'):
+         return clib
+ 
+-    global libqt5_rename
+     # sip renames libs to Qt5 automatically on Linux, but not on macOS
+     if libqt5_rename and not framework and clib.startswith('Qt') and not clib.startswith('Qt5'):
+         return '-lQt5' + clib[2:]
+diff --git a/cmake/sip_helper.cmake b/cmake/sip_helper.cmake
+index a5ac3c2b..9bfef0e2 100644
+--- a/cmake/sip_helper.cmake
++++ b/cmake/sip_helper.cmake
+@@ -34,11 +34,34 @@ else()
+   find_program(SIP_EXECUTABLE sip)
+ endif()
+ 
+-if(SIP_EXECUTABLE)
++# Modern macOS PyQt5 distributions provide sipbuild in the Python
++# environment instead of the legacy sipconfig module and sip executable.
++if(APPLE AND NOT SIP_EXECUTABLE)
++  execute_process(
++    COMMAND "${Python3_EXECUTABLE}" -m sipbuild.tools.build --version
++    OUTPUT_VARIABLE sip_helper_VERSION OUTPUT_STRIP_TRAILING_WHITESPACE
++    RESULT_VARIABLE _sip_result ERROR_VARIABLE _sip_error)
++  if(_sip_result EQUAL 0 AND sip_helper_VERSION MATCHES "^6[.]")
++    # The default ABI of a newer generator may exceed the installed PyQt5.sip ABI.
++    execute_process(
++      COMMAND "${Python3_EXECUTABLE}" -c
++        "from PyQt5 import sip; a = sip.SIP_ABI_VERSION; print(f'{a >> 16}.{(a >> 8) & 255}')"
++      OUTPUT_VARIABLE sip_helper_ABI OUTPUT_STRIP_TRAILING_WHITESPACE
++      RESULT_VARIABLE _abi_result ERROR_VARIABLE _sip_error)
++    if(_abi_result EQUAL 0)
++      set(sip_helper_SIP6 TRUE)
++    endif()
++  endif()
++endif()
++
++if(sip_helper_SIP6)
++  message(STATUS "Found SIP ${sip_helper_VERSION} for PyQt5.sip ABI ${sip_helper_ABI}")
++  set(sip_helper_FOUND TRUE)
++elseif(SIP_EXECUTABLE)
+   message(STATUS "SIP binding generator available at: ${SIP_EXECUTABLE}")
+   set(sip_helper_FOUND TRUE)
+ else()
+-  message(STATUS "SIP binding generator NOT available.")
++  message(STATUS "SIP binding generator NOT available. ${_sip_error}")
+   set(sip_helper_NOTFOUND TRUE)
+ endif()
+ 
+@@ -93,6 +116,36 @@ function(build_sip_binding PROJECT_NAME SIP_FILE)
+     set(LIBRARY_DIRS ${${PROJECT_NAME}_LIBRARY_DIRS})
+     set(LDFLAGS_OTHER ${${PROJECT_NAME}_LDFLAGS_OTHER})
+ 
++    if(sip_helper_SIP6)
++        # Generate one C++ translation unit. Let CMake handle target dependencies,
++        # deployment settings, the Python extension suffix and Darwin module linkage.
++        set(_config "${SIP_BUILD_DIR}/pyproject.toml")
++        configure_file("${__PYTHON_QT_BINDING_SIP_HELPER_DIR}/sip6.toml.in" "${_config}" @ONLY)
++        set(_output "${SIP_BUILD_DIR}/build/lib${PROJECT_NAME}")
++        set(_source "${_output}/siplib${PROJECT_NAME}part0.cpp")
++        add_custom_command(
++            OUTPUT "${_source}"
++            BYPRODUCTS "${SIP_BUILD_DIR}/build/sip.h" "${_output}/sipAPIlib${PROJECT_NAME}.h"
++            COMMAND "${Python3_EXECUTABLE}" -m sipbuild.tools.build
++              --no-compile --abi-version "${sip_helper_ABI}"
++            DEPENDS "${_config}" "${sip_SOURCE_DIR}/${SIP_FILE}" ${sip_DEPENDS}
++            WORKING_DIRECTORY "${SIP_BUILD_DIR}"
++            COMMENT "Generating SIP 6 bindings for ${PROJECT_NAME}"
++            VERBATIM)
++        python3_add_library(lib${PROJECT_NAME} MODULE WITH_SOABI "${_source}")
++        set_target_properties(lib${PROJECT_NAME} PROPERTIES
++          LIBRARY_OUTPUT_DIRECTORY "${sip_LIBRARY_DIR}")
++        target_include_directories(lib${PROJECT_NAME} PRIVATE
++          "${SIP_BUILD_DIR}/build" ${INCLUDE_DIRS})
++        target_link_directories(lib${PROJECT_NAME} PRIVATE ${LIBRARY_DIRS})
++        target_link_libraries(lib${PROJECT_NAME} PRIVATE ${LIBRARIES})
++        target_link_options(lib${PROJECT_NAME} PRIVATE ${LDFLAGS_OTHER})
++        if(sip_DEPENDENCIES)
++            add_dependencies(lib${PROJECT_NAME} ${sip_DEPENDENCIES})
++        endif()
++        return()
++    endif()
++
+     add_custom_command(
+         OUTPUT ${SIP_BUILD_DIR}/Makefile
+         COMMAND ${Python3_EXECUTABLE} ${sip_SIP_CONFIGURE} ${SIP_BUILD_DIR} ${SIP_FILE} ${sip_LIBRARY_DIR}
+diff --git a/src/python_qt_binding/binding_helper.py b/src/python_qt_binding/binding_helper.py
+index 27c32370..3df88705 100644
+--- a/src/python_qt_binding/binding_helper.py
++++ b/src/python_qt_binding/binding_helper.py
+@@ -52,7 +52,7 @@ def _select_qt_binding(binding_name=None, binding_order=None):
+ 
+     # order of default bindings can be changed here
+     if platform.system() == 'Darwin':
+-        DEFAULT_BINDING_ORDER = ['pyside']
++        DEFAULT_BINDING_ORDER = ['pyside', 'pyqt']
+     else:
+         DEFAULT_BINDING_ORDER = ['pyqt', 'pyside']
+ 

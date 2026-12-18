@@ -1,0 +1,17 @@
+diff --git a/rosbag2_test_msgdefs/package.xml b/rosbag2_test_msgdefs/package.xml
+index f0e1f380..666045fc 100644
+--- a/rosbag2_test_msgdefs/package.xml
++++ b/rosbag2_test_msgdefs/package.xml
+@@ -15,10 +15,10 @@
+   <test_depend>ament_lint_auto</test_depend>
+   <test_depend>ament_lint_common</test_depend>
+ 
++  <member_of_group>rosidl_interface_packages</member_of_group>
++
+   <export>
+     <build_type>ament_cmake</build_type>
+   </export>
+ 
+-  <member_of_group>rosidl_interface_packages</member_of_group>
+-
+ </package>

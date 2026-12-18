@@ -1,0 +1,935 @@
+diff --git a/rttest/CMakeLists.txt b/rttest/CMakeLists.txt
+index ef048893..dc7f5051 100644
+--- a/rttest/CMakeLists.txt
++++ b/rttest/CMakeLists.txt
+@@ -2,8 +2,8 @@ cmake_minimum_required(VERSION 3.5)
+ 
+ project(rttest)
+ 
+-if(WIN32 OR APPLE OR ANDROID)
+-  message(STATUS "rttest is only supported on Linux, skipping...")
++if(WIN32 OR ANDROID OR (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin"))
++  message(STATUS "rttest requires Linux or macOS, skipping...")
+   return()
+ endif()
+ 
+@@ -23,7 +23,11 @@ if(${ament_cmake_FOUND})
+   find_package(Threads REQUIRED)
+ 
+   add_library(rttest SHARED src/rttest.cpp)
+-  target_link_libraries(rttest PRIVATE m stdc++ Threads::Threads)
++  if(APPLE)
++    target_link_libraries(rttest PRIVATE Threads::Threads)
++  else()
++    target_link_libraries(rttest PRIVATE m stdc++ Threads::Threads)
++  endif()
+   target_include_directories(rttest PUBLIC
+     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+     "$<INSTALL_INTERFACE:include/${PROJECT_NAME}>")
+@@ -81,11 +85,18 @@ else()
+ 
+   find_package(Threads REQUIRED)
+   add_library(rttest ${PROJECT_SOURCE_DIR}/src/rttest.cpp)
+-  target_link_libraries(rttest m stdc++ ${CMAKE_THREAD_LIBS_INIT})
++  if(APPLE)
++    target_link_libraries(rttest Threads::Threads)
++  else()
++    target_link_libraries(rttest m stdc++ ${CMAKE_THREAD_LIBS_INIT})
++  endif()
+ 
+-  include_directories(rttest ${PROJECT_SOURCE_DIR}/include)
++  target_include_directories(rttest PUBLIC
++    "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>"
++    "$<INSTALL_INTERFACE:${INSTALL_INCLUDE_DIR}>")
+ 
+   install(TARGETS rttest
++    EXPORT rttestTargets
+     LIBRARY DESTINATION ${INSTALL_LIB_DIR}
+     ARCHIVE DESTINATION ${INSTALL_LIB_DIR}
+   )
+@@ -94,12 +105,19 @@ else()
+     DIRECTORY include/
+     DESTINATION ${INSTALL_INCLUDE_DIR})
+ 
+-  export(PACKAGE ${PROJECT_NAME})
++  if(NOT APPLE)
++    export(PACKAGE ${PROJECT_NAME})
++  endif()
+ 
+   set(rttest_INCLUDE_DIR ${CMAKE_INSTALL_PREFIX}/include)
+   set(rttest_LIB_DIR ${CMAKE_INSTALL_PREFIX}/lib)
+   set(rttest_CMAKE_DIR
+     ${CMAKE_INSTALL_PREFIX}/share/${CMAKE_PROJECT_NAME}/CMake)
++  if(APPLE)
++    install(EXPORT rttestTargets
++      NAMESPACE rttest::
++      DESTINATION ${rttest_CMAKE_DIR})
++  endif()
+   configure_file(${CMAKE_PROJECT_NAME}Config.cmake.in
+     ${CMAKE_BINARY_DIR}/InstallFiles/${CMAKE_PROJECT_NAME}Config.cmake
+     @ONLY)
+diff --git a/rttest/examples/example_loop.c b/rttest/examples/example_loop.c
+index 3f5b76b7..5d604e96 100644
+--- a/rttest/examples/example_loop.c
++++ b/rttest/examples/example_loop.c
+@@ -26,19 +26,36 @@ void * my_loop_callback(void * args)
+ 
+ int main(int argc, char ** argv)
+ {
++#ifndef __APPLE__
+   rttest_set_sched_priority(98, SCHED_RR);
++#endif
+ 
+   if (rttest_read_args(argc, argv) != 0) {
+     perror("Couldn't read arguments for rttest");
+     return -1;
+   }
++#ifdef __APPLE__
++  fprintf(stderr, "Darwin measurement with process-wide faults and wired sample buffers only.\n");
++  if (rttest_set_thread_default_priority() != 0 ||
++    rttest_prefault_stack() != 0 || rttest_lock_sample_buffers() != 0)
++  {
++    perror("Couldn't prepare Darwin measurement");
++    rttest_finish();
++    return -1;
++  }
++#else
+   if (rttest_lock_memory() != 0) {
+     perror("Couldn't lock memory");
+     return -1;
+   }
+   rttest_lock_and_prefault_dynamic();
++#endif
+ 
+-  rttest_spin(my_loop_callback, NULL);
++  if (rttest_spin(my_loop_callback, NULL) != 0) {
++    perror("Couldn't complete rttest");
++    rttest_finish();
++    return -1;
++  }
+ 
+   rttest_write_results();
+   rttest_finish();
+diff --git a/rttest/include/rttest/rttest.h b/rttest/include/rttest/rttest.h
+index 9e42ef32..a477cb9f 100644
+--- a/rttest/include/rttest/rttest.h
++++ b/rttest/include/rttest/rttest.h
+@@ -49,6 +49,7 @@ struct rttest_results
+   double mean_latency;
+   double latency_stddev;
+ 
++  // Darwin reports process-wide faults. Linux uses per-thread faults.
+   size_t minor_pagefaults;
+   size_t major_pagefaults;
+ };
+@@ -135,6 +136,13 @@ int rttest_spin_once(
+ /// \return Error code to propagate to main
+ int rttest_lock_memory();
+ 
++#ifdef __APPLE__
++/// Wire only the current rttest sample arrays until reinitialization or finish.
++/// This operation provides no guarantee for the rest of the process or future allocations.
++/// Returns zero on success or -1 with errno set on failure.
++int rttest_lock_sample_buffers(void);
++#endif
++
+ /// \brief Prefault the stack.
+ /// \param[in] stack_size The size of the stack
+ /// \return Error code to propagate to main
+@@ -150,7 +158,7 @@ int rttest_prefault_stack();
+ int rttest_lock_and_prefault_dynamic();
+ 
+ /// \brief Set the priority and scheduling policy for this thread (pthreads)
+-/// \param[in] sched_priority The scheduling priority. Max is 99.
++/// \param[in] sched_priority The scheduling priority in the system policy range.
+ /// \param[in] policy The scheduling policy (FIFO, Round Robin, etc.)
+ /// \return Error code to propagate to main
+ int rttest_set_sched_priority(const size_t sched_priority, const int policy);
+diff --git a/rttest/include/rttest/utils.hpp b/rttest/include/rttest/utils.hpp
+index 2ca3be98..035a3daa 100644
+--- a/rttest/include/rttest/utils.hpp
++++ b/rttest/include/rttest/utils.hpp
+@@ -18,7 +18,9 @@
+ #include <stdint.h>
+ #include <time.h>
+ 
++#ifndef NSEC_PER_SEC
+ #define NSEC_PER_SEC 1000000000
++#endif
+ 
+ static inline bool timespec_gt(
+   const struct timespec * t1,
+@@ -36,7 +38,7 @@ static inline bool timespec_gt(
+ static inline void normalize_timespec(struct timespec * t)
+ {
+   // TODO(jacquelinekay) improve
+-  while (t->tv_nsec >= NSEC_PER_SEC) {
++  while (t->tv_nsec >= static_cast<decltype(t->tv_nsec)>(NSEC_PER_SEC)) {
+     t->tv_nsec -= NSEC_PER_SEC;
+     t->tv_sec++;
+   }
+diff --git a/rttest/rttestConfig.cmake.in b/rttest/rttestConfig.cmake.in
+index 3cc9252f..19dbe6c3 100644
+--- a/rttest/rttestConfig.cmake.in
++++ b/rttest/rttestConfig.cmake.in
+@@ -4,5 +4,10 @@ get_filename_component(rttest_CMAKE_DIR "${CMAKE_CURRENT_LIST_FILE}" PATH)
+ set(rttest_INCLUDE_DIR "@rttest_INCLUDE_DIR@")
+ set(rttest_INCLUDE_DIRS "${rttest_INCLUDE_DIR}")
+ set(rttest_LIBRARY_DIR "@rttest_LIB_DIR@")
+-set(rttest_LIBRARIES rttest m stdc++ pthread)
++if(APPLE)
++  include("${CMAKE_CURRENT_LIST_DIR}/rttestTargets.cmake")
++  set(rttest_LIBRARIES rttest::rttest)
++else()
++  set(rttest_LIBRARIES rttest m stdc++ pthread)
++endif()
+ set(rttest_FLAGS "-std=c++17")
+diff --git a/rttest/src/darwin.hpp b/rttest/src/darwin.hpp
+new file mode 100644
+index 00000000..6fb76b1b
+--- /dev/null
++++ b/rttest/src/darwin.hpp
+@@ -0,0 +1,221 @@
++// Copyright 2026 Apple ROS contributors
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++#ifndef DARWIN_HPP_
++#define DARWIN_HPP_
++
++#include <alloca.h>
++#include <mach/mach.h>
++#include <mach/mach_time.h>
++#include <mach/mach_vm.h>
++#include <pthread.h>
++#include <sys/mman.h>
++#include <unistd.h>
++
++#include <cerrno>
++#include <cstdint>
++#include <new>
++#include <vector>
++
++namespace rttest_darwin
++{
++
++// CLOCK_MONOTONIC and mach_absolute_time() need not share an epoch.
++// Re-sample after interrupted/early wakes and always use the original deadline.
++inline int wait_for_iteration(
++  const timespec & start, const timespec & period, size_t iteration,
++  timespec & deadline, timespec & wake)
++{
++  constexpr uint64_t billion = 1000000000;
++  if (start.tv_sec < 0 || start.tv_nsec < 0 || start.tv_nsec >= 1000000000 ||
++    period.tv_sec < 0 || period.tv_nsec < 0 || period.tv_nsec >= 1000000000)
++  {
++    errno = EINVAL;
++    return -1;
++  }
++  // Do not truncate a continuously running loop's iteration count to 32 bits.
++  const auto base = static_cast<__uint128_t>(start.tv_sec) * billion + start.tv_nsec;
++  const auto step = static_cast<__uint128_t>(period.tv_sec) * billion + period.tv_nsec;
++  if (base > INT64_MAX || (iteration && step > (INT64_MAX - base) / iteration)) {
++    errno = EOVERFLOW;
++    return -1;
++  }
++  const uint64_t target = base + step * iteration;
++  deadline.tv_sec = target / billion;
++  deadline.tv_nsec = target % billion;
++  mach_timebase_info_data_t scale;
++  if (mach_timebase_info(&scale) != KERN_SUCCESS || !scale.numer || !scale.denom) {
++    errno = EIO;
++    return -1;
++  }
++  while (true) {
++    const uint64_t ticks = mach_absolute_time();
++    if (clock_gettime(CLOCK_MONOTONIC, &wake) != 0) {
++      return -1;
++    }
++    const uint64_t now = wake.tv_sec * billion + wake.tv_nsec;
++    if (now >= target) {
++      return 0;
++    }
++    const auto delta = (static_cast<__uint128_t>(target - now) * scale.denom +
++      scale.numer - 1) / scale.numer;
++    if (delta > UINT64_MAX - ticks) {
++      errno = EOVERFLOW;
++      return -1;
++    }
++    const auto result = mach_wait_until(ticks + static_cast<uint64_t>(delta));
++    if (result != KERN_SUCCESS && result != KERN_ABORTED) {
++      errno = EIO;
++      return -1;
++    }
++  }
++}
++
++// Keep the sample arrays on private pages. mlock() rounds to page boundaries,
++// so wiring a normal heap allocation could affect unrelated allocations.
++template<typename T>
++struct SampleAllocator
++{
++  using value_type = T;
++
++  SampleAllocator() = default;
++
++  template<typename U>
++  explicit SampleAllocator(const SampleAllocator<U> &) noexcept {}
++
++  T * allocate(size_t count)
++  {
++    if (count > SIZE_MAX / sizeof(T)) {
++      throw std::bad_array_new_length();
++    }
++    void * ptr = mmap(
++      nullptr, count * sizeof(T), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
++    if (ptr == MAP_FAILED) {
++      throw std::bad_alloc();
++    }
++    return static_cast<T *>(ptr);
++  }
++
++  void deallocate(T * ptr, size_t count) noexcept
++  {
++    // Unmapping releases any successful mlock on these pages.
++    munmap(ptr, count * sizeof(T));
++  }
++};
++
++template<typename T, typename U>
++bool operator==(const SampleAllocator<T> &, const SampleAllocator<U> &) noexcept
++{
++  return true;
++}
++
++template<typename T, typename U>
++bool operator!=(const SampleAllocator<T> &, const SampleAllocator<U> &) noexcept
++{
++  return false;
++}
++
++template<typename T>
++using Samples = std::vector<T, SampleAllocator<T>>;
++
++// Check the Mach map as well as mlock's result. Some instrumentation runtimes
++// intercept mlock and return zero without ever wiring the requested pages.
++inline int lock_pages(void * ptr, size_t length)
++{
++  if (mlock(ptr, length) != 0) {
++    return -1;
++  }
++  mach_vm_address_t cursor = reinterpret_cast<uintptr_t>(ptr);
++  const auto end = cursor + length;
++  while (cursor < end) {
++    mach_vm_address_t base = cursor;
++    mach_vm_size_t size = 0;
++    vm_region_basic_info_data_64_t info{};
++    mach_msg_type_number_t count = VM_REGION_BASIC_INFO_COUNT_64;
++    mach_port_t object = MACH_PORT_NULL;
++    auto result = mach_vm_region(
++      mach_task_self(), &base, &size, VM_REGION_BASIC_INFO_64,
++      reinterpret_cast<vm_region_info_t>(&info), &count, &object);
++    if (MACH_PORT_VALID(object)) {
++      mach_port_deallocate(mach_task_self(), object);
++    }
++    if (result != KERN_SUCCESS || base > cursor || base + size <= cursor ||
++      !info.user_wired_count)
++    {
++      munlock(ptr, length);
++      errno = result == KERN_SUCCESS ? ENOTSUP : EIO;
++      return -1;
++    }
++    cursor = base + size;
++  }
++  return 0;
++}
++
++inline int prefault_stack(size_t size)
++{
++  if (!size) {
++    return 0;
++  }
++  const auto high = reinterpret_cast<uintptr_t>(pthread_get_stackaddr_np(pthread_self()));
++  const size_t span = pthread_get_stacksize_np(pthread_self());
++  const auto here = reinterpret_cast<uintptr_t>(__builtin_frame_address(0));
++  const size_t page = getpagesize();
++  // Leave space for guard pages, alignment and calls made while probing.
++  if (!span || span > high || here < high - span || here > high ||
++    here - (high - span) <= 4 * page || size > here - (high - span) - 4 * page)
++  {
++    errno = ENOMEM;
++    return -1;
++  }
++  volatile auto * stack = static_cast<volatile unsigned char *>(alloca(size));
++  for (size_t i = 0; i < size; i += page) {
++    stack[i] = 0;
++  }
++  stack[size - 1] = 0;
++  return 0;
++}
++
++inline int set_priority(size_t priority, int policy)
++{
++  if (policy != SCHED_FIFO && policy != SCHED_RR && policy != SCHED_OTHER) {
++    errno = EINVAL;
++    return -1;
++  }
++  const int low = sched_get_priority_min(policy);
++  const int high = sched_get_priority_max(policy);
++  if (low < 0 || high < 0) {
++    return -1;
++  }
++  if (priority < static_cast<size_t>(low) || priority > static_cast<size_t>(high)) {
++    errno = EINVAL;
++    return -1;
++  }
++  sched_param param{};
++  param.sched_priority = static_cast<int>(priority);
++  const int result = pthread_setschedparam(pthread_self(), policy, &param);
++  if (result) {
++    errno = result;
++    return -1;
++  }
++  int actual;
++  const int check = pthread_getschedparam(pthread_self(), &actual, &param);
++  if (check || actual != policy || param.sched_priority != static_cast<int>(priority)) {
++    errno = check ? check : ENOTSUP;
++    return -1;
++  }
++  return 0;
++}
++}  // namespace rttest_darwin
++
++#endif  // DARWIN_HPP_
+diff --git a/rttest/src/rttest.cpp b/rttest/src/rttest.cpp
+index 04ca18e0..28a24aad 100644
+--- a/rttest/src/rttest.cpp
++++ b/rttest/src/rttest.cpp
+@@ -16,7 +16,12 @@
+ 
+ #include <alloca.h>
+ #include <limits.h>
++#ifdef __APPLE__
++#include <mutex>
++#include "darwin.hpp"
++#else
+ #include <malloc.h>
++#endif
+ #include <sys/mman.h>
+ #include <sys/resource.h>
+ #include <string.h>
+@@ -39,6 +44,16 @@
+ #include "rttest/math_utils.hpp"
+ #include "rttest/utils.hpp"
+ 
++#ifdef __APPLE__
++using rttest_darwin::Samples;
++// Darwin has task-wide fault counters only.
++constexpr int kUsageScope = RUSAGE_SELF;
++#else
++template<typename T>
++using Samples = std::vector<T>;
++constexpr int kUsageScope = RUSAGE_THREAD;
++#endif
++
+ class rttest_sample_buffer
+ {
+ public:
+@@ -50,6 +65,8 @@ public:
+ 
+   rttest_sample_buffer & operator=(const rttest_sample_buffer & other) = default;
+ 
++  rttest_sample_buffer & operator=(rttest_sample_buffer && other) = default;
++
+   void resize(size_t new_buffer_size)
+   {
+     this->latency_samples.resize(new_buffer_size);
+@@ -59,20 +76,18 @@ public:
+ 
+   // Stored in nanoseconds
+   // A negative latency means that the event was early (unlikely)
+-  std::vector<int64_t> latency_samples;
++  Samples<int64_t> latency_samples;
+ 
+-  std::vector<size_t> major_pagefaults;
+-  std::vector<size_t> minor_pagefaults;
++  Samples<size_t> major_pagefaults;
++  Samples<size_t> minor_pagefaults;
+ };
+ 
+ class Rttest
+ {
+ private:
+-  struct rttest_params params;
++  struct rttest_params params {};
+   rttest_sample_buffer sample_buffer;
+-  struct rusage prev_usage;
+-
+-  pthread_t thread_id;
++  struct rusage prev_usage {};
+ 
+   int record_jitter(
+     const struct timespec * deadline,
+@@ -112,6 +127,11 @@ public:
+ 
+   int lock_memory();
+ 
++#ifdef __APPLE__
++  int lock_sample_buffers();
++  bool samples_locked = false;
++#endif
++
+   int lock_and_prefault_dynamic();
+ 
+   int prefault_stack();
+@@ -142,6 +162,11 @@ public:
+ // Global variables, for tracking threads
+ std::map<pthread_t, Rttest> rttest_instance_map;
+ pthread_t initial_thread_id = 0;
++#ifdef __APPLE__
++// Serialize registry mutations but keep the periodic sampling path lock free.
++static std::mutex registry_mutex;
++static thread_local Rttest * local_instance = nullptr;
++#endif
+ 
+ Rttest::Rttest()
+ {
+@@ -193,10 +218,14 @@ int Rttest::record_jitter(
+ 
+ Rttest * get_rttest_thread_instance(pthread_t thread_id)
+ {
++#ifdef __APPLE__
++  return thread_id == pthread_self() ? local_instance : nullptr;
++#else
+   if (rttest_instance_map.count(thread_id) == 0) {
+     return NULL;
+   }
+   return &rttest_instance_map[thread_id];
++#endif
+ }
+ 
+ uint64_t rttest_parse_size_units(char * optarg)
+@@ -228,7 +257,14 @@ int Rttest::read_args(int argc, char ** argv)
+   update_period.tv_sec = 0;
+   update_period.tv_nsec = 1000000;
+   // -t,--thread-priority
++#ifdef __APPLE__
++  int sched_priority = sched_get_priority_max(SCHED_RR);
++  if (sched_priority < 0) {
++    return -1;
++  }
++#else
+   int sched_priority = 80;
++#endif
+   // -s,--sched-policy
+   size_t sched_policy = SCHED_RR;
+   // -m,--memory-size
+@@ -243,6 +279,9 @@ int Rttest::read_args(int argc, char ** argv)
+   std::string args_string = "i:u:p:t:s:m:d:f:r:";
+   opterr = 0;
+   optind = 1;
++#ifdef __APPLE__
++  optreset = 1;
++#endif
+ 
+   while ((c = getopt(argc, argv, args_string.c_str())) != -1) {
+     switch (c) {
+@@ -343,6 +382,27 @@ int rttest_get_params(struct rttest_params * params_in)
+ 
+ int rttest_init_new_thread()
+ {
++#ifdef __APPLE__
++  std::lock_guard<std::mutex> guard(registry_mutex);
++  auto first = rttest_instance_map.find(initial_thread_id);
++  if (local_instance || first == rttest_instance_map.end()) {
++    errno = local_instance ? EALREADY : EINVAL;
++    return -1;
++  }
++  const auto & params = *first->second.get_params();
++  auto id = pthread_self();
++  auto & instance = rttest_instance_map[id];
++  // init() duplicates the filename, so each thread can safely finish independently.
++  if (instance.init(
++      params.iterations, params.update_period, params.sched_policy, params.sched_priority,
++      params.stack_size, params.prefault_dynamic_size, params.filename) != 0)
++  {
++    rttest_instance_map.erase(id);
++    return -1;
++  }
++  local_instance = &instance;
++  return 0;
++#else
+   auto thread_id = pthread_self();
+   auto thread_rttest_instance = get_rttest_thread_instance(thread_id);
+   if (thread_rttest_instance == nullptr) {
+@@ -359,10 +419,14 @@ int rttest_init_new_thread()
+     rttest_instance_map[initial_thread_id].get_params());
+   rttest_instance_map[thread_id].initialize_dynamic_memory();
+   return 0;
++#endif
+ }
+ 
+ int rttest_read_args(int argc, char ** argv)
+ {
++#ifdef __APPLE__
++  std::lock_guard<std::mutex> guard(registry_mutex);
++#endif
+   auto thread_id = pthread_self();
+   auto thread_rttest_instance = get_rttest_thread_instance(thread_id);
+   if (!thread_rttest_instance) {
+@@ -372,6 +436,9 @@ int rttest_read_args(int argc, char ** argv)
+       initial_thread_id = thread_id;
+     }
+     thread_rttest_instance = &rttest_instance_map[thread_id];
++#ifdef __APPLE__
++    local_instance = thread_rttest_instance;
++#endif
+   }
+   return thread_rttest_instance->read_args(argc, argv);
+ }
+@@ -381,6 +448,22 @@ int Rttest::init(
+   size_t sched_policy, int sched_priority, size_t stack_size,
+   uint64_t prefault_dynamic_size, char * filename)
+ {
++#ifdef __APPLE__
++  // Reinitializing starts a fresh measurement and releases previous wired mappings.
++  auto new_filename = filename ? strdup(filename) : nullptr;
++  if (filename && !new_filename) {
++    return -1;
++  }
++  free(this->params.filename);
++  this->params.filename = new_filename;
++  this->sample_buffer = {};
++  this->samples_locked = false;
++  this->results = {};
++  this->results.min_latency = INT64_MAX;
++  this->results.max_latency = INT64_MIN;
++  this->results_initialized = false;
++  this->prev_usage = {};
++#endif
+   this->params.iterations = iterations;
+   this->params.update_period = update_period;
+   this->params.sched_policy = sched_policy;
+@@ -389,11 +472,13 @@ int Rttest::init(
+   this->params.prefault_dynamic_size = prefault_dynamic_size;
+ 
+   if (filename != nullptr) {
++#ifndef __APPLE__
+     this->params.filename = strdup(filename);
+     if (!this->params.filename) {
+       fprintf(stderr, "Failed to allocate filename buffer\n");
+       return -1;
+     }
++#endif
+     fprintf(stderr, "Writing results to file: %s\n", this->params.filename);
+   } else {
+     this->params.filename = nullptr;
+@@ -419,6 +504,9 @@ int rttest_init(
+   size_t sched_policy, int sched_priority, size_t stack_size,
+   uint64_t prefault_dynamic_size, char * filename)
+ {
++#ifdef __APPLE__
++  std::lock_guard<std::mutex> guard(registry_mutex);
++#endif
+   auto thread_id = pthread_self();
+   auto thread_rttest_instance = get_rttest_thread_instance(thread_id);
+   if (thread_rttest_instance == nullptr) {
+@@ -430,6 +518,9 @@ int rttest_init(
+       initial_thread_id = thread_id;
+     }
+     thread_rttest_instance = &rttest_instance_map[thread_id];
++#ifdef __APPLE__
++    local_instance = thread_rttest_instance;
++#endif
+   }
+   return thread_rttest_instance->init(
+     iterations, update_period, sched_policy, sched_priority, stack_size,
+@@ -438,13 +529,25 @@ int rttest_init(
+ 
+ int Rttest::get_next_rusage(size_t i)
+ {
++  if (this->params.iterations && i >= this->params.iterations) {
++    errno = EINVAL;
++    return -1;
++  }
+   // have the linter skip these lines because getrusage uses long
+   long prev_maj_pagefaults = this->prev_usage.ru_majflt; // NOLINT
+   long prev_min_pagefaults = this->prev_usage.ru_minflt; // NOLINT
+ 
+-  if (getrusage(RUSAGE_THREAD, &this->prev_usage) != 0) {
++  if (getrusage(kUsageScope, &this->prev_usage) != 0) {
+     return -1;
+   }
++#ifdef __APPLE__
++  if (this->prev_usage.ru_majflt < prev_maj_pagefaults ||
++    this->prev_usage.ru_minflt < prev_min_pagefaults)
++  {
++    errno = EOVERFLOW;
++    return -1;
++  }
++#endif
+   assert(this->prev_usage.ru_majflt >= prev_maj_pagefaults);
+   assert(this->prev_usage.ru_minflt >= prev_min_pagefaults);
+   if (this->params.iterations == 0) {
+@@ -509,8 +612,21 @@ int Rttest::spin_period(
+   const struct timespec * update_period, const size_t iterations)
+ {
+   struct timespec start_time;
+-  clock_gettime(CLOCK_MONOTONIC, &start_time);
++  if (clock_gettime(CLOCK_MONOTONIC, &start_time) != 0) {
++    return -1;
++  }
+ 
++#ifdef __APPLE__
++  for (size_t i = 0; !iterations || i < iterations; ++i) {
++    if (spin_once(user_function, args, &start_time, update_period, i) != 0) {
++      return -1;
++    }
++    // The callback may have called rttest_finish() (e.g. pendulum shutdown).
++    if (!local_instance) {
++      break;
++    }
++  }
++#else
+   if (iterations == 0) {
+     size_t i = 0;
+     while (this->running != 0) {
+@@ -527,6 +643,7 @@ int Rttest::spin_period(
+     }
+   }
+ 
++#endif
+   return 0;
+ }
+ 
+@@ -542,28 +659,47 @@ int Rttest::spin_once(
+   const struct timespec * start_time,
+   const struct timespec * update_period, const size_t i)
+ {
+-  if (!start_time || !update_period || (i > params.iterations && params.iterations > 0)) {
++  if (!user_function || !start_time || !update_period ||
++    (i >= params.iterations && params.iterations > 0))
++  {
++    errno = EINVAL;
+     return -1;
+   }
+   if (i == 0) {
+-    if (getrusage(RUSAGE_THREAD, &this->prev_usage) != 0) {
++    if (getrusage(kUsageScope, &this->prev_usage) != 0) {
+       return -1;
+     }
+     printf("Initial major pagefaults: %ld\n", this->prev_usage.ru_majflt);
+     printf("Initial minor pagefaults: %ld\n", this->prev_usage.ru_minflt);
+   }
+   struct timespec wakeup_time, current_time;
++#ifdef __APPLE__
++  if (rttest_darwin::wait_for_iteration(
++      *start_time, *update_period, i, wakeup_time, current_time) != 0)
++  {
++    return -1;
++  }
++#else
+   multiply_timespec(update_period, i, &wakeup_time);
+   add_timespecs(start_time, &wakeup_time, &wakeup_time);
+   clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &wakeup_time, NULL);
+   clock_gettime(CLOCK_MONOTONIC, &current_time);
++#endif
+ 
+-  this->record_jitter(&wakeup_time, &current_time, i);
++  if (this->record_jitter(&wakeup_time, &current_time, i) != 0) {
++    return -1;
++  }
+ 
+   user_function(args);
+-  this->get_next_rusage(i);
+-  this->accumulate_statistics(i);
+-  return 0;
++#ifdef __APPLE__
++  if (!local_instance) {
++    return 0;
++  }
++#endif
++  if (this->get_next_rusage(i) != 0) {
++    return -1;
++  }
++  return this->accumulate_statistics(i);
+ }
+ 
+ int rttest_spin_period(
+@@ -588,9 +724,56 @@ int rttest_lock_memory()
+ 
+ int Rttest::lock_memory()
+ {
++#ifdef __APPLE__
++  // XNU implements mlockall as ENOSYS. Instrumentation may intercept this
++  // call and simulate success, which would be unsafe to report.
++  errno = ENOSYS;
++  return -1;
++#else
+   return mlockall(MCL_CURRENT | MCL_FUTURE);
++#endif
+ }
+ 
++#ifdef __APPLE__
++int Rttest::lock_sample_buffers()
++{
++  if (samples_locked) {
++    return 0;
++  }
++  auto & samples = this->sample_buffer;
++  const auto count = samples.latency_samples.size();
++  const auto latency_bytes = count * sizeof(int64_t);
++  const auto fault_bytes = count * sizeof(size_t);
++  if (rttest_darwin::lock_pages(samples.latency_samples.data(), latency_bytes) != 0) {
++    return -1;
++  }
++  if (rttest_darwin::lock_pages(samples.major_pagefaults.data(), fault_bytes) != 0) {
++    const int error = errno;
++    munlock(samples.latency_samples.data(), latency_bytes);
++    errno = error;
++    return -1;
++  }
++  if (rttest_darwin::lock_pages(samples.minor_pagefaults.data(), fault_bytes) != 0) {
++    const int error = errno;
++    munlock(samples.latency_samples.data(), latency_bytes);
++    munlock(samples.major_pagefaults.data(), fault_bytes);
++    errno = error;
++    return -1;
++  }
++  samples_locked = true;
++  return 0;
++}
++
++int rttest_lock_sample_buffers(void)
++{
++  if (!local_instance) {
++    errno = EINVAL;
++    return -1;
++  }
++  return local_instance->lock_sample_buffers();
++}
++#endif
++
+ int rttest_lock_and_prefault_dynamic()
+ {
+   auto thread_rttest_instance = get_rttest_thread_instance(pthread_self());
+@@ -602,6 +785,11 @@ int rttest_lock_and_prefault_dynamic()
+ 
+ int Rttest::lock_and_prefault_dynamic()
+ {
++#ifdef __APPLE__
++  // Darwin lacks both glibc mallopt controls and process-wide MCL_FUTURE.
++  errno = ENOTSUP;
++  return -1;
++#else
+   if (mlockall(MCL_CURRENT | MCL_FUTURE) != 0) {
+     perror("mlockall failed");
+     return -1;
+@@ -677,13 +865,18 @@ int Rttest::lock_and_prefault_dynamic()
+     delete[] ptr;
+   }
+   return 0;
++#endif
+ }
+ 
+ int rttest_prefault_stack_size(const size_t stack_size)
+ {
++#ifdef __APPLE__
++  return rttest_darwin::prefault_stack(stack_size);
++#else
+   unsigned char * stack = static_cast<unsigned char *>(alloca(stack_size));
+   memset(stack, 0, stack_size);
+   return 0;
++#endif
+ }
+ 
+ int rttest_prefault_stack()
+@@ -708,12 +901,16 @@ int rttest_set_thread_default_priority()
+ 
+ int rttest_set_sched_priority(size_t sched_priority, int policy)
+ {
++#ifdef __APPLE__
++  return rttest_darwin::set_priority(sched_priority, policy);
++#else
+   struct sched_param param;
+ 
+   param.sched_priority = sched_priority;
+ 
+   // note that sched_setscheduler can set the priority of an arbitrary process
+   return sched_setscheduler(0, policy, &param);
++#endif
+ }
+ 
+ int Rttest::accumulate_statistics(size_t iteration)
+@@ -858,6 +1055,13 @@ int rttest_finish()
+   if (!thread_rttest_instance) {
+     return -1;
+   }
++#ifdef __APPLE__
++  std::lock_guard<std::mutex> guard(registry_mutex);
++  if (initial_thread_id == pthread_self()) {
++    initial_thread_id = nullptr;
++  }
++  local_instance = nullptr;
++#endif
+   int status = thread_rttest_instance->finish();
+ 
+   rttest_instance_map.erase(pthread_self());
+@@ -868,7 +1072,9 @@ int rttest_finish()
+ int Rttest::finish()
+ {
+   this->running = 0;
++#ifndef __APPLE__
+   munlockall();
++#endif
+ 
+   // Print statistics to screen
+   this->calculate_statistics(&this->results);
+diff --git a/rttest/test/test_api.cpp b/rttest/test/test_api.cpp
+index 10bd1bea..88379799 100644
+--- a/rttest/test/test_api.cpp
++++ b/rttest/test/test_api.cpp
+@@ -121,7 +121,7 @@ TEST(TestApi, spin_once) {
+   clock_gettime(CLOCK_MONOTONIC, &start_time);
+   EXPECT_EQ(0, rttest_spin_once(test_callback, static_cast<void *>(&counter), &start_time, 0));
+   // Block for longer than the update period
+-  clock_nanosleep(CLOCK_MONOTONIC, 0, &update_period, NULL);
++  EXPECT_EQ(0, nanosleep(&update_period, NULL));
+   EXPECT_EQ(counter, 1u);
+ 
+   EXPECT_EQ(0, rttest_finish());
+@@ -157,7 +157,7 @@ TEST(TestApi, get_statistics) {
+   // Coarse-grained latency test: Insert an artificial pause before spin_once
+   clock_gettime(CLOCK_MONOTONIC, &start_time);
+   for (size_t i = 0; i < 50; ++i) {
+-    clock_nanosleep(CLOCK_MONOTONIC, 0, &update_period, NULL);
++    EXPECT_EQ(0, nanosleep(&update_period, NULL));
+     EXPECT_EQ(0, rttest_spin_once(test_callback, static_cast<void *>(&counter), &start_time, i));
+   }
+ 
+diff --git a/tlsf_cpp/CMakeLists.txt b/tlsf_cpp/CMakeLists.txt
+index 29c206de..3023bdcb 100644
+--- a/tlsf_cpp/CMakeLists.txt
++++ b/tlsf_cpp/CMakeLists.txt
+@@ -1,8 +1,9 @@
+ cmake_minimum_required(VERSION 3.5)
+ 
+ project(tlsf_cpp)
+-if(WIN32 OR APPLE OR ANDROID)
+-  message(STATUS "tlsf allocator does not target Windows, OSX or Android, skipping...")
++# The pool allocator uses neither mmap nor sbrk in this configuration.
++if(WIN32 OR ANDROID OR (APPLE AND NOT CMAKE_OSX_ARCHITECTURES STREQUAL "arm64"))
++  message(STATUS "tlsf allocator does not target Windows, non-arm64 Apple targets or Android, skipping...")
+   return()
+ endif()
+ 
