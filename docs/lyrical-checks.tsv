@@ -1,0 +1,17 @@
+middleware	check	first_run	second_run
+rmw_fastrtps_cpp	C++ talker reaches ros2 topic echo	PASS	PASS
+rmw_fastrtps_cpp	C++ talker reaches Python listener	PASS	PASS
+rmw_fastrtps_cpp	ros2 node list	FAIL	PASS
+rmw_fastrtps_cpp	ros2 param get	PASS	PASS
+rmw_fastrtps_cpp	node stops cleanly on Ctrl-C	PASS	PASS
+rmw_fastrtps_cpp	service call	PASS	PASS
+rmw_fastrtps_cpp	ros2 launch	PASS	PASS
+rmw_fastrtps_cpp	TF2 transform	PASS	PASS
+rmw_cyclonedds_cpp	C++ talker reaches ros2 topic echo	PASS	PASS
+rmw_cyclonedds_cpp	C++ talker reaches Python listener	PASS	PASS
+rmw_cyclonedds_cpp	ros2 node list	PASS	PASS
+rmw_cyclonedds_cpp	ros2 param get	PASS	PASS
+rmw_cyclonedds_cpp	node stops cleanly on Ctrl-C	PASS	PASS
+rmw_cyclonedds_cpp	service call	PASS	PASS
+rmw_cyclonedds_cpp	ros2 launch	PASS	PASS
+rmw_cyclonedds_cpp	TF2 transform	PASS	PASS

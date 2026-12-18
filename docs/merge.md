@@ -30,3 +30,9 @@ I compared the patches under previous/patches with the nine active patches. The 
 - The older rcutils patch changes an initializer written with braces. Jazzy already uses ATOMIC_VAR_INIT(-1) in fault_injection.c.
 
 The Lyrical image display keeps its subscriber filter alive across calls to unsubscribe. Jazzy destroys the filter. Its message_filters connection stored a function pointing into the destroyed filter, so a second disconnect from the destructor could call into an invalid mutex. The backport clears the connection before destroying the filter. All five live render and close cycles passed after this change. The terminal smoke test also queries the RViz parameter service before interrupting the program. An OpenGL startup message alone does not mean the executor is ready.
+
+## Running the Lyrical test unchanged on Jazzy
+
+The [smoke test](../macos/tests/smoke.py) matched the input byte for byte. The [two runs](lyrical-checks.tsv) on 18 December covered eight checks on each middleware. The first passed 15 of 16. Fast DDS missed the publisher once in `ros2 node list --no-daemon --spin-time 3` even though the Python subscriber and topic echo received data. The second passed all 16 with identical test code. Eight independent Fast DDS queries using the same spin time with hidden nodes included and a continuously running talker all found /talker. The initial miss remains an intermittent discovery issue with an unknown cause.
+
+To reproduce, use an activated Jazzy workspace with domain 87 free and run `python macos/tests/smoke.py`. The script uses local discovery and stops the CLI daemon on that domain. The supplied Lyrical build script disables testing in the primary build and has a separate selected-package test workflow. The Jazzy build requests BUILD_TESTING in the main workspace. The results above are separate from the upstream package matrix.
