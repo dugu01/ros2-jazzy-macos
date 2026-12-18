@@ -36,3 +36,7 @@ Use [build.sh](../build.sh) in a clean shell. The build requests BUILD_TESTING a
 ## Local storage recovery
 
 Keep the source, build and installed prefix resident on disk. Finder cloud icons or the dataless flag reported by `ls -lO` can explain a stalled compiler, linker or Python import. A single invocation of `git status` may itself wait for cloud files. Check local storage first. When relocating to another volume, extract the source archive or clone the bundle at the new location, then bootstrap and rebuild there. Moving the generated installation can invalidate shebangs, CMake caches and loader paths.
+
+## Continuing an interrupted test run
+
+In the original build directory's workspace, after the earlier test process exits, run `WORKERS=2 bash checks/resume-tests.sh` from the project root. It reads current test records and selects discovered packages with pending or partial results from successful builds, including limited builds. The selection is in results/resumed-packages.txt. The runner uses pytest for Python packages and records the run under log/resume. Previous failures, skips and packages whose completed runs produced no JUnit output need separate review. For a clean release check, run the complete test suite with `bash checks/test.sh`.

@@ -1,0 +1,23 @@
+cyclonedds built no ament index marker, check project type and artifacts
+fastcdr built no ament index marker, check project type and artifacts
+fastrtps built no ament index marker, check project type and artifacts | EPROSIMA_BUILD_TESTS OFF | SYSTEM_TESTS OFF
+foonathan_memory_vendor built no ament index marker, check project type and artifacts
+gmock_vendor built no ament index marker, check project type and artifacts
+google_benchmark_vendor built no ament index marker, check project type and artifacts
+gtest_vendor built no ament index marker, check project type and artifacts
+iceoryx_binding_c built no ament index marker, check project type and artifacts
+iceoryx_hoofs built no ament index marker, check project type and artifacts
+iceoryx_integrationtest undiscovered src/eclipse-iceoryx/iceoryx/iceoryx_integrationtest/COLCON_IGNORE
+iceoryx_introspection built no ament index marker, check project type and artifacts
+iceoryx_posh built no ament index marker, check project type and artifacts
+kdl_parser_py undiscovered src/ros/kdl_parser/kdl_parser_py/AMENT_IGNORE
+lttngpy limited LTTNGPY_DISABLED ON
+osrf_testing_tools_cpp built no ament index marker, check project type and artifacts | external prefix detected, inspect CMakeCache
+polled_camera undiscovered src/ros-perception/image_common/polled_camera/COLCON_IGNORE
+rmw_connextdds limited No RTI SDK implementation found
+rmw_connextdds_common limited No RTI SDK implementation found
+rmw_connextddsmicro limited No RTI SDK implementation found
+test_osrf_testing_tools_cpp built no ament index marker, check project type and artifacts
+test_tracetools limited TRACETOOLS_DISABLED ON
+urdfdom built no ament index marker, check project type and artifacts
+urdfdom_headers built no ament index marker, check project type and artifacts

@@ -1,0 +1,70 @@
+diff --git a/rclpy/rclpy/executors.py b/rclpy/rclpy/executors.py
+index 41866bbd..02f40494 100644
+--- a/rclpy/rclpy/executors.py
++++ b/rclpy/rclpy/executors.py
+@@ -368,6 +368,9 @@ class Executor(ContextManager['Executor']):
+         finally:
+             self._exit_spin()
+ 
++    def _future_pending(self, future: Future) -> bool:
++        return not future.done() and not future.cancelled()
++
+     def spin_until_future_complete(
+         self,
+         future: Future,
+@@ -382,8 +385,7 @@ class Executor(ContextManager['Executor']):
+             if timeout_sec is None or timeout_sec < 0:
+                 while (
+                     self._context.ok()
+-                    and not future.done()
+-                    and not future.cancelled()
++                    and self._future_pending(future)
+                     and not self._is_shutdown
+                 ):
+                     self._spin_once_until_future_complete(future, timeout_sec)
+@@ -394,15 +396,13 @@ class Executor(ContextManager['Executor']):
+ 
+                 while (
+                     self._context.ok()
+-                    and not future.done()
+-                    and not future.cancelled()
++                    and self._future_pending(future)
+                     and not self._is_shutdown
+                 ):
+                     self._spin_once_until_future_complete(future, timeout_left)
+                     now = time.monotonic()
+ 
+                     if now >= end:
+-                        self._exit_spin()
+                         return
+ 
+                     timeout_left.timeout = end - now
+@@ -994,6 +994,17 @@ class MultiThreadedExecutor(Executor):
+         self._futures = []
+         self._executor = ThreadPoolExecutor(num_threads)
+ 
++    def _future_pending(self, future: Future) -> bool:
++        if super()._future_pending(future):
++            return True
++        # A worker can finish after the last dispatch, before the spin loop
++        # tests its condition. Surface that task's error while we own the spin.
++        if future in self._futures:
++            self._futures.remove(future)
++            if future.done():
++                future.result()
++        return False
++
+     def _spin_once_impl(
+         self,
+         timeout_sec: Optional[Union[float, TimeoutObject]] = None,
+@@ -1012,7 +1023,9 @@ class MultiThreadedExecutor(Executor):
+             pass
+         else:
+             self._executor.submit(handler)
+-            self._futures.append(handler)
++            # A coroutine may be dispatched repeatedly as its awaits resume.
++            if handler not in self._futures:
++                self._futures.append(handler)
+             # make a copy of the list that we iterate over while modifying it
+             # (https://stackoverflow.com/q/1207406/3753684)
+             for future in self._futures[:]:
