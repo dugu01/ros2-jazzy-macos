@@ -27,6 +27,7 @@ def main():
     environment.update(
         PATH=f"{install}/bin:{PREFIX}/bin:{EXTRA}/bin:/usr/bin:/bin:/usr/sbin:/sbin",
         CMAKE_PREFIX_PATH=f"{install}:{PREFIX}:{EXTRA}", GZ_CONFIG_PATH=f"{install}/share/gz",
+        PKG_CONFIG_PATH=f"{install}/lib/pkgconfig:{PREFIX}/lib/pkgconfig:{EXTRA}/lib/pkgconfig",
         PYTHONNOUSERSITE="1", CMAKE_BUILD_PARALLEL_LEVEL="1", CTEST_PARALLEL_LEVEL="1",
     )
     if (WS / 'build/sdformat14/sdf/1.11/root.xsd').is_file():

@@ -1,0 +1,5 @@
+/scout/joint_states:
+  history: keep_last
+  depth: 2048
+  reliability: reliable
+  durability: volatile

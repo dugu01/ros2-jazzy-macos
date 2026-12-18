@@ -1,0 +1,86 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Enabled: true
+  Global Options:
+    Background Color: 27; 35; 48
+    Fixed Frame: odom
+    Frame Rate: 30
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Quarter metre grid
+      Enabled: true
+      Cell Size: 0.25
+      Plane Cell Count: 24
+      Color: 120; 140; 157
+      Value: true
+    - Class: rviz_default_plugins/TF
+      Name: Sensor frames
+      Enabled: true
+      Marker Scale: 0.16
+      Show Names: false
+      Value: true
+    - Class: rviz_default_plugins/RobotModel
+      Name: Scout
+      Enabled: true
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+        Reliability Policy: Reliable
+        Durability Policy: Transient Local
+        Depth: 1
+      Visual Enabled: true
+      Collision Enabled: false
+      Value: true
+    - Class: rviz_default_plugins/LaserScan
+      Name: Front wall
+      Enabled: true
+      Topic:
+        Value: /scout/scan
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+        Depth: 10
+      Style: Flat Squares
+      Size (m): 0.035
+      Color Transformer: FlatColor
+      Color: 61; 219; 195
+      Value: true
+    - Class: rviz_default_plugins/Odometry
+      Name: Wheel odometry
+      Enabled: true
+      Topic:
+        Value: /scout/odom
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+        Depth: 10
+      Shape:
+        Value: Arrow
+        Shaft Length: 0.06
+        Shaft Radius: 0.012
+        Head Length: 0.035
+        Head Radius: 0.024
+        Color: 254; 172; 68
+      Keep: 6
+      Position Tolerance: 0.03
+      Value: true
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Name: Scout
+      Distance: 4.5
+      Focal Point:
+        X: 1.04
+        Y: 0
+        Z: 0.1
+      Pitch: 1.0
+      Yaw: 4.35
+Window Geometry:
+  Width: 1320
+  Height: 740

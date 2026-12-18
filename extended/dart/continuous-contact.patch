@@ -1,0 +1,17 @@
+diff --git a/dartsim/src/EntityManagementFeatures.cc b/dartsim/src/EntityManagementFeatures.cc
+--- a/dartsim/src/EntityManagementFeatures.cc
++++ b/dartsim/src/EntityManagementFeatures.cc
+@@ -764,6 +764,13 @@ Identity EntityManagementFeatures::ConstructEmptyWorld(
+     const Identity &/*_engineID*/, const std::string &_name)
+ {
+   const auto &world = std::make_shared<dart::simulation::World>(_name);
++  // Gazebo samples joint reactions even when a load has settled. Sleeping
++  // islands skip the constraint solve, dropping the reaction at rest.
++#if DART_VERSION_AT_LEAST(6, 19, 0)
++  auto deactivation = world->getDeactivationOptions();
++  deactivation.mEnabled = false;
++  world->setDeactivationOptions(deactivation);
++#endif
+   auto collisionDetector = dart::collision::GzOdeCollisionDetector::create();
+   world->getConstraintSolver()->setCollisionDetector(collisionDetector);
+ 

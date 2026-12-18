@@ -4,6 +4,10 @@ This source workspace builds ROS 2 Jazzy with Apple Clang and the macOS SDK. It 
 
 **Development build.** Start with the [current results and limitations](DEVELOPMENT_STATUS.md) and [package matrix](docs/compatibility.tsv). Hardware, Linux peer interoperability, long-running reliability and all upstream test suites have yet to be qualified. There is no signed or notarized installer.
 
+## Simulate a robot
+
+The [Scout guide](extended/workflow/README.md) covers a native Gazebo Harmonic drive, ROS 2 feedback, MCAP recording and playback in RViz. A built Jazzy workspace can display the [included five-topic recording](extended/workflow/robot-bag/metadata.yaml) with `bash extended/workflow/view.sh`. See the [captured RViz view](extended/workflow/scout.png) and [DART build notes](extended/dart/README.md).
+
 ## Use a built workspace
 
 In each new Bash or Zsh terminal, enter this directory and run the following commands. The activation script uses the local Python 3.11 environment and merged installation. It does not edit your shell profile.

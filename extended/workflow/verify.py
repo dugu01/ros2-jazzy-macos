@@ -26,14 +26,21 @@ def main():
     def seconds(stamp):
         return stamp.sec + stamp.nanosec / 1e9
 
+    with_scan = os.getenv('SCOUT_LIDAR') == '1'
     bag = None
     if os.getenv('SCOUT_BAG'):
         from recording import FeedbackBag
-        bag = FeedbackBag(os.environ['SCOUT_BAG'])
+        bag = FeedbackBag(os.environ['SCOUT_BAG'], with_scan)
 
     rclpy.init()
     node = rclpy.create_node('scout_motion_check')
     state = {}
+    frames = None
+    if os.getenv("SCOUT_TF") == "1":
+        from frames import enable
+        frames = enable(node, with_scan)
+        if frames.robot:
+            frames.subscribe_joints(node, bag)
     pub = node.create_publisher(Twist, '/scout/cmd_vel', 10)
 
     def clock(msg):
@@ -42,6 +49,8 @@ def main():
             bag.save('/clock', msg)
 
     def odometry(key, msg):
+        if frames and key == "wheel":
+            frames.odometry(msg)
         if bag:
             bag.save('/scout/odom' if key == 'wheel' else '/scout/ground_truth', msg)
         p = msg.pose.pose.position
@@ -52,6 +61,19 @@ def main():
                                  qos_profile_sensor_data)
     node.create_subscription(Clock, '/clock', clock,
                              qos_profile_sensor_data)
+
+    if with_scan:
+        import lidar
+        from sensor_msgs.msg import LaserScan
+
+        def scan(msg):
+            if bag:
+                bag.save(lidar.TOPIC, msg)
+            state['scan'] = lidar.sample(msg)
+            if frames:
+                frames.laser(msg)
+
+        node.create_subscription(LaserScan, lidar.TOPIC, scan, qos_profile_sensor_data)
 
     def wait_for(ready, timeout=30):
         deadline = time.monotonic() + timeout
@@ -72,12 +94,16 @@ def main():
                 raise RuntimeError('Simulation clock jumped during command')
 
     try:
-        wait_for(lambda: len(state) == 3 and pub.get_subscription_count() == 1)
+        wait_for(lambda: len(state) == 3 + int(with_scan) and pub.get_subscription_count() == 1)
         command(0., 0.5)
         start = state.copy()
         command(0.2, 1.5)
         command(0., 1.)
         result = dict(start=start, end=state, **assess(start, state))
+        if with_scan:
+            result['scan_delta_metres'] = lidar.assess_scan(start, state, result['simulated_metres'])
+        if frames:
+            result['tf'] = frames.assess()
         if bag:
             result['mcap'] = bag.verify()
         print(json.dumps(result, indent=2))

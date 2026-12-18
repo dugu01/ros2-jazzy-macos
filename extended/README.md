@@ -1,6 +1,6 @@
 # Extended robotics on macOS arm64
 
-**Update for 2026-12-18.** The 84 ROS overlay and 16 Gazebo repositories were fetched and checked. The native cv_bridge overlay passed its 21 reported tests. Seven standalone Harmonic packages built. The full robotics overlay remains unqualified. See the independent results below.
+**Update for 2026-12-19.** The 84 ROS overlay and 16 Gazebo repositories were fetched and checked. The native cv_bridge overlay passed its 21 reported tests. All 16 standalone Harmonic packages built. The [Scout workflow](workflow/README.md) now includes joint states, CPU lidar, TF2 and a captured RViz view. The full robotics overlay remains unqualified. See the independent results below.
 
 ## What is pinned
 
@@ -15,7 +15,7 @@ All ROS and Gazebo rows have unmeasured runtime performance on this port. Source
 
 | Component and upstream function | macOS work and dependencies | Build / tests | Next validation |
 |---|---|---|---|
-| [Gazebo Harmonic](https://gazebosim.org/docs/harmonic/install_osx_src/) simulation, sensors and rendering | gz-sim 8.16.0, DART, OGRE Next, Qt 5 QML, protobuf, ZeroMQ. Check OpenGL context creation, plugins and X11 dependencies on this SDK. | 16 of 16 built / 50 simulator CTest failures | Run a deterministic physics scene, compare step timing and camera frames. Validate GUI and server separately. |
+| [Gazebo Harmonic](https://gazebosim.org/docs/harmonic/install_osx_src/) simulation, sensors and rendering | gz-sim 8.16.0, DART, OGRE Next, Qt 5 QML, protobuf, ZeroMQ. Check OpenGL context creation, plugins and X11 dependencies on this SDK. | 16 of 16 built / 288 of 288 simulator CTest entries passed | Run a deterministic physics scene, compare step timing and camera frames. Validate GUI and server separately. |
 | [ros_gz_bridge 1.0.25](https://github.com/gazebosim/ros_gz/tree/1.0.25) transport conversion | Verify gz-msgs 10 and gz-transport 13 discovery and protobuf ABI. [Jazzy pairs with Harmonic](https://gazebosim.org/docs/harmonic/ros_installation/). | Installed / motion verified on two middleware implementations | Compare simulated clock, image and velocity payloads in both directions. |
 | [Navigation2 1.3.14](https://github.com/ros-navigation/navigation2/tree/1.3.14) navigation | BehaviorTree.CPP, Ceres, xtensor, xsimd. Audit SSE flags and Apple Clang vectorization. Check [route compilation](https://github.com/ros-navigation/navigation2/issues/5660) against this exact release. | Pending / pending | Run upstream system tests and compare route tracking, recovery, obstacle avoidance and controller deadlines. |
 | [SLAM Toolbox 2.8.5](https://github.com/SteveMacenski/slam_toolbox/tree/2.8.5) mapping | Ceres, SuiteSparse, Boost serialization and Qt 5 RViz plugin need a consistent ABI. | Pending / pending | Replay a fixed scan bag, compare trajectories and save/reload a pose graph. |
@@ -88,8 +88,15 @@ After these changes the native builds of gz-common5, gz-msgs10 and gz-physics7 p
 
 ### Installed Harmonic and bridge, 2026-12-18
 
-All 16 pinned packages built with tests enabled. The [latest completed CTest runs](harmonic-results.tsv) comprise 1,351 passes and 50 failures across 1,401 entries. These are separate package runs and include result-file checks. The online Fuel Tools run passed 38/38 after three failures in a restricted offline run. The complete SDFormat run passed 307/307 with a [local catalog](sdf_catalog.py). It resolves schemas from the pinned 1.11 source and build trees. Cached copies scope state declarations separately, restore the source pose type alongside its attributes and include the nested elements specified by model.sdf. The catalog is applied for testing. The upstream source and installed schemas remain unchanged.
+All 16 pinned packages built with tests enabled. The [initial CTest runs](harmonic-results-initial.tsv) comprise 1,351 passes and 50 failures across 1,401 entries. These are separate package runs and include result-file checks. The online Fuel Tools run passed 38/38 after three failures in a restricted offline run. The complete SDFormat run passed 307/307 with a [local catalog](sdf_catalog.py). It resolves schemas from the pinned 1.11 source and build trees. Cached copies scope state declarations separately, restore the source pose type alongside its attributes and include the nested elements specified by model.sdf. The catalog is applied for testing. The upstream source and installed schemas remain unchanged.
 
-The [50 simulator failures](simulator-failures.tsv) include 43 ordinary failures, six segmentation faults and one timeout. All 50 logged a missing gz-physics-dartsim-plugin. The current build provides Bullet Featherstone, Bullet and TPE. An isolated dependency solve for dartsim-cpp 6.20.4 selected Eigen 5.0 and Boost 1.90, while the core uses Eigen 3.4 and Boost 1.93. That trial was kept separate. DART still needs a compatible build and a complete simulator rerun. Passing library tests do not demonstrate a working sensor renderer.
+The [50 simulator failures](simulator-failures.tsv) include 43 ordinary failures, six segmentation faults and one timeout. All 50 logged a missing gz-physics-dartsim-plugin. The first build provided Bullet Featherstone, Bullet and TPE. An isolated dependency solve for dartsim-cpp 6.20.4 selected Eigen 5.0 and Boost 1.90, while the core uses Eigen 3.4 and Boost 1.93. That trial was kept separate. The later DART build below supersedes this result. Passing library tests do not demonstrate a working sensor renderer.
 
 The installed [workflow](workflow/README.md) connects Jazzy to Gazebo Sim 8.16 with ros_gz_bridge 1.0.25. It covers a simulated drive and stop, feedback capture and a separate playback test. Only the selected bridge dependencies and previously documented components have been tested in the larger ROS overlay.
+
+
+### DART and simulated feedback, 2026-12-19
+
+The [private DART build](dart/README.md) passed 213/213 physics checks. The full Gazebo Sim suite passed 288/288, including the original 50 failures. The [per-test list](dart/tests.tsv) records both runs. The [updated package totals](harmonic-results.tsv) combine those two suites with the previous 14 package runs. The total is 1,447 passing CTest entries, including result-file checks. These figures cover the registered tests in these builds. Optional backends and nested GoogleTest skips need separate qualification.
+
+A [five-topic bag](workflow/robot-bag/metadata.yaml) contains clock, wheel odometry, independent chassis odometry, CPU lidar and wheel angles. The [RViz capture](workflow/scout.png) shows the robot and the wall during playback. Gazebo camera, GPU lidar, SLAM and navigation remain open.

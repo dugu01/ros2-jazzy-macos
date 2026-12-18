@@ -17,9 +17,10 @@ if [[ -L .archived ]]; then
   exit 2
 fi
 paths=()
-for path in install build .pixi .tools .cache extended/install extended/build extended/harmonic/install extended/harmonic/build; do
+for path in install build .pixi .tools .cache extended/install extended/build extended/harmonic/install extended/harmonic/build extended/dart/build extended/dart/install extended/dart/.pixi; do
   if [[ -L "$path" || ( "$path" == extended/* && -L extended ) ||
-        ( "$path" == extended/harmonic/* && -L extended/harmonic ) ]]; then
+        ( "$path" == extended/harmonic/* && -L extended/harmonic ) ||
+        ( "$path" == extended/dart/* && -L extended/dart ) ]]; then
     echo "Refusing to move a symlink at $path." >&2
     exit 2
   fi

@@ -29,19 +29,28 @@ def child(args, logfile):
 
 
 def main(log, mode):
+    engines = {'bullet': 'gz-physics-bullet-featherstone-plugin',
+               'dart': 'gz-physics-dartsim-plugin'}
+    engine = engines[os.environ.get('SCOUT_ENGINE', 'bullet')]
+    print('Physics engine', engine, flush=True)
     with ExitStack() as stack:
         def start(name, *args):
             return stack.enter_context(child(args, log / (name + '.log')))
 
         server = start('sim', 'gz', 'sim', '-s', '-r', '--physics-engine',
-                       'gz-physics-bullet-featherstone-plugin', str(Path('lab.sdf').resolve()))
+                       engine, os.environ['SCOUT_WORLD'])
         services = [server]
         if mode == '--bridge':
+            sensors = []
+            if os.getenv('SCOUT_LIDAR') == '1':
+                sensors.append('/scout/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan')
+            if os.getenv('SCOUT_ROBOT') == '1':
+                sensors.append('/scout/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model')
             bridge = start('bridge', 'ros2', 'run', 'ros_gz_bridge', 'parameter_bridge',
                            '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
                            '/scout/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
                            '/scout/ground_truth@nav_msgs/msg/Odometry[gz.msgs.Odometry',
-                           '/scout/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist')
+                           '/scout/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist', *sensors)
             check = start('motion', sys.executable, '-u', 'verify.py')
             services.append(bridge)
         else:

@@ -1,0 +1,13 @@
+[workspace]
+name = "harmonic-dart"
+channels = ["conda-forge"]
+platforms = [{ name = "osx-arm64-macos-14-0", subdir = "osx-arm64", macos = "14.0" }]
+
+[dependencies]
+dartsim-cpp = { version = "==6.19.0", build = "hdcbee71_0" }
+eigen = "3.4.0.*"
+assimp = "6.0.6.*"
+bullet-cpp = "3.25.*"
+tinyxml2 = "11.0.*"
+fmt = "12.1.0.*"
+libboost-devel = "1.90.*"
