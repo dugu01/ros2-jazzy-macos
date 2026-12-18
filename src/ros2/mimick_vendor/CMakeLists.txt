@@ -4,7 +4,13 @@ project(mimick_vendor)
 find_package(ament_cmake REQUIRED)
 find_package(ament_cmake_vendor_package REQUIRED)
 
+set(mimick_patches)
+if(APPLE)
+  list(APPEND mimick_patches darwin-main-image.patch)
+endif()
+
 ament_vendor(mimick_vendor
+  PATCHES ${mimick_patches}
   VCS_URL https://github.com/ros2/Mimick.git
   VCS_VERSION 4dbd495e9f3d87a83c3201ef9d851e85f7133db7
 )

@@ -1,0 +1,7 @@
+{
+  "names": {
+    "uncrustify_vendor": {"cmake-args": ["-DFORCE_BUILD_VENDOR_PKG=ON"]},
+    "fastrtps": {"cmake-args": ["-DSECURITY=ON"]},
+    "tracetools": {"cmake-args": ["-DTRACETOOLS_DISABLED=OFF", "-DTRACETOOLS_TRACEPOINTS_EXCLUDED=OFF"]}
+  }
+}

@@ -75,6 +75,15 @@ class Command:
                 os.killpg(self.process.pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
+            except PermissionError:
+                # Darwin can report EPERM while an already killed group is reaped.
+                # Require proof there are no live members before accepting that.
+                groups = subprocess.check_output(
+                    ['/bin/ps', '-axo', 'pgid=,stat='], text=True)
+                if self.process.poll() is None or any(
+                        int(group) == self.process.pid and not state.startswith('Z')
+                        for group, state in (line.split()[:2] for line in groups.splitlines())):
+                    raise
             self.process.wait(timeout=5)
             self.stopped = True
 
@@ -126,7 +135,7 @@ class Trial:
         # Keep two subscribers running across a hard publisher failure. The replacement
         # starts at a lower counter, distinguishing it from queued pre-failure messages.
         with self.demo('cpp', 'listener') as a, self.demo('py', 'listener') as b:
-            with self.command('ros2', 'run', 'demo_nodes_cpp', 'talker', '--ros-args',
+            with self.command(str(ROOT / 'install/lib/demo_nodes_cpp/talker'), '--ros-args',
                               '-r', 'chatter:=' + self.topic, background=False) as first:
                 pattern = r'I heard: \[Hello World: (\d+)\]'
                 for reader in (a, b):

@@ -109,9 +109,16 @@ if(Python3_Interpreter_FOUND)
     # Loop over the test names
     foreach(latency_test_name ${LATENCY_TEST_LIST})
 
+        # Profile file stems contain the test family and a suffix. Compare
+        # the underlying scenario to the feature lists on the Darwin build.
+        set(scenario "${latency_test_name}")
+        if(APPLE)
+            string(REGEX REPLACE "^latency_(.*)_profile$" "\\1" scenario "${latency_test_name}")
+        endif()
+
         # decide if add security testing
         set(ADD_LATENCY_SECURITY OFF)
-        if(SECURITY AND (${latency_test_name} MATCHES "^interprocess"))
+        if(SECURITY AND (scenario MATCHES "^interprocess"))
             set(ADD_LATENCY_SECURITY ON)
         endif()
 
@@ -119,7 +126,7 @@ if(Python3_Interpreter_FOUND)
         set(test_cases_setup performance.latency.${latency_test_name})
 
         # Set the interprocess flag
-        if(${latency_test_name} MATCHES "^interprocess")
+        if(scenario MATCHES "^interprocess")
             set(interproces_flag "--interprocess")
         else()
             set(interproces_flag "")
@@ -191,7 +198,7 @@ if(Python3_Interpreter_FOUND)
         endif()
 
         # Check if a data sharing test is required
-        if(latency_test_name IN_LIST DATA_SHARING_LIST)
+        if(scenario IN_LIST DATA_SHARING_LIST)
 
             # append to the list of cases
             list(APPEND test_cases_setup performance.latency.${latency_test_name}.data_sharing)
@@ -211,7 +218,7 @@ if(Python3_Interpreter_FOUND)
         endif()
 
         # Check if a zero copy test is required
-        if(latency_test_name IN_LIST LOAN_SAMPLES_LIST)
+        if(scenario IN_LIST LOAN_SAMPLES_LIST)
 
             # append to the list of cases
             list(APPEND test_cases_setup performance.latency.${latency_test_name}.data_loans)
@@ -258,7 +265,7 @@ if(Python3_Interpreter_FOUND)
         endif()
 
         # Check if a test using data sharing and zero copy is required
-        if(latency_test_name IN_LIST DATA_SHARING_AND_LOAN_SAMPLES_LIST)
+        if(scenario IN_LIST DATA_SHARING_AND_LOAN_SAMPLES_LIST)
 
             # append to the list of cases
             list(APPEND test_cases_setup performance.latency.${latency_test_name}.data_loans_and_sharing)

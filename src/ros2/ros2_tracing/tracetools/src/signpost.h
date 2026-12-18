@@ -53,7 +53,7 @@ static os_log_t ros_signpost_log(void)
   "rmw_publisher_handle=%{private}p gid=%{private}p", \
   rmw_publisher_handle, gid
 #define ROS_FORMAT_rcl_publisher_init( \
-  publisher_handle, node_handle, rmw_publisher_handle, topic_name, queue_depth, ...) \
+    publisher_handle, node_handle, rmw_publisher_handle, topic_name, queue_depth, ...) \
   "publisher_handle=%{private}p node_handle=%{private}p rmw_publisher_handle=%{private}p " \
   "topic_name=%{private}s queue_depth=%zu", \
   publisher_handle, node_handle, rmw_publisher_handle, topic_name, queue_depth
@@ -73,7 +73,7 @@ static os_log_t ros_signpost_log(void)
   "rmw_subscription_handle=%{private}p gid=%{private}p", \
   rmw_subscription_handle, gid
 #define ROS_FORMAT_rcl_subscription_init( \
-  subscription_handle, node_handle, rmw_subscription_handle, topic_name, queue_depth, ...) \
+    subscription_handle, node_handle, rmw_subscription_handle, topic_name, queue_depth, ...) \
   "subscription_handle=%{private}p node_handle=%{private}p rmw_subscription_handle=%{private}p " \
   "topic_name=%{private}s queue_depth=%zu", \
   subscription_handle, node_handle, rmw_subscription_handle, topic_name, queue_depth
@@ -93,7 +93,7 @@ static os_log_t ros_signpost_log(void)
   "message=%{private}p", \
   message
 #define ROS_FORMAT_rcl_service_init( \
-  service_handle, node_handle, rmw_service_handle, service_name, ...) \
+    service_handle, node_handle, rmw_service_handle, service_name, ...) \
   "service_handle=%{private}p node_handle=%{private}p rmw_service_handle=%{private}p " \
   "service_name=%{private}s", \
   service_handle, node_handle, rmw_service_handle, service_name
@@ -101,7 +101,7 @@ static os_log_t ros_signpost_log(void)
   "service_handle=%{private}p callback=%{private}p", \
   service_handle, callback
 #define ROS_FORMAT_rcl_client_init( \
-  client_handle, node_handle, rmw_client_handle, service_name, ...) \
+    client_handle, node_handle, rmw_client_handle, service_name, ...) \
   "client_handle=%{private}p node_handle=%{private}p rmw_client_handle=%{private}p " \
   "service_name=%{private}s", \
   client_handle, node_handle, rmw_client_handle, service_name
