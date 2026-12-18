@@ -92,7 +92,6 @@ class Client:
         event = threading.Event()
 
         def unblock(future):
-            nonlocal event
             event.set()
 
         future = self.call_async(request)

@@ -63,7 +63,6 @@ class TestCreateWhileSpinning(unittest.TestCase):
         evt = threading.Event()
 
         def trigger_event(req, resp):
-            nonlocal evt
             evt.set()
             return resp
 
@@ -107,7 +106,6 @@ class TestCreateWhileSpinning(unittest.TestCase):
                 return NumberOfEntities(0, 0, 0, 0, 0)
 
             def add_to_wait_set(self, wait_set):
-                nonlocal evt
                 evt.set()
                 pass
 

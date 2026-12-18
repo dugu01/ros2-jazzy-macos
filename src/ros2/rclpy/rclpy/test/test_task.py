@@ -204,7 +204,6 @@ class TestFuture(unittest.TestCase):
         f = Future()
 
         async def coro():
-            nonlocal f
             return await f
 
         c = coro()
@@ -219,7 +218,6 @@ class TestFuture(unittest.TestCase):
         f = Future()
 
         async def coro():
-            nonlocal f
             return await f
 
         c = coro()

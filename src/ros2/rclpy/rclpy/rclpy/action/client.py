@@ -403,7 +403,6 @@ class ActionClient(Waitable):
         event = threading.Event()
 
         def unblock(future):
-            nonlocal event
             event.set()
 
         send_goal_future = self.send_goal_async(goal, **kwargs)
@@ -478,7 +477,6 @@ class ActionClient(Waitable):
         event = threading.Event()
 
         def unblock(future):
-            nonlocal event
             event.set()
 
         future = self._cancel_goal_async(goal_handle)
@@ -531,7 +529,6 @@ class ActionClient(Waitable):
         event = threading.Event()
 
         def unblock(future):
-            nonlocal event
             event.set()
 
         future = self._get_result_async(goal_handle)

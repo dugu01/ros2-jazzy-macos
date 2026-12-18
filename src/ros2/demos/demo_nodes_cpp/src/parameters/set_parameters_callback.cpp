@@ -18,6 +18,7 @@
                     "{parameters: [{name: "param1", value: {type: 3, double_value: 1.0}}]}"
  */
 
+#include <algorithm>
 #include <string>
 
 #include "rclcpp/rclcpp.hpp"
@@ -59,10 +60,11 @@ public:
     auto modify_upcoming_parameters_callback =
       [](std::vector<rclcpp::Parameter> & parameters) {
         // As an example: whenever "param1" is changed, "param2" is set to 4.0:
-        for (auto & param : parameters) {
-          if (param.get_name() == "param1") {
-            parameters.push_back(rclcpp::Parameter("param2", 4.0));
-          }
+        const auto changes_param1 = [](const rclcpp::Parameter & param) {
+            return param.get_name() == "param1";
+          };
+        if (std::any_of(parameters.begin(), parameters.end(), changes_param1)) {
+          parameters.emplace_back("param2", 4.0);
         }
       };
 

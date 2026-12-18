@@ -1235,6 +1235,24 @@ if(BUILD_TESTING)
       Qt5::Widgets
     )
   endif()
+
+  # These fixtures inject fixed pixel coordinates into a simulated viewport.
+  # Account for the native Qt 5 backing scale only for these tests.
+  if(APPLE AND NOT DEFINED ENV{QT_SCALE_FACTOR})
+    execute_process(
+      COMMAND /usr/bin/osascript -l JavaScript -e
+        "ObjC.import('AppKit'); $.NSScreen.mainScreen.backingScaleFactor"
+      OUTPUT_VARIABLE rviz_screen_scale OUTPUT_STRIP_TRAILING_WHITESPACE
+      ERROR_QUIET TIMEOUT 5)
+    if(rviz_screen_scale STREQUAL "2")
+      foreach(mouse_test fps_view_controller_test measure_tool_test orbit_view_controller_test
+          ortho_view_controller_test pose_tool_test xy_orbit_view_controller_test)
+        if(TEST ${mouse_test})
+          set_property(TEST ${mouse_test} APPEND PROPERTY ENVIRONMENT "QT_SCALE_FACTOR=0.5")
+        endif()
+      endforeach()
+    endif()
+  endif()
 endif()
 
 ament_package(

@@ -132,7 +132,6 @@ class LoadComposableNodes(Action):
         event = threading.Event()
 
         def unblock(future):
-            nonlocal event
             event.set()
 
         self.__logger.debug(

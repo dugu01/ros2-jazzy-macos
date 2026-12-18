@@ -154,7 +154,7 @@ class TestQoSEvent(unittest.TestCase):
                 return self
 
             def warn(self, message, once=False):
-                nonlocal pub_log_msg, sub_log_msg, log_msgs_future
+                nonlocal pub_log_msg, sub_log_msg
 
                 if message.startswith('New subscription discovered'):
                     pub_log_msg = message
