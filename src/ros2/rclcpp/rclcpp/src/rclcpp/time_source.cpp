@@ -188,7 +188,7 @@ private:
   std::shared_ptr<builtin_interfaces::msg::Time> last_time_msg_{nullptr};
 };
 
-class TimeSource::NodeState final
+class TimeSource::NodeState final : public std::enable_shared_from_this<TimeSource::NodeState>
 {
 public:
   NodeState(const rclcpp::QoS & qos, bool use_clock_thread)
@@ -280,8 +280,14 @@ public:
     // TODO(tfoote) use parameters interface not subscribe to events via topic ticketed #609
     parameter_subscription_ = rclcpp::AsyncParametersClient::on_parameter_event(
       node_topics_,
-      [this](std::shared_ptr<const rcl_interfaces::msg::ParameterEvent> event) {
-        this->on_parameter_event(event);
+      // An executor can hold a ready subscription after the node is removed.
+      // Keep the state alive only for the duration of a live callback.
+      [weak_state = weak_from_this()](
+        std::shared_ptr<const rcl_interfaces::msg::ParameterEvent> event)
+      {
+        if (auto state = weak_state.lock()) {
+          state->on_parameter_event(event);
+        }
       });
   }
 

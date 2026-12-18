@@ -32,3 +32,4 @@ mypy
 pydocstyle
 PyQt-builder<2
 pyqtgraph==0.13.7
+clang-format==18.1.8

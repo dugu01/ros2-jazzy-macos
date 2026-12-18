@@ -2,6 +2,7 @@ argcomplete==3.9.1
 ast_serialize==0.13.1
 catkin-pkg==1.1.1
 cffi==2.1.1
+clang-format==18.1.8
 colcon-argcomplete==0.3.3
 colcon-bash==0.5.0
 colcon-cd==0.1.1
