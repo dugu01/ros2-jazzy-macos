@@ -24,7 +24,7 @@
 #include "rcl/error_handling.h"
 #include "rcl/time.h"
 
-#include "./allocator_testing_utils.h"
+#include "./allocator_testing_utils.hpp"
 
 using osrf_testing_tools_cpp::memory_tools::on_unexpected_malloc;
 using osrf_testing_tools_cpp::memory_tools::on_unexpected_realloc;

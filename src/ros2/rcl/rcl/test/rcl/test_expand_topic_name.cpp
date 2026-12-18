@@ -29,7 +29,7 @@
 #include "rmw/validate_namespace.h"
 #include "rmw/validate_node_name.h"
 
-#include "./allocator_testing_utils.h"
+#include "./allocator_testing_utils.hpp"
 #include "../mocking_utils/patch.hpp"
 
 using namespace std::string_literals;

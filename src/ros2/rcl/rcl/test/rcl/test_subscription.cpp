@@ -38,7 +38,7 @@
 #include "rcutils/env.h"
 #include "wait_for_entity_helpers.hpp"
 
-#include "./allocator_testing_utils.h"
+#include "./allocator_testing_utils.hpp"
 #include "../mocking_utils/patch.hpp"
 
 class TestSubscriptionFixture : public ::testing::Test

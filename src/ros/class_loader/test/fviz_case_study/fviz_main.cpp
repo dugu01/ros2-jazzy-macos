@@ -32,7 +32,7 @@ int main(void)
     loader.createInstance<FvizPluginBase>("Baz")->speak();
   } catch (const class_loader::ClassLoaderException & e) {
     fprintf(stderr, "ClassLoaderException: %s\n", e.what());
-    throw;
+    return 1;
   }
   foo("shutting down fviz");
   return 0;

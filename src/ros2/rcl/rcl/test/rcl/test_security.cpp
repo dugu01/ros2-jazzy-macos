@@ -30,7 +30,7 @@
 
 #include "osrf_testing_tools_cpp/scope_exit.hpp"
 
-#include "./allocator_testing_utils.h"
+#include "./allocator_testing_utils.hpp"
 #include "../mocking_utils/patch.hpp"
 
 #define TEST_SECURITY_DIRECTORY_RESOURCES_DIR_NAME "/test_security_directory"

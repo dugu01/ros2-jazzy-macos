@@ -31,3 +31,4 @@ vcstool
 mypy
 pydocstyle
 PyQt-builder<2
+pyqtgraph==0.13.7

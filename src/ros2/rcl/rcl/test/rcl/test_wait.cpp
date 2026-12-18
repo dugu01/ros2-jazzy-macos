@@ -29,7 +29,7 @@
 
 #include "rcutils/logging_macros.h"
 
-#include "./allocator_testing_utils.h"
+#include "./allocator_testing_utils.hpp"
 #include "../mocking_utils/patch.hpp"
 
 #ifndef _WIN32

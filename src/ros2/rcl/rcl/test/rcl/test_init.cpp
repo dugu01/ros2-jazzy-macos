@@ -27,7 +27,7 @@
 
 #include "rmw/rmw.h"
 
-#include "./allocator_testing_utils.h"
+#include "./allocator_testing_utils.hpp"
 #include "../mocking_utils/patch.hpp"
 #include "../src/rcl/init_options_impl.h"
 

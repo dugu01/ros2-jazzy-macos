@@ -21,7 +21,7 @@
 #include "rcutils/logging.h"
 
 #include "./arg_macros.hpp"
-#include "./allocator_testing_utils.h"
+#include "./allocator_testing_utils.hpp"
 #include "../mocking_utils/patch.hpp"
 
 int setup_and_parse_log_level_args(const char * log_level_string)

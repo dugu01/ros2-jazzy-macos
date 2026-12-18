@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef ALLOCATOR_TESTING_UTILS_H_
-#define ALLOCATOR_TESTING_UTILS_H_
+#ifndef ALLOCATOR_TESTING_UTILS_HPP_
+#define ALLOCATOR_TESTING_UTILS_HPP_
 
 #ifdef __cplusplus
 extern "C"
@@ -32,7 +32,7 @@ typedef struct __failing_allocator_state
 void *
 failing_malloc(size_t size, void * state)
 {
-  if (((__failing_allocator_state *)state)->is_failing) {
+  if (static_cast<__failing_allocator_state *>(state)->is_failing) {
     return nullptr;
   }
   return rcutils_get_default_allocator().allocate(size, rcutils_get_default_allocator().state);
@@ -41,7 +41,7 @@ failing_malloc(size_t size, void * state)
 void *
 failing_realloc(void * pointer, size_t size, void * state)
 {
-  if (((__failing_allocator_state *)state)->is_failing) {
+  if (static_cast<__failing_allocator_state *>(state)->is_failing) {
     return nullptr;
   }
   return rcutils_get_default_allocator().reallocate(
@@ -51,7 +51,7 @@ failing_realloc(void * pointer, size_t size, void * state)
 void
 failing_free(void * pointer, void * state)
 {
-  if (((__failing_allocator_state *)state)->is_failing) {
+  if (static_cast<__failing_allocator_state *>(state)->is_failing) {
     return;
   }
   rcutils_get_default_allocator().deallocate(pointer, rcutils_get_default_allocator().state);
@@ -60,7 +60,7 @@ failing_free(void * pointer, void * state)
 void *
 failing_calloc(size_t number_of_elements, size_t size_of_element, void * state)
 {
-  if (((__failing_allocator_state *)state)->is_failing) {
+  if (static_cast<__failing_allocator_state *>(state)->is_failing) {
     return nullptr;
   }
   return rcutils_get_default_allocator().zero_allocate(
@@ -84,11 +84,11 @@ get_failing_allocator(void)
 static inline void
 set_failing_allocator_is_failing(rcutils_allocator_t & failing_allocator, bool state)
 {
-  ((__failing_allocator_state *)failing_allocator.state)->is_failing = state;
+  static_cast<__failing_allocator_state *>(failing_allocator.state)->is_failing = state;
 }
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif  // ALLOCATOR_TESTING_UTILS_H_
+#endif  // ALLOCATOR_TESTING_UTILS_HPP_

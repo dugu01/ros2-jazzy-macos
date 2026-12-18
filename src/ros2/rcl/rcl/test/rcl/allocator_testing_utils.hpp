@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef RCL__ALLOCATOR_TESTING_UTILS_H_
-#define RCL__ALLOCATOR_TESTING_UTILS_H_
+#ifndef RCL__ALLOCATOR_TESTING_UTILS_HPP_
+#define RCL__ALLOCATOR_TESTING_UTILS_HPP_
 
 #ifdef __cplusplus
 extern "C"
@@ -32,7 +32,7 @@ typedef struct __failing_allocator_state
 void *
 failing_malloc(size_t size, void * state)
 {
-  if (((__failing_allocator_state *)state)->is_failing) {
+  if (static_cast<__failing_allocator_state *>(state)->is_failing) {
     return nullptr;
   }
   return rcutils_get_default_allocator().allocate(size, rcutils_get_default_allocator().state);
@@ -41,7 +41,7 @@ failing_malloc(size_t size, void * state)
 void *
 failing_realloc(void * pointer, size_t size, void * state)
 {
-  if (((__failing_allocator_state *)state)->is_failing) {
+  if (static_cast<__failing_allocator_state *>(state)->is_failing) {
     return nullptr;
   }
   return rcutils_get_default_allocator().reallocate(
@@ -51,7 +51,7 @@ failing_realloc(void * pointer, size_t size, void * state)
 void
 failing_free(void * pointer, void * state)
 {
-  if (((__failing_allocator_state *)state)->is_failing) {
+  if (static_cast<__failing_allocator_state *>(state)->is_failing) {
     return;
   }
   rcutils_get_default_allocator().deallocate(pointer, rcutils_get_default_allocator().state);
@@ -60,7 +60,7 @@ failing_free(void * pointer, void * state)
 void *
 failing_calloc(size_t number_of_elements, size_t size_of_element, void * state)
 {
-  if (((__failing_allocator_state *)state)->is_failing) {
+  if (static_cast<__failing_allocator_state *>(state)->is_failing) {
     return nullptr;
   }
   return rcutils_get_default_allocator().zero_allocate(
@@ -84,7 +84,7 @@ get_failing_allocator(void)
 static inline void
 set_failing_allocator_is_failing(rcutils_allocator_t & failing_allocator, bool state)
 {
-  ((__failing_allocator_state *)failing_allocator.state)->is_failing = state;
+  static_cast<__failing_allocator_state *>(failing_allocator.state)->is_failing = state;
 }
 
 typedef struct time_bomb_allocator_state
@@ -94,7 +94,7 @@ typedef struct time_bomb_allocator_state
 
 static void * time_bomb_malloc(size_t size, void * state)
 {
-  time_bomb_allocator_state * time_bomb_state = (time_bomb_allocator_state *)state;
+  auto * time_bomb_state = static_cast<time_bomb_allocator_state *>(state);
   if (time_bomb_state->count_until_failure >= 0 &&
     time_bomb_state->count_until_failure-- == 0)
   {
@@ -106,7 +106,7 @@ static void * time_bomb_malloc(size_t size, void * state)
 static void *
 time_bomb_realloc(void * pointer, size_t size, void * state)
 {
-  time_bomb_allocator_state * time_bomb_state = (time_bomb_allocator_state *)state;
+  auto * time_bomb_state = static_cast<time_bomb_allocator_state *>(state);
   if (time_bomb_state->count_until_failure >= 0 &&
     time_bomb_state->count_until_failure-- == 0)
   {
@@ -119,7 +119,7 @@ time_bomb_realloc(void * pointer, size_t size, void * state)
 static void
 time_bomb_free(void * pointer, void * state)
 {
-  time_bomb_allocator_state * time_bomb_state = (time_bomb_allocator_state *)state;
+  auto * time_bomb_state = static_cast<time_bomb_allocator_state *>(state);
   if (time_bomb_state->count_until_failure >= 0 &&
     time_bomb_state->count_until_failure-- == 0)
   {
@@ -131,7 +131,7 @@ time_bomb_free(void * pointer, void * state)
 static void *
 time_bomb_calloc(size_t number_of_elements, size_t size_of_element, void * state)
 {
-  time_bomb_allocator_state * time_bomb_state = (time_bomb_allocator_state *)state;
+  auto * time_bomb_state = static_cast<time_bomb_allocator_state *>(state);
   if (time_bomb_state->count_until_failure >= 0 &&
     time_bomb_state->count_until_failure-- == 0)
   {
@@ -158,11 +158,12 @@ get_time_bombed_allocator(void)
 static inline void
 set_time_bombed_allocator_count(rcutils_allocator_t & time_bombed_allocator, int count)
 {
-  ((time_bomb_allocator_state *)time_bombed_allocator.state)->count_until_failure = count;
+  auto * state = static_cast<time_bomb_allocator_state *>(time_bombed_allocator.state);
+  state->count_until_failure = count;
 }
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif  // RCL__ALLOCATOR_TESTING_UTILS_H_
+#endif  // RCL__ALLOCATOR_TESTING_UTILS_HPP_

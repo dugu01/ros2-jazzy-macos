@@ -23,7 +23,7 @@
 #include "rcl/subscription.h"
 #include "test_msgs/msg/basic_types.h"
 
-#include "./allocator_testing_utils.h"
+#include "./allocator_testing_utils.hpp"
 #include "../mocking_utils/patch.hpp"
 
 class TestNetworkFlowEndpointsNode : public ::testing::Test

@@ -76,3 +76,4 @@ typing_extensions==4.16.0
 tzdata==2026.6
 vcstool==0.3.0
 zipp==4.1.2
+pyqtgraph==0.13.7

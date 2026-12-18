@@ -219,6 +219,7 @@ class LaunchTestService():
 
         def on_process_stdout(event):
             nonlocal out
+            nonlocal match_patterns
 
             out = collate_output(out, output_filter(event.text))
             match_patterns = [

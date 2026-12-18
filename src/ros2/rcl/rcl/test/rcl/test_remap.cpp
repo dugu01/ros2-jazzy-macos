@@ -19,7 +19,7 @@
 #include "rcl/remap.h"
 #include "rcl/error_handling.h"
 
-#include "./allocator_testing_utils.h"
+#include "./allocator_testing_utils.hpp"
 #include "./arg_macros.hpp"
 #include "./arguments_impl.h"
 

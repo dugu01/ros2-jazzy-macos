@@ -23,7 +23,7 @@
 #include "osrf_testing_tools_cpp/scope_exit.hpp"
 #include "rcl/error_handling.h"
 
-#include "./allocator_testing_utils.h"
+#include "./allocator_testing_utils.hpp"
 
 class TestTimerFixture : public ::testing::Test
 {
@@ -991,6 +991,11 @@ TEST_F(TestPreInitTimer, test_timer_call) {
   EXPECT_EQ(RCL_S_TO_NS(1), old_period);
   ASSERT_EQ(RCL_RET_OK, rcl_timer_call(&timer)) << rcl_get_error_string().str;
   EXPECT_EQ(times_called, 4);
+#ifdef __APPLE__
+  // Darwin realtime readings can share a microsecond tick. Cross a tick
+  // before checking that the remaining time strictly decreased.
+  std::this_thread::sleep_for(std::chrono::milliseconds(1));
+#endif
   EXPECT_EQ(RCL_RET_OK, rcl_timer_get_time_until_next_call(&timer, &next_call_end));
   EXPECT_GT(next_call_start, next_call_end);
 

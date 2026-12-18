@@ -72,7 +72,15 @@ ClassLoader::~ClassLoader()
     "%s",
     "class_loader.ClassLoader: Destroying class loader, "
     "unloading associated library...\n");
-  unloadLibrary();  // TODO(mikaelarguedas): while(unloadLibrary() > 0){} ??
+  // Explicit unloadLibrary() still propagates errors to callers. A destructor
+  // cannot propagate them safely, especially during exception unwinding.
+  try {
+    unloadLibrary();
+  } catch (const std::exception & ex) {
+    CONSOLE_BRIDGE_logError("Failed to unload %s: %s", getLibraryPath().c_str(), ex.what());
+  } catch (...) {
+    CONSOLE_BRIDGE_logError("Failed to unload %s", getLibraryPath().c_str());
+  }
 }
 
 const std::string & ClassLoader::getLibraryPath() const

@@ -27,7 +27,7 @@
 #include "rmw/qos_profiles.h"
 #include "rmw/topic_endpoint_info.h"
 #include "rmw/topic_endpoint_info_array.h"
-#include "./allocator_testing_utils.h"
+#include "./allocator_testing_utils.hpp"
 
 #include "rmw_dds_common/gid_utils.hpp"
 #include "rmw_dds_common/graph_cache.hpp"

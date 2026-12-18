@@ -115,5 +115,7 @@ class PyDotFactoryTest(unittest.TestCase):
             raise unittest.SkipTest('skipping test since dot is unavailable')
         # get rid of version specific whitespaces
         result = re.sub('[\n\t\r ]+', ' ', result)
+        # Graphviz 14 normalizes Boolean attributes to lowercase.
+        result = result.replace('compound=true', 'compound=True')
         for sn in snippets:
             self.assertTrue(sn in result, '%s \nmissing in\n %s' % (sn, result))

@@ -28,7 +28,7 @@
 
 #include "rcutils/testing/fault_injection.h"
 
-#include "./allocator_testing_utils.h"
+#include "./allocator_testing_utils.hpp"
 #include "./arguments_impl.h"
 
 class TestArgumentsFixture : public ::testing::Test
