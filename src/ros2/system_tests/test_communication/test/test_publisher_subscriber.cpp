@@ -13,6 +13,8 @@
 // limitations under the License.
 
 #include <chrono>
+#include <cstdio>
+#include <exception>
 #include <string>
 #include <thread>
 #include <vector>
@@ -60,12 +62,12 @@ void publish(
     // might be called earlier (e.g. by subscribe() routine or when running *AfterShutdown case)
     if (ex.what() != std::string("context cannot be slept with because it's invalid")) {
       printf("ERROR: got unexpected exception: %s\n", ex.what());
-      throw ex;
+      throw;
     }
   }
 }
 
-int main(int argc, char ** argv)
+static int run_test(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
   RCPPUTILS_SCOPE_EXIT(
@@ -99,9 +101,22 @@ int main(int argc, char ** argv)
   auto messages_strings = get_messages_strings();
   auto messages_wstrings = get_messages_wstrings();
 
-  std::thread spin_thread([node]() {
-      rclcpp::spin(node);
+  std::exception_ptr spin_error;
+  std::thread spin_thread([node, &spin_error]() {
+      try {
+        rclcpp::spin(node);
+      } catch (...) {
+        spin_error = std::current_exception();
+        rclcpp::shutdown();
+      }
     });
+  RCPPUTILS_SCOPE_EXIT(
+  {
+    if (spin_thread.joinable()) {
+      rclcpp::shutdown();
+      spin_thread.join();
+    }
+  });
 
   if (message == "Empty") {
     subscriber = subscribe_empty(node, message, messages_empty, received_messages);
@@ -154,6 +169,9 @@ int main(int argc, char ** argv)
   }
 
   spin_thread.join();
+  if (spin_error) {
+    std::rethrow_exception(spin_error);
+  }
 
   auto end = std::chrono::steady_clock::now();
   std::chrono::duration<float> diff = (end - start);
@@ -166,4 +184,17 @@ int main(int argc, char ** argv)
   }
 
   return 0;
+}
+
+int main(int argc, char ** argv)
+{
+  try {
+    return run_test(argc, argv);
+  } catch (const std::exception & ex) {
+    fprintf(stderr, "Communication test failed: %s\n", ex.what());
+    if (rclcpp::ok()) {
+      rclcpp::shutdown();
+    }
+    return 1;
+  }
 }

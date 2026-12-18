@@ -13,6 +13,8 @@
 // limitations under the License.
 
 #include <chrono>
+#include <cstdio>
+#include <exception>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -59,7 +61,7 @@ typename rclcpp::Service<T>::SharedPtr reply(
   return node->create_service<T>(std::string("test/service/") + service_type, callback);
 }
 
-int main(int argc, char ** argv)
+static int run_test(int argc, char ** argv)
 {
   if (argc != 3) {
     fprintf(stderr, "Wrong number of arguments, pass one service type\n");
@@ -102,4 +104,17 @@ int main(int argc, char ** argv)
 
   rclcpp::shutdown();
   return 0;
+}
+
+int main(int argc, char ** argv)
+{
+  try {
+    return run_test(argc, argv);
+  } catch (const std::exception & ex) {
+    fprintf(stderr, "Communication test failed: %s\n", ex.what());
+    if (rclcpp::ok()) {
+      rclcpp::shutdown();
+    }
+    return 1;
+  }
 }

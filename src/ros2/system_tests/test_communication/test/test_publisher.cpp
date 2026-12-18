@@ -13,6 +13,8 @@
 // limitations under the License.
 
 #include <chrono>
+#include <cstdio>
+#include <exception>
 #include <string>
 #include <vector>
 
@@ -55,7 +57,7 @@ void publish(
     // might be called earlier (e.g. when running *AfterShutdown case)
     if (ex.what() != std::string("context cannot be slept with because it's invalid")) {
       printf("ERROR: got unexpected exception: %s\n", ex.what());
-      throw ex;
+      throw;
     }
   }
 
@@ -64,7 +66,7 @@ void publish(
   printf("published for %f seconds\n", diff.count());
 }
 
-int main(int argc, char ** argv)
+static int run_test(int argc, char ** argv)
 {
   if (argc != 3) {
     fprintf(stderr, "Wrong number of arguments, pass one message type\n");
@@ -114,4 +116,17 @@ int main(int argc, char ** argv)
   }
   rclcpp::shutdown();
   return 0;
+}
+
+int main(int argc, char ** argv)
+{
+  try {
+    return run_test(argc, argv);
+  } catch (const std::exception & ex) {
+    fprintf(stderr, "Communication test failed: %s\n", ex.what());
+    if (rclcpp::ok()) {
+      rclcpp::shutdown();
+    }
+    return 1;
+  }
 }

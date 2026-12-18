@@ -13,6 +13,8 @@
 // limitations under the License.
 
 #include <chrono>
+#include <cstdio>
+#include <exception>
 #include <memory>
 #include <string>
 #include <utility>
@@ -21,7 +23,7 @@
 
 #include "test_communication/msg/u_int32.hpp"
 
-int main(int argc, char ** argv)
+static int run_test(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
   auto start = std::chrono::steady_clock::now();
@@ -75,4 +77,17 @@ int main(int argc, char ** argv)
 
   rclcpp::shutdown();
   return 0;
+}
+
+int main(int argc, char ** argv)
+{
+  try {
+    return run_test(argc, argv);
+  } catch (const std::exception & ex) {
+    fprintf(stderr, "Communication test failed: %s\n", ex.what());
+    if (rclcpp::ok()) {
+      rclcpp::shutdown();
+    }
+    return 1;
+  }
 }

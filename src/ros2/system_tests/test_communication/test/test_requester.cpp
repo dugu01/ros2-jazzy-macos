@@ -13,6 +13,8 @@
 // limitations under the License.
 
 #include <chrono>
+#include <cstdio>
+#include <exception>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -99,7 +101,7 @@ int request(
   return rc;
 }
 
-int main(int argc, char ** argv)
+static int run_test(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
   if (argc != 3) {
@@ -130,4 +132,17 @@ int main(int argc, char ** argv)
   }
   rclcpp::shutdown();
   return rc;
+}
+
+int main(int argc, char ** argv)
+{
+  try {
+    return run_test(argc, argv);
+  } catch (const std::exception & ex) {
+    fprintf(stderr, "Communication test failed: %s\n", ex.what());
+    if (rclcpp::ok()) {
+      rclcpp::shutdown();
+    }
+    return 1;
+  }
 }
