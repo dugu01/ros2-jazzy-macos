@@ -14,6 +14,8 @@ fi
 export CONDA_PREFIX="$root/.pixi/envs/default"
 export PATH="$CONDA_PREFIX/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 export PYTHONNOUSERSITE=1
+export QT_PLUGIN_PATH="$CONDA_PREFIX/plugins"
+python "$root/checks/qt/plugins.py"
 unset PYTHONPATH CPATH LIBRARY_PATH DYLD_LIBRARY_PATH GZ_BUILD_FROM_SOURCE GZ_RELAX_VERSION_MATCH
 unset COLCON_DEFAULTS_FILE COLCON_EXTENSION_BLOCKLIST CTEST_CUSTOM_TESTS_IGNORE
 [[ -x "$CONDA_PREFIX/bin/colcon" ]] || { echo "Core Pixi environment is incomplete." >&2; exit 2; }
@@ -69,7 +71,7 @@ status=0
 python "$here/overlay.py" discovery "${mode[@]}" --discovered "$report/discovered.txt" \
   2>&1 | tee "$report/coverage.log" || status=1
 colcon build --base-paths src --merge-install --continue-on-error --parallel-workers 1 \
-  --cmake-args -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  --cmake-args -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_BUILD_TYPE="${BUILD_TYPE:-Release}" \
     -DBUILD_TESTING=ON -DPython3_EXECUTABLE="$CONDA_PREFIX/bin/python" \
     "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/opt/local;/usr/local;/opt/miniconda3" \
     "-DCMAKE_INSTALL_RPATH=$rpath" \

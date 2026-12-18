@@ -59,3 +59,7 @@ Stop workspace processes and use a clean terminal. Run `bash uninstall.sh` to pr
 - [Real-time probes](docs/realtime.md), [Qt and SIP](docs/qt.md) and [separate robotics overlays](extended/README.md)
 
 Upstream packages retain their own licenses. The imported driver and test files retain their [Apache license](macos/LICENSE). Adapted community work has notices under [licenses](licenses/). The root apple-arm64.patch, configuration-test.txt and cross-build.txt are historical inputs. The full source tree already contains the changes in the current patch manifest.
+
+## Simulation and test progress
+
+See the [Gazebo robot workflow](extended/workflow/README.md) for the SDF world, bridge and motion check. The [resumed test report](docs/resumed-tests.tsv) supplements the earlier [build inventory](docs/compatibility.tsv). Always consult the latest [development checkpoint](DEVELOPMENT_STATUS.md) for remaining failures and limited components.
