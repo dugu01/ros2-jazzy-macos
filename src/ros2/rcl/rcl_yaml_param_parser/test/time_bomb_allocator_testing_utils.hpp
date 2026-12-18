@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef TIME_BOMB_ALLOCATOR_TESTING_UTILS_H_
-#define TIME_BOMB_ALLOCATOR_TESTING_UTILS_H_
+#ifndef TIME_BOMB_ALLOCATOR_TESTING_UTILS_HPP_
+#define TIME_BOMB_ALLOCATOR_TESTING_UTILS_HPP_
 
 #ifdef __cplusplus
 extern "C"
@@ -36,8 +36,8 @@ typedef struct __time_bomb_allocator_state
 static void *
 time_bomb_malloc(size_t size, void * state)
 {
-  if (((__time_bomb_allocator_state *)state)->malloc_count_until_failure >= 0 &&
-    ((__time_bomb_allocator_state *)state)->malloc_count_until_failure-- == 0)
+  if (static_cast<__time_bomb_allocator_state *>(state)->malloc_count_until_failure >= 0 &&
+    static_cast<__time_bomb_allocator_state *>(state)->malloc_count_until_failure-- == 0)
   {
     printf("Malloc time bomb countdown reached 0, returning nullptr\n");
     return nullptr;
@@ -48,8 +48,8 @@ time_bomb_malloc(size_t size, void * state)
 static void *
 time_bomb_realloc(void * pointer, size_t size, void * state)
 {
-  if (((__time_bomb_allocator_state *)state)->realloc_count_until_failure >= 0 &&
-    ((__time_bomb_allocator_state *)state)->realloc_count_until_failure-- == 0)
+  if (static_cast<__time_bomb_allocator_state *>(state)->realloc_count_until_failure >= 0 &&
+    static_cast<__time_bomb_allocator_state *>(state)->realloc_count_until_failure-- == 0)
   {
     printf("Realloc time bomb countdown reached 0, returning nullptr\n");
     return nullptr;
@@ -61,8 +61,8 @@ time_bomb_realloc(void * pointer, size_t size, void * state)
 static void
 time_bomb_free(void * pointer, void * state)
 {
-  if (((__time_bomb_allocator_state *)state)->free_count_until_failure >= 0 &&
-    ((__time_bomb_allocator_state *)state)->free_count_until_failure-- == 0)
+  if (static_cast<__time_bomb_allocator_state *>(state)->free_count_until_failure >= 0 &&
+    static_cast<__time_bomb_allocator_state *>(state)->free_count_until_failure-- == 0)
   {
     printf("Free time bomb countdown reached 0, not freeing memory\n");
     return;
@@ -73,8 +73,8 @@ time_bomb_free(void * pointer, void * state)
 static void *
 time_bomb_calloc(size_t number_of_elements, size_t size_of_element, void * state)
 {
-  if (((__time_bomb_allocator_state *)state)->calloc_count_until_failure >= 0 &&
-    ((__time_bomb_allocator_state *)state)->calloc_count_until_failure-- == 0)
+  if (static_cast<__time_bomb_allocator_state *>(state)->calloc_count_until_failure >= 0 &&
+    static_cast<__time_bomb_allocator_state *>(state)->calloc_count_until_failure-- == 0)
   {
     printf("Calloc time bomb countdown reached 0, returning nullptr\n");
     return nullptr;
@@ -118,29 +118,33 @@ get_time_bomb_allocator(void)
 static inline void
 set_time_bomb_allocator_malloc_count(rcutils_allocator_t & time_bomb_allocator, int count)
 {
-  ((__time_bomb_allocator_state *)time_bomb_allocator.state)->malloc_count_until_failure = count;
+  auto * state = static_cast<__time_bomb_allocator_state *>(time_bomb_allocator.state);
+  state->malloc_count_until_failure = count;
 }
 
 static inline void
 set_time_bomb_allocator_realloc_count(rcutils_allocator_t & time_bomb_allocator, int count)
 {
-  ((__time_bomb_allocator_state *)time_bomb_allocator.state)->realloc_count_until_failure = count;
+  auto * state = static_cast<__time_bomb_allocator_state *>(time_bomb_allocator.state);
+  state->realloc_count_until_failure = count;
 }
 
 static inline void
 set_time_bomb_allocator_free_count(rcutils_allocator_t & time_bomb_allocator, int count)
 {
-  ((__time_bomb_allocator_state *)time_bomb_allocator.state)->free_count_until_failure = count;
+  auto * state = static_cast<__time_bomb_allocator_state *>(time_bomb_allocator.state);
+  state->free_count_until_failure = count;
 }
 
 static inline void
 set_time_bomb_allocator_calloc_count(rcutils_allocator_t & time_bomb_allocator, int count)
 {
-  ((__time_bomb_allocator_state *)time_bomb_allocator.state)->calloc_count_until_failure = count;
+  auto * state = static_cast<__time_bomb_allocator_state *>(time_bomb_allocator.state);
+  state->calloc_count_until_failure = count;
 }
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif  // TIME_BOMB_ALLOCATOR_TESTING_UTILS_H_
+#endif  // TIME_BOMB_ALLOCATOR_TESTING_UTILS_HPP_

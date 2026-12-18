@@ -60,7 +60,7 @@ class AsyncSafeSignalManager:
         is not broken by third-party code or by asyncio itself in some platforms.
     """
 
-    __current = None  # type: AsyncSafeSignalManager
+    __current = None  # type: Optional[AsyncSafeSignalManager]
 
     __set_wakeup_fd = signal.set_wakeup_fd  # type: Callable[[int], int]
 

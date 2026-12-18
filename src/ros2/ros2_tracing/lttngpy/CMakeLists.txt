@@ -90,7 +90,13 @@ if(NOT LTTNGPY_DISABLED)
   )
 endif()
 
-pybind11_add_module(_lttngpy_pybind11 SHARED ${SOURCES})
+if(APPLE)
+  # Use the interpreter that imported this extension, including for the
+  # status-only build where liblttng-ctl is unavailable.
+  pybind11_add_module(_lttngpy_pybind11 MODULE ${SOURCES})
+else()
+  pybind11_add_module(_lttngpy_pybind11 SHARED ${SOURCES})
+endif()
 
 if(_lttngpy_enable_ipo)
   include(CheckIPOSupported)

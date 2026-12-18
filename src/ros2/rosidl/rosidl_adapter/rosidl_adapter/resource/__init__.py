@@ -91,7 +91,6 @@ def evaluate_template(template_name, data):
 
 
 def _evaluate_template(template_name, **kwargs):
-    global _interpreter
     template_path = os.path.join(os.path.dirname(__file__), template_name)
     with open(template_path, 'r') as h:
         _interpreter.invoke(

@@ -15,7 +15,7 @@
 #include "gmock/gmock.h"
 #include "osrf_testing_tools_cpp/scope_exit.hpp"
 
-#include "./time_bomb_allocator_testing_utils.h"
+#include "./time_bomb_allocator_testing_utils.hpp"
 #include "rcutils/error_handling.h"
 #include "rmw/error_handling.h"
 #include "rmw/names_and_types.h"

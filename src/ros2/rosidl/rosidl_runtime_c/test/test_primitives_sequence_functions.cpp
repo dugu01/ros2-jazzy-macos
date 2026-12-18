@@ -85,7 +85,7 @@
  \
   TEST(primitives_sequence_functions, test_ ## STRUCT_NAME ## _copy) \
   { \
-    rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence input, output; \
+    rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence input{}, output{}; \
     EXPECT_FALSE(rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence__copy(nullptr, nullptr)); \
     EXPECT_FALSE(rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence__copy(nullptr, &output)); \
     EXPECT_FALSE(rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence__copy(&input, nullptr)); \
@@ -108,7 +108,7 @@
       EXPECT_FALSE( \
         rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence__init(&sequence, overflow_size)); \
     } \
-    rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence input, output; \
+    rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence input{}, output{}; \
     EXPECT_TRUE(rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence__init(&input, 1u)); \
     EXPECT_TRUE(rosidl_runtime_c__ ## STRUCT_NAME ## __Sequence__init(&output, 0u)); \
     if (overflow_size > 0u) { \

@@ -21,7 +21,7 @@
 #include "rmw/error_handling.h"
 #include "rmw/types.h"
 
-#include "./time_bomb_allocator_testing_utils.h"
+#include "./time_bomb_allocator_testing_utils.hpp"
 
 TEST(test_serialized_message, default_initialization) {
   auto serialized_msg = rmw_get_zero_initialized_serialized_message();

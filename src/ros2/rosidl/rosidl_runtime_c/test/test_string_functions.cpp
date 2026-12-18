@@ -143,7 +143,7 @@ TEST(string_functions, equality_comparison) {
 }
 
 TEST(string_functions, copy) {
-  rosidl_runtime_c__String input, output;
+  rosidl_runtime_c__String input{}, output{};
 
   EXPECT_FALSE(rosidl_runtime_c__String__copy(nullptr, nullptr));
   EXPECT_FALSE(rosidl_runtime_c__String__copy(&input, nullptr));
@@ -236,7 +236,7 @@ TEST(string_functions, sequence_equality_comparison) {
 }
 
 TEST(string_functions, copy_sequence) {
-  rosidl_runtime_c__String__Sequence input, output;
+  rosidl_runtime_c__String__Sequence input{}, output{};
 
   EXPECT_FALSE(rosidl_runtime_c__String__Sequence__copy(nullptr, nullptr));
   EXPECT_FALSE(rosidl_runtime_c__String__Sequence__copy(&input, nullptr));

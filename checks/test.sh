@@ -3,9 +3,19 @@ set -eo pipefail
 source "$(dirname "$0")/env.sh"
 export XML_CATALOG_FILES
 XML_CATALOG_FILES=$(python checks/darwin/xml_catalog.py)
+# Fixtures that simulate a missing home must not inherit a ROS_HOME override.
+export HOME="$PWD/.cache/ros-test-home"
+mkdir -p "$HOME"
+unset ROS_HOME ROS_LOG_DIR
 status=0
-colcon test --base-paths src macos/drivers macos/tests --merge-install --return-code-on-test-failure \
+colcon --log-base log/upstream test --base-paths src macos/drivers macos/tests --merge-install --return-code-on-test-failure \
   --parallel-workers "${WORKERS:-2}" || status=1
+python checks/python_fallback.py log/upstream/latest_test >results/pytest-retry.txt
+if [[ -s results/pytest-retry.txt ]]; then
+  colcon --log-base log/python-retry test --base-paths src macos/drivers macos/tests \
+    --merge-install --return-code-on-test-failure --python-testing pytest \
+    --parallel-workers "${WORKERS:-2}" --packages-select $(cat results/pytest-retry.txt) || status=1
+fi
 colcon test-result --all --verbose | tee results/tests.txt || status=1
 if [[ -f install/local_setup.bash ]]; then
   source install/local_setup.bash
@@ -13,6 +23,10 @@ if [[ -f install/local_setup.bash ]]; then
   python checks/messages.py || status=1
   python tests/integration.py || status=1
   python tests/integration.py --cases turtle rviz rqt || status=1
+  export ROS2_MACOS_INSTALL="$PWD/install"
+  for test in executor camera rqt rviz; do
+    python "macos/tests/$test.py" || status=1
+  done
 else
   echo "Missing local_setup.bash, runtime validation blocked" >&2
   status=1

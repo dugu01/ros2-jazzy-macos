@@ -14,7 +14,7 @@
 
 #include "gmock/gmock.h"
 
-#include "./time_bomb_allocator_testing_utils.h"
+#include "./time_bomb_allocator_testing_utils.hpp"
 #include "rmw/error_handling.h"
 #include "rmw/security_options.h"
 

@@ -16,7 +16,7 @@
 
 #include "rcutils/allocator.h"
 
-#include "./time_bomb_allocator_testing_utils.h"
+#include "./time_bomb_allocator_testing_utils.hpp"
 #include "rmw/error_handling.h"
 #include "rmw/message_sequence.h"
 

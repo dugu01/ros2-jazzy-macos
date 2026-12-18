@@ -175,7 +175,7 @@ TEST(u16string_functions, equality_comparison) {
 }
 
 TEST(u16string_functions, copy) {
-  rosidl_runtime_c__U16String input, output;
+  rosidl_runtime_c__U16String input{}, output{};
 
   EXPECT_FALSE(rosidl_runtime_c__U16String__copy(nullptr, nullptr));
   EXPECT_FALSE(rosidl_runtime_c__U16String__copy(&input, nullptr));
@@ -275,7 +275,7 @@ TEST(u16string_functions, sequence_equality_comparison) {
 }
 
 TEST(u16string_functions, copy_sequence) {
-  rosidl_runtime_c__U16String__Sequence input, output;
+  rosidl_runtime_c__U16String__Sequence input{}, output{};
 
   EXPECT_FALSE(rosidl_runtime_c__U16String__Sequence__copy(nullptr, nullptr));
   EXPECT_FALSE(rosidl_runtime_c__U16String__Sequence__copy(&input, nullptr));

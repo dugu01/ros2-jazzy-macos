@@ -21,6 +21,9 @@ if ! [[ -x .tools/pixi ]] || ! .tools/pixi --version | grep -qx 'pixi 0.87.0'; t
 fi
 source checks/env.sh
 .tools/pixi install --locked
+# Generate the local Graphviz plugin cache inside the isolated environment.
+"$CONDA_PREFIX/bin/dot" -c
+echo 'digraph graph_test { x -> y }' | "$CONDA_PREFIX/bin/dot" -Tdot >logs/graphviz-test.dot
 python -c 'import platform; assert platform.machine() == "arm64"'
 python -m pip install --disable-pip-version-check --no-deps -r requirements.lock
 python -m pip check

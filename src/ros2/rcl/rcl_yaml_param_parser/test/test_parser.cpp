@@ -31,7 +31,7 @@
 #include "rcutils/types/string_array.h"
 
 #include "./mocking_utils/patch.hpp"
-#include "./time_bomb_allocator_testing_utils.h"
+#include "./time_bomb_allocator_testing_utils.hpp"
 
 TEST(RclYamlParamParser, node_init_fini) {
   rcutils_allocator_t allocator = rcutils_get_default_allocator();

@@ -1,6 +1,7 @@
 # Source from a clean Bash build shell.
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export CONDA_PREFIX="$PWD/.pixi/envs/default"
+export QT_PLUGIN_PATH="$CONDA_PREFIX/plugins" GVBINDIR="$CONDA_PREFIX/lib/graphviz"
 export PATH="$CONDA_PREFIX/bin:$PWD/.tools:/usr/bin:/bin:/usr/sbin:/sbin"
 export PIXI_CACHE_DIR="$PWD/.cache/pixi" PIP_CACHE_DIR="$PWD/.cache/pip"
 export PYTHONNOUSERSITE=1 ROS_HOME="$PWD/.ros" COLCON_HOME="$PWD/.cache/colcon"

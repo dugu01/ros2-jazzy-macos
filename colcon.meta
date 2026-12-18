@@ -1,7 +1,25 @@
 {
   "names": {
-    "uncrustify_vendor": {"cmake-args": ["-DFORCE_BUILD_VENDOR_PKG=ON"]},
-    "fastrtps": {"cmake-args": ["-DSECURITY=ON"]},
-    "tracetools": {"cmake-args": ["-DTRACETOOLS_DISABLED=OFF", "-DTRACETOOLS_TRACEPOINTS_EXCLUDED=OFF"]}
+    "uncrustify_vendor": {
+      "cmake-args": [
+        "-DFORCE_BUILD_VENDOR_PKG=ON"
+      ]
+    },
+    "fastrtps": {
+      "cmake-args": [
+        "-DSECURITY=ON"
+      ]
+    },
+    "tracetools": {
+      "cmake-args": [
+        "-DTRACETOOLS_DISABLED=OFF",
+        "-DTRACETOOLS_TRACEPOINTS_EXCLUDED=OFF"
+      ]
+    },
+    "rviz_default_plugins": {
+      "cmake-args": [
+        "-DEnableVisualTests:STRING=True"
+      ]
+    }
   }
 }

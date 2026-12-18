@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <new>
+
 #include "gmock/gmock.h"
 #include "osrf_testing_tools_cpp/scope_exit.hpp"
 #include "rcutils/allocator.h"
@@ -24,6 +26,9 @@ char * get_mallocd_string(const char * s)
 {
   size_t size = strlen(s) + 1;
   char * c = reinterpret_cast<char *>(malloc(size));
+  if (!c) {
+    throw std::bad_alloc();
+  }
   memcpy(c, s, size);
   return c;
 }

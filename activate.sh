@@ -14,6 +14,7 @@ if [ ! -f "$_apple_ros_root/install/local_setup.$_apple_ros_shell" ] || [ ! -x "
   return 1
 fi
 export CONDA_PREFIX="$_apple_ros_root/.pixi/envs/default"
+export QT_PLUGIN_PATH="$CONDA_PREFIX/plugins" GVBINDIR="$CONDA_PREFIX/lib/graphviz"
 export PATH="$CONDA_PREFIX/bin:$PATH" PYTHONNOUSERSITE=1
 export ROS_HOME="$_apple_ros_root/.ros"
 export CMAKE_PREFIX_PATH="$CONDA_PREFIX${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
