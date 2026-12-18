@@ -1,0 +1,10 @@
+[workspace]
+name = "jazzy-navigation"
+channels = ["conda-forge"]
+platforms = [{ name = "osx-arm64-macos-14-0", subdir = "osx-arm64", macos = "14.0" }]
+
+[dependencies]
+ceres-solver = "2.2.*"
+eigen = "3.4.0.*"
+suitesparse = "7.*"
+tbb-devel = "*"

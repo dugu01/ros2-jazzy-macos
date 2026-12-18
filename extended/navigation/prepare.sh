@@ -1,0 +1,24 @@
+#!/bin/bash
+# Stage pinned packages without touching local upstream changes.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=core.commitGraph GIT_CONFIG_VALUE_0=false
+export GIT_CONFIG_KEY_1=pack.readReverseIndex GIT_CONFIG_VALUE_1=false
+mkdir -p navigation/generated
+stage=$(mktemp -d navigation/generated/.stage.XXXXXX)
+trap 'rm -rf "$stage"' EXIT
+for name in "$@"; do
+  case $name in
+    nav2_util) repo=navigation2; suffix=:nav2_util; fix=nav2-util-darwin ;;
+    slam_toolbox) repo=slam_toolbox; suffix=; fix=karto-bounds ;;
+    *) exit 2 ;;
+  esac
+  pin=$(awk -v key="$repo:" '$1==key {found=1} found && /version:/ {print $2;exit}' jazzy.repos)
+  [[ -n $pin && $(git -C "src/$repo" rev-parse HEAD) == "$pin" ]] || {
+    echo "Expected $repo revision $pin" >&2; exit 1
+  }
+  mkdir "$stage/$name"
+  git -C "src/$repo" archive "$pin$suffix" | tar -xf - -C "$stage/$name"
+  patch -s -p1 -d "$stage/$name" < "navigation/$fix.patch"
+  rsync -rlp --checksum --delete "$stage/$name/" "navigation/generated/$name/"
+done

@@ -1,0 +1,39 @@
+--- a/src/node_utils.cpp
++++ b/src/node_utils.cpp
+@@ -16,2 +16,6 @@
+ #include "nav2_util/node_utils.hpp"
++#ifdef __APPLE__
++#include <pthread.h>
++#include <system_error>
++#endif
+ #include <chrono>
+@@ -94,2 +98,25 @@
+ {
++#ifdef __APPLE__
++  // Darwin exposes per-thread POSIX scheduling and has a lower FIFO ceiling.
++  const int maximum = sched_get_priority_max(SCHED_FIFO);
++  if (maximum == -1) {
++    throw std::system_error(errno, std::generic_category(), "Query FIFO priority");
++  }
++  sched_param requested{};
++  requested.sched_priority = std::min(49, maximum);
++  const auto self = pthread_self();
++  const int result = pthread_setschedparam(self, SCHED_FIFO, &requested);
++  if (result != 0) {
++    throw std::system_error(result, std::generic_category(), "Set FIFO priority");
++  }
++  int policy = 0;
++  sched_param actual{};
++  const int status = pthread_getschedparam(self, &policy, &actual);
++  if (status != 0) {
++    throw std::system_error(status, std::generic_category(), "Read FIFO priority");
++  }
++  if (policy != SCHED_FIFO || actual.sched_priority != requested.sched_priority) {
++    throw std::runtime_error("Requested FIFO priority was not applied");
++  }
++#else
+   sched_param sch;
+@@ -103,2 +130,3 @@
+   }
++#endif
+ }
