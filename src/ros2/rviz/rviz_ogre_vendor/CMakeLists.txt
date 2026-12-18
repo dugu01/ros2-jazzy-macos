@@ -78,6 +78,12 @@ endif()
 
 if(APPLE)
   list(APPEND OGRE_CMAKE_ARGS -DOGRE_ENABLE_PRECOMPILED_HEADERS:BOOL=OFF)
+  # The nested configure must resolve the same Assimp as RViz. Older MacPorts
+  # exports can inject bare -lminizip even with an isolated outer build.
+  if(DEFINED ENV{CONDA_PREFIX})
+    find_package(assimp CONFIG REQUIRED PATHS "$ENV{CONDA_PREFIX}" NO_DEFAULT_PATH)
+    list(APPEND OGRE_CMAKE_ARGS "-DASSIMP_DIR:PATH=${assimp_DIR}")
+  endif()
   # Keep the vendor build on the same architecture as its native dependencies.
   if(CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
     list(APPEND OGRE_CMAKE_ARGS -DCMAKE_OSX_ARCHITECTURES:STRING=arm64)

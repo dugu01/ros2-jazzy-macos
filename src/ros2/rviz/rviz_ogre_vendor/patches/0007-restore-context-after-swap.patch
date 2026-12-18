@@ -1,0 +1,22 @@
+diff --git a/RenderSystems/GLSupport/src/OSX/OgreOSXCocoaWindow.mm b/RenderSystems/GLSupport/src/OSX/OgreOSXCocoaWindow.mm
+--- a/RenderSystems/GLSupport/src/OSX/OgreOSXCocoaWindow.mm
++++ b/RenderSystems/GLSupport/src/OSX/OgreOSXCocoaWindow.mm
+@@ -602,6 +602,9 @@
+     {
+         if(!mIsExternalGLControl)
+         {
++            // The render system tracks the current context and is not told about this switch.
++            // Without switching back, destroying this window later leaves no valid context.
++            NSOpenGLContext* previous = [NSOpenGLContext currentContext];
+             CGLLockContext((CGLContextObj)[mGLContext CGLContextObj]);
+             [mGLContext makeCurrentContext];
+ 
+@@ -610,6 +613,8 @@
+ 
+             [mGLContext flushBuffer];
+             CGLUnlockContext((CGLContextObj)[mGLContext CGLContextObj]);
++            if(previous && previous != mGLContext)
++                [previous makeCurrentContext];
+         }
+     }
+ 	

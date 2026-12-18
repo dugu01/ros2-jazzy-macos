@@ -257,7 +257,13 @@ bool SharedMemTransport::init(
 
     if (configuration_.segment_size() == 0)
     {
+#ifdef __APPLE__
+        // Large best-effort images can exhaust 512 KiB before readers drain
+        // the queue. Preserve explicit sizes and the allocation-size estimate.
+        configuration_.segment_size(16 * 1024 * 1024);
+#else
         configuration_.segment_size(shm_default_segment_size);
+#endif // __APPLE__
     }
 
     if (configuration_.segment_size() < configuration_.max_message_size())

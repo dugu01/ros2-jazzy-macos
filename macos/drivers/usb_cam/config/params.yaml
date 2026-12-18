@@ -1,0 +1,11 @@
+/**:
+  ros__parameters:
+    # /dev/videoN (see: ros2 run usb_cam list_cameras), a camera id, part of a
+    # camera's name, or test_pattern for generated images without a camera.
+    video_device: "/dev/video0"
+    image_width: 640
+    image_height: 480
+    framerate: 30.0
+    pixel_format: "rgb8"   # rgb8 bgr8 mono8 yuyv uyvy mjpeg
+    frame_id: "camera"
+    camera_name: "camera"

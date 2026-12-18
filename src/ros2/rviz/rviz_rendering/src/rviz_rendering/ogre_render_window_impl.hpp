@@ -71,6 +71,10 @@ public:
 
   virtual ~RenderWindowImpl();
 
+  /// Control participation in Ogre::Root's global rendering pass.
+  void
+  setActive(bool active);
+
   void
   screenShot(Ogre::String imageName);
 
@@ -148,6 +152,9 @@ protected:
   Ogre::SceneNode * ogre_light_node_;
 
   bool animating_;
+
+  unsigned int last_resize_width_{0};
+  unsigned int last_resize_height_{0};
 
   Ogre::Viewport * ogre_viewport_;
 
