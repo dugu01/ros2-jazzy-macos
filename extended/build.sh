@@ -23,6 +23,7 @@ export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-2}"
 export COLCON_HOME="$here/.cache/colcon-home" ROS_HOME="$here/.cache/ros"
 export ROS_VERSION=2 ROS_PYTHON_VERSION=3
 mkdir -p "$COLCON_HOME" "$ROS_HOME"
+extra_args=()
 case "${1:-ros}" in
   ros)
     cd "$here"
@@ -39,6 +40,16 @@ case "${1:-ros}" in
     cd "$here/harmonic"
     mode=(--harmonic)
     rpath="$PWD/install/lib;$CONDA_PREFIX/lib"
+    support="$here/support/.pixi/envs/default"
+    if [[ -x "$support/bin/swig" && -x "$support/bin/ruby" ]]; then
+      export PATH="$CONDA_PREFIX/bin:$support/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+      export CMAKE_PREFIX_PATH="$CONDA_PREFIX:$support"
+      export PKG_CONFIG_PATH="$CONDA_PREFIX/lib/pkgconfig:$support/lib/pkgconfig"
+      rpath="$rpath;$support/lib"
+      extra_args=("-DSWIG_EXECUTABLE=$support/bin/swig" "-DRuby_EXECUTABLE=$support/bin/ruby")
+    else
+      echo "Missing Harmonic support prefix. Install extended/support/pixi.toml to build Ruby bindings." >&2
+    fi
     ;;
   *) echo "Usage: bash extended/build.sh [ros|harmonic]" >&2; exit 2;;
 esac
@@ -55,7 +66,7 @@ colcon build --base-paths src --merge-install --continue-on-error --parallel-wor
     -DBUILD_TESTING=ON -DPython3_EXECUTABLE="$CONDA_PREFIX/bin/python" \
     "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/opt/local;/usr/local;/opt/miniconda3" \
     "-DCMAKE_INSTALL_RPATH=$rpath" \
-    -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON 2>&1 | tee "$report/build.log" || status=1
+    -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON "${extra_args[@]}" 2>&1 | tee "$report/build.log" || status=1
 colcon test --base-paths src --merge-install --parallel-workers 1 --return-code-on-test-failure \
   2>&1 | tee "$report/test.log" || status=1
 colcon test-result --all --verbose 2>&1 | tee "$report/results.log" || status=1

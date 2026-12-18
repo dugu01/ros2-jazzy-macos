@@ -1,0 +1,16 @@
+[workspace]
+name = "harmonic-support"
+channels = ["conda-forge"]
+platforms = [{ name = "osx-arm64-macos-14-0", subdir = "osx-arm64", macos = "14.0" }]
+
+[dependencies]
+swig = "4.*"
+ruby = "3.*"
+freeimage = "3.*"
+libgdal-core = "3.*"
+libzip = "1.*"
+jsoncpp = "1.*"
+zeromq = "4.*"
+cppzmq = "4.*"
+benchmark = "1.*"
+gflags = "2.*"

@@ -1,6 +1,6 @@
 # Extended robotics on macOS arm64
 
-**2026-12-17.** The locks, dependency inventory, discovery checks and Darwin device probe have run. The extended source trees have yet to be fetched, compiled and tested. No overlay binary, benchmark against Ubuntu or hardware qualification is implied.
+**2026-12-17.** The locks, dependency inventory, discovery checks and Darwin device probe have run. All 16 standalone Harmonic checkouts were fetched and verified. The Harmonic build is in progress. The ROS overlay is tracked separately. No overlay binary, benchmark against Ubuntu or hardware qualification is implied.
 
 ## What is pinned
 
@@ -44,11 +44,13 @@ bash extended/probe.sh
 "$py" extended/overlay.py remote --harmonic
 ```
 
-The two modes use separate source, build, install, log and report paths. The top-level COLCON_IGNORE keeps recursive scans from inadvertently merging workspaces. Both scripts select their own src path explicitly. The following steps require significant disk space and further native dependency resolution. Verify the external libraries before treating any successful build as usable.
+The two modes use separate source, build, install, log and report paths. [Harmonic support](support/pixi.toml) adds SWIG, Ruby, FreeImage, GDAL, ZeroMQ and other dependencies in a separate locked Pixi prefix. The ROS overlay does not load that prefix. The top-level COLCON_IGNORE keeps recursive scans from inadvertently merging workspaces. Both scripts select their own src path explicitly. The following steps require significant disk space and further native dependency resolution. Verify the external libraries before treating any successful build as usable.
 
 ```bash
 "$py" extended/overlay.py fetch --harmonic
-bash extended/build.sh harmonic
+PIXI_CACHE_DIR="$PWD/extended/.cache/pixi" .tools/pixi install --locked --manifest-path extended/support/pixi.toml
+CMAKE_BUILD_PARALLEL_LEVEL=1 CTEST_PARALLEL_LEVEL=1 CMAKE_GENERATOR=Ninja bash extended/build.sh harmonic
+"$py" extended/harmonic_tests.py
 "$py" extended/overlay.py fetch
 bash extended/build.sh ros
 ```
@@ -61,6 +63,12 @@ For a deliberate metadata update, download the Jazzy cache and the Harmonic coll
 
 ## Recorded checks
 
-The core Pixi Python 3.11 environment passed five offline lock and discovery tests. Colcon recognized all 273 extracted release manifests and all 16 Harmonic manifests fetched by pinned commit in a metadata-only run. Removing ros_gz_bridge or duplicating names caused failure as expected. This validates discovery logic only. The fetch path and build/test wrappers await a full run.
+The core Pixi Python 3.11 environment passed five offline lock and discovery tests. Colcon recognized all 273 extracted release manifests and all 16 Harmonic manifests fetched by pinned commit in a metadata-only run. Removing ros_gz_bridge or duplicating names caused failure as expected. This validates discovery logic only. The standalone Harmonic run below exercises the checkout verifier and build wrapper. The ROS overlay still awaits a full build and test run.
 
 On an M3 MacBook Air with macOS 27.3 and Apple Clang 21, the native probe verified 256 binary round trips per run with 256 bytes in each direction. The two successful runs measured median 27.709 and 14.667 µs, p99 62.542 and 16.333 µs, and maximum 149.125 and 28.791 µs. The first development run exposed a valid empty IOKit result with a null iterator, now handled per the SDK contract. Discovery counted five IOSerialBSDClient entries, zero USB host device matches and two visible AVFoundation cameras. Counts are process-visible metadata. No device identifiers, serial device data or camera frames were collected. PTY timing measures local software turnaround with no baud-rate pacing.
+
+### Independent Harmonic build, 2026-12-17
+
+A one-job Ninja build targeted arm64 and macOS 14.0 with Apple Clang 21, RelWithDebInfo and BUILD_TESTING enabled. The first pass started before the separate support prefix was provisioned. SWIG was absent on that pass, so the upstream gz-math7 configuration omitted Ruby bindings automatically. A reconfiguration using the support prefix is required before evaluating those bindings. The optional gz-cmake extended example matrix (BUILDSYSTEM_TESTING) and relocatable-install mode both default to off upstream and remain unverified.
+
+The initial three installed packages passed all 14 default CTest entries. These include result-file checks, so the count is not an assertion count. Both installed shared libraries, libgz-utils2.2.2.1.dylib and libgz-tools2-backward.2.0.4.dylib, were Mach-O arm64. The first run is logged under `harmonic/reports/first-run.log`. Per-package CTest logs and JUnit XML are under `harmonic/reports/`. The independent [CTest runner](harmonic_tests.py) retests completed packages and writes coverage for the whole manifest. It exits nonzero if any entry is unavailable, untested, skipped or failed.
