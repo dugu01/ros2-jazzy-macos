@@ -57,7 +57,7 @@ pendulum_msgs	0.84s	completed without reported failures
 point_cloud_transport	9.64s	completed without reported failures		
 point_cloud_transport_py	32min 24s	completed without reported failures		
 qt_gui_core	1min 19s	completed without reported failures		
-qt_gui_cpp	1min 30s	test failures		SIP test passed on retry
+qt_gui_cpp	1min 30s	test failures	completed without reported failures	SIP test passed on retry
 quality_of_service_demo_cpp	1.89s	completed without reported failures		
 quality_of_service_demo_py	1.75s	completed without reported failures		
 rcl_action	4min 14s	test failures		Timed out copyright check passed on retry
@@ -120,7 +120,7 @@ rviz_default_plugins	17min 39s	test failures		All six mouse and controller tests
 rviz_visual_testing_framework	18.8s	completed without reported failures		
 sensor_msgs_py	1.75s	completed without reported failures		
 shape_msgs	5.60s	completed without reported failures		
-sros2	3min 14s	test failures		
+sros2	3min 14s	test failures	test failures	
 sros2_cmake	1.36s	completed without reported failures		
 stereo_msgs	4.40s	completed without reported failures		
 test_cli	1.94s	completed without reported failures		

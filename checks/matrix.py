@@ -3,6 +3,7 @@ import csv
 from collections import Counter, defaultdict
 from pathlib import Path
 import re
+import time
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,7 +13,15 @@ OUT = ROOT / 'results'
 def read_rc(path):
     if not path.is_file():
         return None
-    return path.read_text().strip()
+    # File providers can briefly return EOF during local materialization.
+    # Never classify an empty response as a failing or successful build.
+    for delay in (0, 0.1, 0.5):
+        if delay:
+            time.sleep(delay)
+        value = path.read_text().strip()
+        if value:
+            return value
+    raise RuntimeError(f'Empty return code in {path}. Restore the file and rerun the audit.')
 
 
 def xml_results(directory):
