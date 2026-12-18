@@ -1,0 +1,83 @@
+{
+  "date": "2026-12-18",
+  "mode": "Gazebo Sim 8.16.0 build tree with staged system plugins, native Gazebo Transport",
+  "physics": "Bullet Featherstone",
+  "ros_bridge": false,
+  "observation_fields": [
+    "x_m",
+    "y_m",
+    "forward_velocity_m_s",
+    "stamp_s"
+  ],
+  "clock": "latest observed simulator odometry stamp in seconds",
+  "runs": [
+    {
+      "start": {
+        "actual": [
+          5.249571902732342e-07,
+          -2.8238075964482217e-08,
+          0.0,
+          0.62
+        ],
+        "wheel": [
+          3.442460372315997e-10,
+          1.918259084566859e-19,
+          -1.924849168943865e-11,
+          0.62
+        ],
+        "clock": 0.62
+      },
+      "end": {
+        "actual": [
+          0.30070394003069806,
+          1.0323037025948714e-05,
+          0.0,
+          3.14
+        ],
+        "wheel": [
+          0.3007945023461359,
+          4.138134011522767e-05,
+          0.0,
+          3.14
+        ],
+        "clock": 3.14
+      },
+      "wheel_metres": 0.3007945020018899,
+      "simulated_metres": 0.3007034150735078
+    },
+    {
+      "start": {
+        "wheel": [
+          3.4192614295491853e-10,
+          1.8897441310269938e-19,
+          2.60609867019922e-10,
+          0.54
+        ],
+        "actual": [
+          5.249571902732342e-07,
+          -2.8238075964482217e-08,
+          0.0,
+          0.54
+        ],
+        "clock": 0.54
+      },
+      "end": {
+        "wheel": [
+          0.299996038279824,
+          4.158291340840151e-05,
+          0.0,
+          3.04
+        ],
+        "actual": [
+          0.2999141435731952,
+          1.1889363818352312e-05,
+          0.0,
+          3.04
+        ],
+        "clock": 3.04
+      },
+      "wheel_metres": 0.29999603793789786,
+      "simulated_metres": 0.2999136186160049
+    }
+  ]
+}

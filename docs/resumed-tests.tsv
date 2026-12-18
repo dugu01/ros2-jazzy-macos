@@ -73,7 +73,7 @@ ros2lifecycle	1min 48s	completed without reported failures
 ros2lifecycle_test_fixtures	1.71s	completed without reported failures		
 ros2multicast	3min 25s	completed without reported failures		
 ros2node	1min 1s	test failures		Separate isolated package run passed
-ros2param	14min 32s	test failures		
+ros2param	14min 32s	test failures	test failures	
 ros2pkg	2.74s	completed without reported failures		
 ros2plugin	1min 18s	completed without reported failures		
 ros2run	2.12s	completed without reported failures		
@@ -143,7 +143,7 @@ tf2_kdl	1.54s	completed without reported failures
 tf2_ros_py	2.52s	completed without reported failures		
 tf2_sensor_msgs	4.96s	completed without reported failures		
 tf2_tools	3min 30s	completed without reported failures		
-tlsf_cpp	6min 3s	test failures		
+tlsf_cpp	6min 3s	test failures	completed without reported failures	
 topic_monitor	1.38s	completed without reported failures		
 topic_statistics_demo	1min 50s	completed without reported failures		
 tracetools_launch	4.86s	completed without reported failures		
