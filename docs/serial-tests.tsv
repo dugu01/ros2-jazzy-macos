@@ -1,0 +1,26 @@
+package	duration	result	part_of_154_package_run	notes
+launch_ros	50.9s	completed without reported failures	no	
+ros2cli	10.4s	completed without reported failures	no	
+ros2topic	9min 39s	test failures	yes	
+tlsf_cpp	2min 49s	completed without reported failures	yes	
+ros2param	4min 49s	test failures	yes	
+sros2	2min 14s	test failures	yes	
+qt_gui_cpp	1.84s	completed without reported failures	yes	
+rosidl_generator_tests	30.8s	test failures	yes	
+test_rmw_implementation	1min 25s	test failures	yes	
+examples_rclpy_minimal_client	55.7s	completed without reported failures	yes	
+examples_rclpy_minimal_service	6.66s	completed without reported failures	yes	
+examples_rclpy_minimal_subscriber	1.88s	completed without reported failures	yes	
+test_communication	14min 24s	test failures	yes	19 of 170 CTest entries failed on the serial rerun. Cases 17–20 previously passed in isolation.
+demo_nodes_cpp_native	3min 1s	completed without reported failures	yes	
+image_tools	10.6s	completed without reported failures	yes	
+ros2action	44.9s	test failures	yes	flake8 passed in isolation. The later package rerun still failed.
+ros2doctor	2min 58s	completed without reported failures	yes	
+ros2interface	17.6s	test failures	yes	
+test_rclcpp	3min 57s	test failures	yes	Signal-handler timeout and cppcheck failure on the serial rerun.
+pendulum_control	1min 52s	test failures	yes	cppcheck reported an exception in the demo entry point.
+lifecycle_py	20.3s	completed without reported failures	yes	
+ros2component	30.4s	completed without reported failures	yes	
+test_launch_ros	4min 8s	completed without reported failures	yes	
+test_security	1min 57s	test failures	yes	cppcheck reported an exception in a test entry point.
+rosbag2_tests	2min 6s	test failures	yes	12 of 14 CTest entries passed. Both compressed recording cases passed separately. Info output checks remain open.

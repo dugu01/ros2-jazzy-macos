@@ -9,6 +9,8 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
+from sdf_catalog import prepare
+
 HERE = Path(__file__).resolve().parent
 WS = HERE / "harmonic"
 PREFIX = HERE.parent / ".pixi/envs/default"
@@ -27,6 +29,18 @@ def main():
         CMAKE_PREFIX_PATH=f"{install}:{PREFIX}:{EXTRA}", GZ_CONFIG_PATH=f"{install}/share/gz",
         PYTHONNOUSERSITE="1", CMAKE_BUILD_PARALLEL_LEVEL="1", CTEST_PARALLEL_LEVEL="1",
     )
+    if (WS / 'build/sdformat14/sdf/1.11/root.xsd').is_file():
+        environment['XML_CATALOG_FILES'] = str(prepare())
+    environment.update(
+        GZ_IP='127.0.0.1', GZ_PARTITION=f'harmonic_test_{os.getpid()}',
+        PYTHONPATH=f"{HERE}/.cache/python:{install}/lib/python",
+        GDAL_DRIVER_PATH=str(EXTRA / 'lib/gdalplugins'), GDAL_DATA=str(EXTRA / 'share/gdal'),
+        PROJ_DATA=str(EXTRA / 'share/proj'), QT_PLUGIN_PATH=str(PREFIX / 'plugins'),
+        HOME=str(HERE / '.cache/gz-test-home'),
+    )
+    Path(environment['HOME']).mkdir(parents=True, exist_ok=True)
+    subprocess.run([str(PREFIX / 'bin/python'), str(HERE.parent / 'checks/qt/plugins.py')],
+                   env=environment, check=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     reports = WS / "reports" / f"ctest-{stamp}-{os.getpid()}"
     reports.mkdir(parents=True)

@@ -9,7 +9,7 @@ camera_info_manager_py	2.73s	completed without reported failures
 common_interfaces	1.10s	completed without reported failures		
 composition	4min 55s	completed without reported failures		
 demo_nodes_cpp	4min 53s	test failures		Rebuilt callback. cppcheck and uncrustify passed.
-demo_nodes_cpp_native	31.7s	test failures		
+demo_nodes_cpp_native	31.7s	test failures	completed without reported failures	
 demo_nodes_py	4min 18s	completed without reported failures		
 diagnostic_msgs	13.4s	completed without reported failures		
 dummy_map_server	4min 33s	completed without reported failures		
@@ -31,16 +31,16 @@ examples_rclpy_executors	1.65s	completed without reported failures
 examples_rclpy_guard_conditions	1.31s	completed without reported failures		
 examples_rclpy_minimal_action_client	1.43s	completed without reported failures		
 examples_rclpy_minimal_action_server	1.42s	completed without reported failures		
-examples_rclpy_minimal_client	1.44s	test failures		
+examples_rclpy_minimal_client	1.44s	test failures	completed without reported failures	
 examples_rclpy_minimal_publisher	1.41s	completed without reported failures		
-examples_rclpy_minimal_service	1.39s	test failures		
-examples_rclpy_minimal_subscriber	1.43s	test failures		
+examples_rclpy_minimal_service	1.39s	test failures	completed without reported failures	
+examples_rclpy_minimal_subscriber	1.43s	test failures	completed without reported failures	
 examples_rclpy_pointcloud_publisher	1.41s	completed without reported failures		
 examples_tf2_py	1.75s	completed without reported failures		
 executor_restart	0.84s	completed without reported failures		
 geometry2	2.29s	completed without reported failures		
 image_common	44min 26s	completed without reported failures		
-image_tools	43.4s	test failures		
+image_tools	43.4s	test failures	completed without reported failures	
 image_transport	11.3s	completed without reported failures		
 interactive_markers	24.6s	completed without reported failures		
 intra_process_demo	17.7s	completed without reported failures		
@@ -48,11 +48,11 @@ kdl_parser	2.06s	completed without reported failures
 laser_geometry	1min 16s	completed without reported failures		
 launch_testing_examples	49.0s	completed without reported failures		
 lifecycle	3min 19s	completed without reported failures		
-lifecycle_py	18.9s	test failures		
+lifecycle_py	18.9s	test failures	completed without reported failures	
 logging_demo	25.7s	completed without reported failures		
 map_msgs	1min 23s	completed without reported failures		
 nav_msgs	12.0s	completed without reported failures		
-pendulum_control	40.9s	test failures		
+pendulum_control	40.9s	test failures	test failures	cppcheck reported an exception in the demo entry point.
 pendulum_msgs	0.84s	completed without reported failures		
 point_cloud_transport	9.64s	completed without reported failures		
 point_cloud_transport_py	32min 24s	completed without reported failures		
@@ -62,12 +62,12 @@ quality_of_service_demo_cpp	1.89s	completed without reported failures
 quality_of_service_demo_py	1.75s	completed without reported failures		
 rcl_action	4min 14s	test failures		Timed out copyright check passed on retry
 robot_state_publisher	1min 29s	completed without reported failures		
-ros2action	16min 2s	test failures		flake8 passed on retry. CLI results require a package rerun.
+ros2action	16min 2s	test failures	test failures	flake8 passed in isolation. The later package rerun still failed.
 ros2bag	19.1s	completed without reported failures		
 ros2cli_common_extensions	41.5s	completed without reported failures		
-ros2component	4.09s	test failures		
-ros2doctor	23min 0s	test failures		
-ros2interface	8min 50s	test failures		
+ros2component	4.09s	test failures	completed without reported failures	
+ros2doctor	23min 0s	test failures	completed without reported failures	
+ros2interface	8min 50s	test failures	test failures	
 ros2launch	2.44s	completed without reported failures		
 ros2lifecycle	1min 48s	completed without reported failures		
 ros2lifecycle_test_fixtures	1.71s	completed without reported failures		
@@ -91,9 +91,9 @@ rosbag2_interfaces	24.0s	completed without reported failures
 rosbag2_performance_benchmarking	1.63s	completed without reported failures		
 rosbag2_performance_benchmarking_msgs	0.49s	completed without reported failures		
 rosbag2_py	28.4s	completed without reported failures		
-rosbag2_tests	8min 58s	test failures		
+rosbag2_tests	8min 58s	test failures	test failures	12 of 14 CTest entries passed. Both compressed recording cases passed separately. Info output checks remain open.
 rosbag2_transport	4min 56s	completed without reported failures		
-rosidl_generator_tests	29.5s	test failures		
+rosidl_generator_tests	29.5s	test failures	test failures	
 rosidl_typesupport_introspection_tests	10.9s	completed without reported failures		
 rosidl_typesupport_tests	3.93s	completed without reported failures		
 rqt	1.33s	completed without reported failures		
@@ -125,13 +125,13 @@ sros2_cmake	1.36s	completed without reported failures
 stereo_msgs	4.40s	completed without reported failures		
 test_cli	1.94s	completed without reported failures		
 test_cli_remapping	4.86s	completed without reported failures		
-test_communication	24min 40s	test failures		Cases 17 through 20 passed in isolation. Other failures still require investigation.
-test_launch_ros	5min 3s	test failures		
+test_communication	24min 40s	test failures	test failures	19 of 170 CTest entries failed on the serial rerun. Cases 17–20 previously passed in isolation.
+test_launch_ros	5min 3s	test failures	completed without reported failures	
 test_quality_of_service	2min 23s	completed without reported failures		
-test_rclcpp	4min 15s	test failures		
-test_rmw_implementation	1min 24s	test failures		
+test_rclcpp	4min 15s	test failures	test failures	Signal-handler timeout and cppcheck failure on the serial rerun.
+test_rmw_implementation	1min 24s	test failures	test failures	
 test_ros2trace	6.26s	completed without reported failures		
-test_security	2.30s	test failures		
+test_security	2.30s	test failures	test failures	cppcheck reported an exception in a test entry point.
 test_tf2	29.5s	completed without reported failures		
 test_tracetools	4.68s	completed without reported failures		
 test_tracetools_launch	5.07s	completed without reported failures		

@@ -21,10 +21,11 @@ done
 source checks/env.sh
 source install/local_setup.bash
 export ROS_DOMAIN_ID="${OVERLAY_DOMAIN:-73}" GZ_PARTITION="jazzy_bridge_$$"
+export GZ_IP=127.0.0.1 GZ_SIM_SYSTEM_PLUGIN_PATH="$prefix/lib/gz-sim-8/plugins"
 export GZ_CONFIG_PATH="$prefix/share/gz"
 export CMAKE_PREFIX_PATH="$prefix:$CMAKE_PREFIX_PATH:$support"
 export PKG_CONFIG_PATH="$prefix/lib/pkgconfig:$CONDA_PREFIX/lib/pkgconfig:$support/lib/pkgconfig"
-export PYTHONPATH="$prefix/lib/python:$PWD/extended/.cache/python:$PYTHONPATH"
+export PYTHONPATH="$PWD/extended/.cache/python:$prefix/lib/python:$PYTHONPATH"
 export PATH="$prefix/bin:$PATH:$support/bin"
 export CMAKE_BUILD_PARALLEL_LEVEL="${JOBS:-1}"
 root="$PWD"
@@ -36,5 +37,8 @@ colcon --log-base log/bridge-build build --base-paths src --merge-install --para
   "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/opt/local;/usr/local;/opt/miniconda3" \
   "-DCMAKE_INSTALL_RPATH=$PWD/install/lib;$root/install/lib;$prefix/lib;$CONDA_PREFIX/lib;$support/lib" \
   -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON
+source install/local_setup.bash
+export HOME="$PWD/.cache/bridge-test-home" ROS_HOME="$PWD/.cache/bridge-test-home/.ros"
+mkdir -p "$ROS_HOME"
 colcon --log-base log/bridge-test test --base-paths src --merge-install --parallel-workers 1 \
   --packages-select "${pkgs[@]}" --return-code-on-test-failure

@@ -1,0 +1,17 @@
+name	tag	ctest_entries	passed	failed	other
+gz-cmake3	gz-cmake3_3.7.0	1	1	0	0
+gz-common5	gz-common5_5.9.0	125	125	0	0
+gz-fuel_tools9	gz-fuel-tools9_9.1.1	38	38	0	0
+gz-gui8	gz-gui8_8.5.0	54	54	0	0
+gz-launch7	gz-launch7_7.1.2	6	6	0	0
+gz-math7	gz-math7_7.7.0	177	177	0	0
+gz-msgs10	gz-msgs10_10.4.0	15	15	0	0
+gz-physics7	gz-physics7_7.9.0	167	167	0	0
+gz-plugin2	gz-plugin2_2.0.4	34	34	0	0
+gz-rendering8	gz-rendering8_8.3.0	14	14	0	0
+gz-sensors8	gz-sensors8_8.4.0	56	56	0	0
+gz-sim8	gz-sim8_8.16.0	288	238	50	0
+gz-tools2	gz-tools2_2.0.4	1	1	0	0
+gz-transport13	gz-transport13_13.7.1	106	106	0	0
+gz-utils2	gz-utils2_2.2.1	12	12	0	0
+sdformat14	sdformat14_14.9.0	307	307	0	0

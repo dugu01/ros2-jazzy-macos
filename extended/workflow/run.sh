@@ -30,6 +30,8 @@ if ! compgen -G "${SCOUT_SIM_CONFIG:-$gz_prefix/share/gz}/sim*.yaml" >/dev/null;
   exit 2
 fi
 if [[ "$mode" == --bridge ]]; then
+  unset SCOUT_BAG
+  if [[ ${SCOUT_RECORD:-0} == 1 ]]; then export SCOUT_BAG="$log/feedback"; fi
   source "$core/activate.sh"
   source "$core/extended/install/local_setup.bash"
   export ROS_DOMAIN_ID="${SCOUT_DOMAIN:-86}" ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST

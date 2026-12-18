@@ -1,0 +1,46 @@
+rosbag2_bagfile_information:
+  version: 9
+  storage_identifier: mcap
+  duration:
+    nanoseconds: 3038539000
+  starting_time:
+    nanoseconds_since_epoch: 1797596404198119000
+  message_count: 3318
+  topics_with_message_count:
+    - topic_metadata:
+        name: /scout/ground_truth
+        type: nav_msgs/msg/Odometry
+        serialization_format: cdr
+        offered_qos_profiles:
+          []
+        type_description_hash: ""
+      message_count: 152
+    - topic_metadata:
+        name: /scout/odom
+        type: nav_msgs/msg/Odometry
+        serialization_format: cdr
+        offered_qos_profiles:
+          []
+        type_description_hash: ""
+      message_count: 152
+    - topic_metadata:
+        name: /clock
+        type: rosgraph_msgs/msg/Clock
+        serialization_format: cdr
+        offered_qos_profiles:
+          []
+        type_description_hash: ""
+      message_count: 3014
+  compression_format: ""
+  compression_mode: ""
+  relative_file_paths:
+    - feedback_0.mcap
+  files:
+    - path: feedback_0.mcap
+      starting_time:
+        nanoseconds_since_epoch: 1797596404198119000
+      duration:
+        nanoseconds: 3038539000
+      message_count: 3318
+  custom_data: ~
+  ros_distro: jazzy

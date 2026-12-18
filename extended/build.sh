@@ -76,6 +76,10 @@ colcon build --base-paths src --merge-install --continue-on-error --parallel-wor
     "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/opt/local;/usr/local;/opt/miniconda3" \
     "-DCMAKE_INSTALL_RPATH=$rpath" \
     -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON "${extra_args[@]}" 2>&1 | tee "$report/build.log" || status=1
+if [[ ${1:-ros} == harmonic && -f build/sdformat14/sdf/1.11/root.xsd ]]; then
+  XML_CATALOG_FILES="$(python "$here/sdf_catalog.py")"
+  export XML_CATALOG_FILES
+fi
 colcon test --base-paths src --merge-install --parallel-workers 1 --return-code-on-test-failure \
   2>&1 | tee "$report/test.log" || status=1
 colcon test-result --all --verbose 2>&1 | tee "$report/results.log" || status=1

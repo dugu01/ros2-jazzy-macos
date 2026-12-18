@@ -1,0 +1,51 @@
+test	outcome	missing_dart_reported
+UNIT_AddedMass_TEST	Failed	yes
+UNIT_Server_TEST	Failed	yes
+UNIT_EntityFeatureMap_TEST	Failed	yes
+INTEGRATION_ackermann_steering_system	Failed	yes
+INTEGRATION_advanced_lift_drag_system	Failed	yes
+INTEGRATION_added_mass	Failed	yes
+INTEGRATION_apply_link_wrench_system	Failed	yes
+INTEGRATION_battery_plugin	Failed	yes
+INTEGRATION_breadcrumbs	Failed	yes
+INTEGRATION_buoyancy	Failed	yes
+INTEGRATION_buoyancy_engine	Failed	yes
+INTEGRATION_contact_system	Failed	yes
+INTEGRATION_cpu_lidar_system	Failed	yes
+INTEGRATION_detachable_joint	Failed	yes
+INTEGRATION_diff_drive_system	Failed	yes
+INTEGRATION_entity_system	Failed	yes
+INTEGRATION_force_torque_system	Failed	yes
+INTEGRATION_hydrodynamics	Failed	yes
+INTEGRATION_hydrodynamics_flags	Failed	yes
+INTEGRATION_imu_system	Failed	yes
+INTEGRATION_joint_controller_system	Failed	yes
+INTEGRATION_joint_position_controller_system	Failed	yes
+INTEGRATION_joint_trajectory_controller_system	Exception: SegFault	yes
+INTEGRATION_kinetic_energy_monitor_system	Exception: SegFault	yes
+INTEGRATION_lift_drag_system	Failed	yes
+INTEGRATION_lighter_than_air_dynamics	Failed	yes
+INTEGRATION_logical_camera_system	Exception: SegFault	yes
+INTEGRATION_mecanum_drive_system	Failed	yes
+INTEGRATION_multicopter	Exception: SegFault	yes
+INTEGRATION_navsat_system	Failed	yes
+INTEGRATION_nested_model_physics	Failed	yes
+INTEGRATION_odometry_publisher	Failed	yes
+INTEGRATION_performer_detector	Failed	yes
+INTEGRATION_physics_system	Exception: SegFault	yes
+INTEGRATION_reset	Failed	yes
+INTEGRATION_spacecraft	Failed	yes
+INTEGRATION_scene_broadcaster_system	Failed	yes
+INTEGRATION_sdf_frame_semantics	Failed	yes
+INTEGRATION_spherical_coordinates	Failed	yes
+INTEGRATION_thruster	Failed	yes
+INTEGRATION_touch_plugin	Failed	yes
+INTEGRATION_user_commands	Failed	yes
+INTEGRATION_log_system	Timeout	yes
+INTEGRATION_wheel_slip	Exception: SegFault	yes
+INTEGRATION_wind_effects	Failed	yes
+INTEGRATION_elevator_system	Failed	yes
+INTEGRATION_python_system_loader	Failed	yes
+PERFORMANCE_level_manager	Failed	yes
+REGRESSION_3830_odometry_angular_velocity_continuity	Failed	yes
+joint_TEST	Failed	yes

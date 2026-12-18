@@ -1,5 +1,6 @@
 """Check physical displacement against wheel odometry, using simulation time."""
 import json
+import os
 import time
 
 
@@ -25,19 +26,31 @@ def main():
     def seconds(stamp):
         return stamp.sec + stamp.nanosec / 1e9
 
+    bag = None
+    if os.getenv('SCOUT_BAG'):
+        from recording import FeedbackBag
+        bag = FeedbackBag(os.environ['SCOUT_BAG'])
+
     rclpy.init()
     node = rclpy.create_node('scout_motion_check')
     state = {}
     pub = node.create_publisher(Twist, '/scout/cmd_vel', 10)
 
+    def clock(msg):
+        state.update(clock=seconds(msg.clock))
+        if bag:
+            bag.save('/clock', msg)
+
     def odometry(key, msg):
+        if bag:
+            bag.save('/scout/odom' if key == 'wheel' else '/scout/ground_truth', msg)
         p = msg.pose.pose.position
         state[key] = p.x, p.y, msg.twist.twist.linear.x, seconds(msg.header.stamp)
 
     for key, topic in [('wheel', '/scout/odom'), ('actual', '/scout/ground_truth')]:
         node.create_subscription(Odometry, topic, lambda msg, k=key: odometry(k, msg),
                                  qos_profile_sensor_data)
-    node.create_subscription(Clock, '/clock', lambda msg: state.update(clock=seconds(msg.clock)),
+    node.create_subscription(Clock, '/clock', clock,
                              qos_profile_sensor_data)
 
     def wait_for(ready, timeout=30):
@@ -64,7 +77,10 @@ def main():
         start = state.copy()
         command(0.2, 1.5)
         command(0., 1.)
-        print(json.dumps(assess(start, state), indent=2))
+        result = dict(start=start, end=state, **assess(start, state))
+        if bag:
+            result['mcap'] = bag.verify()
+        print(json.dumps(result, indent=2))
     finally:
         pub.publish(Twist())
         node.destroy_node()
