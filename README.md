@@ -1,31 +1,61 @@
 # ROS 2 Jazzy on Apple Silicon
 
-Experimental source workspace, revision 0.1. This is a port in progress. It has no native macOS runtime pass yet. Keep it off live robots until validated.
+This source workspace builds ROS 2 Jazzy with Apple Clang and the macOS SDK. It combines 108 pinned upstream repositories with Darwin changes and three additions from the supplied ros2-macos project. The [merge record](docs/merge.md) explains which Lyrical changes were brought across. The two original folders in Downloads remain independent.
 
-## What is included
+**Development build.** Start with the [current results and limitations](DEVELOPMENT_STATUS.md) and [package matrix](docs/compatibility.tsv). Hardware, Linux peer interoperability, long-running reliability and all upstream test suites have yet to be qualified. There is no signed or notarized installer.
 
-All 108 top-level GitHub source snapshots in the bundled official Jazzy ros2.repos manifest are extracted under src. revisions.txt gives the commit of each snapshot. Upstream licenses and notices remain with the source. The archives contain no Git history. External dependencies, nested Git submodules, vendor downloads and proprietary SDKs are separate. The 369 package.xml files include ignored packages and examples. This is the Jazzy development manifest, which does not include the entire ROS ecosystem such as Nav2, MoveIt, Gazebo or every hardware driver.
+## Use a built workspace
 
-apple-arm64.patch is already applied. It propagates an explicit arm64 selection to RViz's OGRE vendor build and enables TLSF and its C++ wrapper on that target. No packages are filtered out by the build script. Upstream platform guards still exist.
+In each new Bash or Zsh terminal, enter this directory and run the following commands. The activation script uses the local Python 3.11 environment and merged installation. It does not edit your shell profile.
 
-## Run on a Mac
+```sh
+source ./activate.sh
+export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+export ROS_DOMAIN_ID=42
+export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+ros2 pkg list
+```
 
-Use macOS 14 or later on Apple Silicon, a native Terminal, Xcode Command Line Tools and a current Pixi from https://pixi.sh. Run xcode-select --install if the tools are missing. Use an empty shell without another ROS environment. Extract the zip to a path without spaces. From the extracted apple-ros directory run
+Run the talker in the first terminal, the listener in the second and the topic command in a third. Match the domain, discovery setting and middleware across terminals. Stop programs with Control-C.
 
-    bash build.sh
+```sh
+ros2 run demo_nodes_cpp talker
+ros2 run demo_nodes_py listener
+ros2 topic list --no-daemon
+```
 
-The script first checks the host and runs the allocator test. Pixi uses the included osx-arm64 lock for conda-forge dependencies. Python packages from requirements.txt are installed separately by pip into that environment and have not been tested on macOS. The dependency set is experimental. The build needs internet and substantial storage. Vendor steps download and build more sources. No sudo or changes to SIP are requested. If a step fails, keep native.log, log/latest_build and results. Re-run from the same directory after fixing the first error. A solver failure occurs before compilation.
+For Cyclone DDS, set `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` in each terminal first. To run a launch file, use `ros2 launch demo_nodes_cpp talker_listener_launch.py`. GUI programs require a logged-in desktop. Run `rqt --standalone rqt_graph.ros_graph.RosGraph` for the graph plugin. See the current results before using `rviz2`.
 
-The workflow asks colcon to build the entire discovered tree with tests enabled. It records failures while continuing independent packages. It runs the suite and a local C++ to Python and Python to C++ message check on both Fast DDS and Cyclone DDS. results/inventory.tsv compares source manifests with discovery and installed ament markers. results/review.txt also flags missing ARM slices and disabled tracing settings. Non-ament projects and ignored examples can trigger review entries. Expect a nonzero exit while gaps remain. Never treat a clean inventory as proof of functional equivalence.
+## Install from the source archive
 
-## Evidence and remaining work
+Use an Apple Silicon Mac, macOS 14 or newer, the Command Line Tools including the macOS SDK, and a fresh shell. The deployment target is 14.0. The [tested host](docs/host.txt) ran a later OS. The install paths are absolute. Extract the sources into their final location and rebuild if you move them. Use a path without spaces on a locally resident volume. Avoid cloud-optimized folders because macOS can offload headers and dynamic libraries during long builds. The full development run used tens of GiB with caches, tests and overlays.
 
-The cross-build report covers 26 rcutils C units, six rcpputils C++ units, the TLSF C allocator and one C++ test, plus a linked arm64 Mach-O rcutils library. These are compile probes only. Reproduce in a separate Python environment with ziglang 0.14.1 and empy 3.3.4 using bash checks/cross.sh. It discards temporary binaries. Run python checks/configure.py with CMake to exercise the changed conditions, and bash checks/allocator.sh for a host allocator test. The configuration checks and Linux allocator test passed.
+```bash
+cd apple-ros
+JOBS=2 WORKERS=2 BUILD_TYPE=Release bash build.sh
+```
 
-Before claiming parity, compare against an Ubuntu 24.04 Jazzy build at the same revisions. Record every skipped, missing and failed test, including upstream conditions. Compare behavior with identical inputs.
+The script verifies a pinned Pixi archive, installs [locked native dependencies](pixi.lock) and [Python requirements](requirements.lock), runs preflight checks, builds with tests enabled and runs the test and architecture checks. Network access is needed for public dependencies and vendor projects. Build time varies with memory, available storage and network throughput. Any failing validation can produce a nonzero exit even if the CLI is already usable. Inspect `logs/`, `log/` and `results/`. Do not source another ROS environment before building.
 
-- realtime_support/rttest uses Linux scheduling, thread resource metrics and allocator tuning. The pendulum demo also skips Apple. A Darwin implementation needs timing and memory measurements on actual hardware.
-- ros2_tracing defaults to disabled on Apple. Trace collection, context and analysis need a working platform backend and event comparisons.
-- Verify DDS discovery across hosts, QoS, services, actions, lifecycle, parameters, transforms, security credentials and encrypted transport. Connext requires a compatible external SDK.
-- Exercise rosbag2 recording, playback and compression, RViz rendering, interactive markers, rqt plugins and Qt bindings on a logged-in desktop.
-- Validate actual sensor drivers, USB and network permissions, control jitter and fail-safe behavior separately. Kernel-specific guarantees cannot be assumed from a successful build.
+For separate steps in a fresh Bash shell, run the following from the project root.
+
+```bash
+bash bootstrap.sh
+JOBS=2 WORKERS=2 BUILD_TYPE=Release bash checks/compile.sh
+bash checks/test.sh
+bash -c 'source checks/env.sh; colcon list --base-paths src macos/drivers macos/tests --names-only >results/discovered.txt && python checks/audit.py'
+```
+
+For an incremental repair append `--packages-select PACKAGE_NAME` to the compile command. Use `--packages-up-to PACKAGE_NAME` when prerequisites also need to be rebuilt. Preserve colcon logs between attempts. Use the [integration guide](docs/integration.md) for runtime, performance and two-machine checks. The default camera fixture generates frames. Physical cameras and remote machines require separate validation.
+
+## Uninstall
+
+Stop workspace processes and use a clean terminal. Run `bash uninstall.sh` to preview the generated directories and `bash uninstall.sh --archive` to move them under `.archived/` in this project. This is reversible and does not free space. Restore by moving those directories back to their original paths before rebuilding. The script preserves source, logs, test results, ROS data and separately managed Harmonic files. There is no system-wide install to remove.
+
+## Engineering references
+
+- [Architecture inventory](docs/architecture.tsv), [package dependency inventory](docs/dependencies.tsv) and [runtime evidence](docs/runtime.md)
+- [Source pins](revisions.txt), [upstream audit](docs/sources.tsv), [patch manifest](patches/series.tsv) and [maintainer notes](docs/maintenance.md)
+- [Real-time probes](docs/realtime.md), [Qt and SIP](docs/qt.md) and [separate robotics overlays](extended/README.md)
+
+Upstream packages retain their own licenses. The imported driver and test files retain their [Apache license](macos/LICENSE). Adapted community work has notices under [licenses](licenses/). The root apple-arm64.patch, configuration-test.txt and cross-build.txt are historical inputs. The full source tree already contains the changes in the current patch manifest.

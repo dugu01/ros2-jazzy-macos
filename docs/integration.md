@@ -16,9 +16,7 @@ From the repository root on an arm64 Mac, run the harness tests with the project
 Use a clean Bash shell and a merged Jazzy installation at `install/`. Avoid running these tests on the same ROS domain as any active robot. The runner selects a random domain from 10 through 89 by default. Choose an unused domain explicitly with `--domain` when sharing a machine.
 
 ```bash
-export PATH="$PWD/.pixi/envs/default/bin:$PATH"
-export PYTHONNOUSERSITE=1
-source install/setup.bash
+source ./activate.sh
 python tests/integration.py
 python tests/integration.py --cases turtle rviz rqt
 python tests/integration.py --cases traffic --seconds 3600
@@ -63,3 +61,7 @@ python3 tests/peer.py --token "$TOKEN" --domain 64 --rmw rmw_fastrtps_cpp
 ```
 
 Require a JSON pass from both hosts. Repeat with a fresh token for Cyclone DDS and for mixed middleware pairs. Each endpoint must see its partner's random challenge through both IPv4 multicast and ROS string messages, and receive a matching acknowledgement over ROS. The test relies on automatic subnet discovery with no user-specified peers. It does not capture DDS wire packets or verify the peer's claimed operating system. Save both outputs and identify each host independently.
+
+## Cross-vendor localhost check
+
+With the workspace active, run `python tests/inter_rmw.py`. This starts the actual C++ and Python demo nodes with different middleware on each side in four combinations. Each exchange has its own topic. This is a local discovery and transport test. The two-host procedure above is still needed for Linux interoperability.
