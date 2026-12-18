@@ -24,7 +24,7 @@ ros2 run demo_nodes_py listener
 ros2 topic list --no-daemon
 ```
 
-For Cyclone DDS, set `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` in each terminal first. To run a launch file, use `ros2 launch demo_nodes_cpp talker_listener_launch.py`. GUI programs require a logged-in desktop. Run `rqt --standalone rqt_graph.ros_graph.RosGraph` for the graph plugin. See the current results before using `rviz2`.
+For Cyclone DDS, set `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` in each terminal first. To run a launch file, use `ros2 launch demo_nodes_cpp talker_listener_launch.py`. GUI programs require a logged-in desktop. Run `rqt --standalone rqt_graph.ros_graph.RosGraph` for the graph plugin. Run `rviz2` for visualization. Allow the view to finish opening before closing it.
 
 ## Install from the source archive
 
@@ -50,7 +50,7 @@ For an incremental repair append `--packages-select PACKAGE_NAME` to the compile
 
 ## Uninstall
 
-Stop workspace processes and use a clean terminal. Run `bash uninstall.sh` to preview the generated directories and `bash uninstall.sh --archive` to move them under `.archived/` in this project. This is reversible and does not free space. Restore by moving those directories back to their original paths before rebuilding. The script preserves source, logs, test results, ROS data and separately managed Harmonic files. There is no system-wide install to remove.
+Stop workspace processes and use a clean terminal. Run `bash uninstall.sh` to preview the generated directories and `bash uninstall.sh --archive` to move them under `.archived/` in this project. This is reversible and does not free space. Restore by moving those directories back to their original paths before rebuilding. The script preserves source, logs, test results, ROS data and separately fetched Harmonic sources. There is no system-wide install to remove.
 
 ## Engineering references
 

@@ -1,3 +1,84 @@
+diff --git a/rclcpp/src/rclcpp/context.cpp b/rclcpp/src/rclcpp/context.cpp
+index cd7467df..88d61868 100644
+--- a/rclcpp/src/rclcpp/context.cpp
++++ b/rclcpp/src/rclcpp/context.cpp
+@@ -20,7 +20,6 @@
+ #include <sstream>
+ #include <string>
+ #include <vector>
+-#include <unordered_set>
+ #include <utility>
+ 
+ #include "rcl/init.h"
+@@ -156,6 +155,8 @@ class MutexLookup
+   {
+     std::recursive_mutex on_shutdown_callbacks_mutex_;
+     std::recursive_mutex pre_shutdown_callbacks_mutex_;
++    // Protected by the owning Context's recursive init_mutex_.
++    bool shutting_down = false;
+   };
+ 
+   std::map<const Context *, std::unique_ptr<MutexHolder>> mutexMap;
+@@ -163,6 +164,7 @@ class MutexLookup
+ public:
+   MutexHolder & getMutexes(const Context *forContext)
+   {
++    std::lock_guard<std::mutex> lock(m);
+     auto it = mutexMap.find(forContext);
+     if(it == mutexMap.end()) {
+       it = mutexMap.emplace(forContext, std::make_unique<MutexHolder>()).first;
+@@ -176,6 +178,7 @@ public:
+    */
+   void removeMutexes(const Context *forContext)
+   {
++    std::lock_guard<std::mutex> lock(m);
+     mutexMap.erase(forContext);
+   }
+ };
+@@ -344,23 +347,6 @@ Context::shutdown_reason() const
+   return shutdown_reason_;
+ }
+ 
+-/// Contexts that are currently being shutdown by this thread.
+-/**
+- * The init_mutex_ is recursive, so it serializes concurrent calls to
+- * shutdown() from different threads, but it cannot prevent the same thread
+- * from reentering shutdown(), e.g. when a pre_shutdown callback calls
+- * shutdown() on the same context again, directly or via rclcpp::shutdown().
+- * Such a reentrant call would run the entire shutdown sequence again,
+- * calling the pre_shutdown callbacks recursively and rcl_shutdown() twice.
+- *
+- * This state is intentionally kept out of the Context class so that the
+- * class layout does not change, keeping this fix ABI compatible.
+- * A thread_local container is sufficient because concurrent calls from
+- * other threads are already serialized by init_mutex_; the second thread
+- * observes is_valid() == false after the first call completes.
+- */
+-static thread_local std::unordered_set<const Context *> g_contexts_in_shutdown;
+-
+ bool
+ Context::shutdown(const std::string & reason)
+ {
+@@ -371,12 +357,15 @@ Context::shutdown(const std::string & reason)
+     // if it is not valid, then it cannot be shutdown
+     return false;
+   }
+-  // prevent reentrant calls, e.g. from a pre_shutdown callback
+-  if (!g_contexts_in_shutdown.insert(this).second) {
+-    // shutdown of this context is already in progress on this thread
++  // init_mutex_ serializes threads but allows a pre-shutdown callback to
++  // reenter this function. Keep the guard with the context's private mutexes
++  // so it outlives thread-local destructors during default context teardown.
++  auto & state = mutexStorage.getMutexes(this);
++  if (state.shutting_down) {
+     return false;
+   }
+-  RCPPUTILS_SCOPE_EXIT(g_contexts_in_shutdown.erase(this); );
++  state.shutting_down = true;
++  RCPPUTILS_SCOPE_EXIT(state.shutting_down = false; );
+ 
+   // call each pre-shutdown callback
+   {
 diff --git a/rclcpp/src/rclcpp/executor.cpp b/rclcpp/src/rclcpp/executor.cpp
 index c922be8a..7350b2bb 100644
 --- a/rclcpp/src/rclcpp/executor.cpp

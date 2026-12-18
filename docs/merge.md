@@ -21,3 +21,12 @@ Keep the original project licenses on all backports. The supplied driver and tes
 ## Local cross-vendor discovery
 
 Under Darwin LOCALHOST discovery without static peers, the Cyclone RMW uses lo0 if there is no explicit profile. The Fast DDS RMW constrains its local UDP transport to 127.0.0.1 so the advertised locator is reachable by the Cyclone participant. Existing shared memory and the separate static-peer and subnet routes are retained. The mixed-backend test uses fresh topics, requires three ordered samples with matching publisher counters and checks both shutdown statuses. Static peers, custom transport profiles and external interfaces still require separate testing.
+
+## Archived changes and RViz lifetime
+
+I compared the patches under previous/patches with the nine active patches. The older RViz diff changes the Git index identifiers only. The two older changes absent from the active set address different code in Jazzy.
+
+- The older rcl patch supplies pthread_once for a C11 threads.h dependency in the YAML parser. Jazzy's parser does not use those APIs and passed its focused parser tests.
+- The older rcutils patch changes an initializer written with braces. Jazzy already uses ATOMIC_VAR_INIT(-1) in fault_injection.c.
+
+The Lyrical image display keeps its subscriber filter alive across calls to unsubscribe. Jazzy destroys the filter. Its message_filters connection stored a function pointing into the destroyed filter, so a second disconnect from the destructor could call into an invalid mutex. The backport clears the connection before destroying the filter. All five live render and close cycles passed after this change. The terminal smoke test also queries the RViz parameter service before interrupting the program. An OpenGL startup message alone does not mean the executor is ready.
