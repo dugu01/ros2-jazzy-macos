@@ -203,6 +203,13 @@ rmw_fastrtps_shared_cpp::create_participant(
         // The default number here is picked arbitrarily.
         auto udp_transport = std::make_shared<eprosima::fastdds::rtps::UDPv4TransportDescriptor>();
         udp_transport->maxInitialPeersRange = 32;
+#ifdef __APPLE__
+        // The other participant may only listen on lo0. Advertise that interface
+        // for local discovery while retaining normal routing for static peers.
+        if (discovery_options->static_peers_count == 0) {
+          udp_transport->interface_allowlist.emplace_back("127.0.0.1");
+        }
+#endif
         domainParticipantQos.transport().user_transports.push_back(udp_transport);
         break;
       }

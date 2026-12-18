@@ -235,9 +235,13 @@ class Trial:
                 time.sleep(3)
                 require('[ERROR]' not in rviz.output, 'RViz logged an error')
         elif case == 'rqt':
-            with self.command('rqt', '--verbose', '--standalone', 'rqt_graph.ros_graph.RosGraph') as rqt:
+            with self.command('rqt', '--verbose', '--clear-config', '--standalone', 'rqt_graph.ros_graph.RosGraph') as rqt:
                 # Graph registration can precede Qt signal hookup on a cold launch.
                 rqt.wait_text(r'PluginManager\._load_plugin\(.*RosGraph.*\) successful', seconds=45)
+                rqt.wait_text(r'PluginManager\._emit_load_plugin_completed\(\)\s+'
+                              r'MainWindow\.restore_state\(\)', seconds=30)
+                # Exercise graph updates before triggering the normal close path.
+                time.sleep(3)
                 rqt_name = f'/rqt_gui_py_node_{rqt.process.pid}'
                 for _ in range(4):
                     graph = self.run('ros2', 'node', 'list', '--no-daemon', '--spin-time', '2')

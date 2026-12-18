@@ -1,19 +1,40 @@
+"""Check native architecture branches without compiling an Intel binary."""
+import os
 from pathlib import Path
-from tempfile import TemporaryDirectory
 import subprocess
-with TemporaryDirectory() as tmp:
-    f=Path(tmp)/'probe.cmake'
-    for target in ('arm64','x86_64'):
-        for pkg in ('tlsf/tlsf','realtime_support/tlsf_cpp','rviz/rviz_ogre_vendor'):
-            cm=(Path('src/ros2')/pkg/'CMakeLists.txt').read_text()
-            if pkg.startswith('rviz'):
-                snippet=cm[cm.index('set(OGRE_CMAKE_ARGS)'):cm.index('ament_vendor(ogre_vendor')]
-                snippet+='\nmessage("args=${OGRE_CMAKE_ARGS}")'
-            else:
-                snippet=cm[cm.index('if(WIN32'):cm.index('# Default to C++17' if 'cpp' in pkg else '# Default to C11')]
-                snippet+='\nmessage("active")'
-            f.write_text('set(APPLE TRUE)\nset(CMAKE_OSX_ARCHITECTURES '+target+')\n'+snippet)
-            s=subprocess.check_output(['cmake','-P',str(f)],stderr=subprocess.STDOUT,text=True)
-            expected='ARCHITECTURES:STRING=arm64' if pkg.startswith('rviz') else 'active'
-            assert (expected in s)==(target=='arm64'),s
-            print(pkg,target,s.strip())
+from tempfile import TemporaryDirectory
+
+
+def probe(directory, package, target):
+    source = directory / package / target
+    source.mkdir(parents=True)
+    project = (Path('src/ros2') / package / 'CMakeLists.txt').read_text()
+    rviz = package.startswith('rviz/')
+    if rviz:
+        snippet = project[project.index('set(OGRE_CMAKE_ARGS)'):project.index('ament_vendor(ogre_vendor')]
+        snippet += '\nmessage("args=${OGRE_CMAKE_ARGS}")'
+    else:
+        end = '# Default to C++17' if 'cpp' in package else '# Default to C11'
+        snippet = project[project.index('if(WIN32'):project.index(end)]
+        snippet += '\nmessage("allocator-active")'
+    # Assimp exports imported targets, which require a real CMake project.
+    (source / 'CMakeLists.txt').write_text(
+        'cmake_minimum_required(VERSION 3.24)\nproject(branch_check LANGUAGES NONE)\n'
+        f'set(CMAKE_OSX_ARCHITECTURES {target})\n' + snippet + '\n')
+    run = subprocess.run(['cmake', '-S', str(source), '-B', str(source / 'build')],
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    marker = 'ARCHITECTURES:STRING=arm64' if rviz else 'allocator-active'
+    if run.returncode or (marker in run.stdout) != (target == 'arm64'):
+        raise RuntimeError(run.stdout)
+    if rviz and 'CONDA_PREFIX' in os.environ:
+        prefix = Path(os.environ['CONDA_PREFIX']).resolve()
+        if f'-DASSIMP_DIR:PATH={prefix}/' not in run.stdout:
+            raise RuntimeError(run.stdout)
+    print('PASS', package, target)
+
+
+if __name__ == '__main__':
+    with TemporaryDirectory() as tmp:
+        for arch in ('arm64', 'x86_64'):
+            for pkg in ('tlsf/tlsf', 'realtime_support/tlsf_cpp', 'rviz/rviz_ogre_vendor'):
+                probe(Path(tmp), pkg, arch)

@@ -53,6 +53,7 @@ bison = "*"
 flex = "*"
 pip = "*"
 setuptools = ">=75.8.1,<80"
+pycairo = ">=1.29.2,<2"
 
 [tasks]
 native = "bash checks/native.sh"

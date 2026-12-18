@@ -21,6 +21,7 @@ if [[ -f install/local_setup.bash ]]; then
   source install/local_setup.bash
   python checks/python_abi.py || status=1
   python checks/messages.py || status=1
+  python tests/inter_rmw.py || status=1
   python tests/integration.py || status=1
   python tests/integration.py --cases turtle rviz rqt || status=1
   export ROS2_MACOS_INSTALL="$PWD/install"
