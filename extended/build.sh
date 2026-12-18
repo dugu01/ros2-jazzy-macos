@@ -38,15 +38,22 @@ case "${1:-ros}" in
     ;;
   harmonic)
     cd "$here/harmonic"
+    if ! PYTHONPATH="$here/.cache/python" python -c 'import google.protobuf as p; assert p.__version__ == "7.35.1"' 2>/dev/null; then
+      python -m pip install --only-binary=:all: --no-deps --upgrade --target "$here/.cache/python" -r "$here/support/requirements.txt"
+    fi
+    export PYTHONPATH="$here/.cache/python:$PWD/install/lib/python"
+    export GZ_CONFIG_PATH="$PWD/install/share/gz" GZ_PARTITION="jazzy_harmonic_$$"
     mode=(--harmonic)
+    extra_args+=("-DCMAKE_PROJECT_INCLUDE=$here/harmonic-toolchain.cmake")
     rpath="$PWD/install/lib;$CONDA_PREFIX/lib"
     support="$here/support/.pixi/envs/default"
     if [[ -x "$support/bin/swig" && -x "$support/bin/ruby" ]]; then
       export PATH="$CONDA_PREFIX/bin:$support/bin:/usr/bin:/bin:/usr/sbin:/sbin"
       export CMAKE_PREFIX_PATH="$CONDA_PREFIX:$support"
       export PKG_CONFIG_PATH="$CONDA_PREFIX/lib/pkgconfig:$support/lib/pkgconfig"
+      export GDAL_DRIVER_PATH="$support/lib/gdalplugins" GDAL_DATA="$support/share/gdal" PROJ_DATA="$support/share/proj"
       rpath="$rpath;$support/lib"
-      extra_args=("-DSWIG_EXECUTABLE=$support/bin/swig" "-DRuby_EXECUTABLE=$support/bin/ruby")
+      extra_args+=("-DSWIG_EXECUTABLE=$support/bin/swig" "-DRuby_EXECUTABLE=$support/bin/ruby")
     else
       echo "Missing Harmonic support prefix. Install extended/support/pixi.toml to build Ruby bindings." >&2
     fi

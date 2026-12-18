@@ -2,6 +2,8 @@
 # Continue interrupted package tests without replacing results for completed packages.
 set -eo pipefail
 source "$(dirname "$0")/env.sh"
+python checks/qt/plugins.py
+# Concurrent graph tests on a shared ROS domain can see unrelated nodes.
 export XML_CATALOG_FILES
 XML_CATALOG_FILES=$(python checks/darwin/xml_catalog.py)
 export HOME="$PWD/.cache/ros-test-home"
@@ -21,6 +23,6 @@ printf 'Resuming %d packages\n' "${#packages[@]}"
 status=0
 colcon --log-base log/resume test --base-paths src macos/drivers macos/tests \
   --merge-install --packages-select "${packages[@]}" --python-testing pytest \
-  --parallel-workers "${WORKERS:-2}" --return-code-on-test-failure || status=$?
+  --parallel-workers "${TEST_WORKERS:-1}" --return-code-on-test-failure || status=$?
 python checks/matrix.py
 exit "$status"

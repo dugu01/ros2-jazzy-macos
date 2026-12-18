@@ -1,3 +1,55 @@
+diff --git a/rclpy/rclpy/action/client.py b/rclpy/rclpy/action/client.py
+index 8fdbe37c..32177d82 100644
+--- a/rclpy/rclpy/action/client.py
++++ b/rclpy/rclpy/action/client.py
+@@ -403,7 +403,6 @@ class ActionClient(Waitable):
+         event = threading.Event()
+ 
+         def unblock(future):
+-            nonlocal event
+             event.set()
+ 
+         send_goal_future = self.send_goal_async(goal, **kwargs)
+@@ -478,7 +477,6 @@ class ActionClient(Waitable):
+         event = threading.Event()
+ 
+         def unblock(future):
+-            nonlocal event
+             event.set()
+ 
+         future = self._cancel_goal_async(goal_handle)
+@@ -531,7 +529,6 @@ class ActionClient(Waitable):
+         event = threading.Event()
+ 
+         def unblock(future):
+-            nonlocal event
+             event.set()
+ 
+         future = self._get_result_async(goal_handle)
+diff --git a/rclpy/rclpy/client.py b/rclpy/rclpy/client.py
+index e0fa355b..8ceb1830 100644
+--- a/rclpy/rclpy/client.py
++++ b/rclpy/rclpy/client.py
+@@ -92,7 +92,6 @@ class Client:
+         event = threading.Event()
+ 
+         def unblock(future):
+-            nonlocal event
+             event.set()
+ 
+         future = self.call_async(request)
+diff --git a/rclpy/rclpy/clock.py b/rclpy/rclpy/clock.py
+index 712ae4f7..fa64f191 100644
+--- a/rclpy/rclpy/clock.py
++++ b/rclpy/rclpy/clock.py
+@@ -236,7 +236,6 @@ class Clock:
+             original_callback = post_callback
+ 
+             def callback_shim(jump_dict: TimeJumpDictionary) -> None:
+-                nonlocal original_callback
+                 clock_change = jump_dict['clock_change']
+                 duration = Duration(nanoseconds=jump_dict['delta'])
+                 original_callback(TimeJump(clock_change, duration))
 diff --git a/rclpy/rclpy/executors.py b/rclpy/rclpy/executors.py
 index 41866bbd..02f40494 100644
 --- a/rclpy/rclpy/executors.py
@@ -68,3 +120,179 @@ index 41866bbd..02f40494 100644
              # make a copy of the list that we iterate over while modifying it
              # (https://stackoverflow.com/q/1207406/3753684)
              for future in self._futures[:]:
+diff --git a/rclpy/rclpy/impl/rcutils_logger.py b/rclpy/rclpy/impl/rcutils_logger.py
+index c14cd793..f073092d 100644
+--- a/rclpy/rclpy/impl/rcutils_logger.py
++++ b/rclpy/rclpy/impl/rcutils_logger.py
+@@ -31,7 +31,6 @@ _populate_internal_callers = True
+ def _find_caller(frame):
+     """Get the first calling frame that is outside of rclpy."""
+     global _populate_internal_callers
+-    global _internal_callers
+     if _populate_internal_callers:
+         # Populate the list of internal filenames from which logging methods can be called.
+         # This has to be done from within a function to avoid cyclic module imports.
+diff --git a/rclpy/rclpy/utilities.py b/rclpy/rclpy/utilities.py
+index dca3446b..cffb7040 100644
+--- a/rclpy/rclpy/utilities.py
++++ b/rclpy/rclpy/utilities.py
+@@ -31,7 +31,6 @@ g_context_lock = threading.Lock()
+ 
+ def get_default_context(*, shutting_down=False) -> Context:
+     """Return the global default context singleton."""
+-    global g_context_lock
+     with g_context_lock:
+         global g_default_context
+         if g_default_context is None:
+@@ -89,7 +88,6 @@ def try_shutdown(*, context=None) -> None:
+     :param context: a ``Context`` to check, else the global default context is
+         used.
+     """
+-    global g_context_lock
+     global g_default_context
+     if context is None:
+         # Replace the default context with a new one if shutdown was successful
+diff --git a/rclpy/test/test_action_server.py b/rclpy/test/test_action_server.py
+index b0aa5acd..d0f29ffc 100644
+--- a/rclpy/test/test_action_server.py
++++ b/rclpy/test/test_action_server.py
+@@ -141,15 +141,12 @@ class TestActionServer(unittest.TestCase):
+         goal_order = 10
+ 
+         def goal_callback(goal):
+-            nonlocal goal_order
+             self.assertEqual(goal.order, goal_order)
+             return GoalResponse.ACCEPT
+ 
+         handle_accepted_callback_triggered = False
+ 
+         def handle_accepted_callback(goal_handle):
+-            nonlocal goal_order
+-            nonlocal goal_uuid
+             nonlocal handle_accepted_callback_triggered
+             handle_accepted_callback_triggered = True
+             self.assertEqual(goal_handle.status, GoalStatus.STATUS_ACCEPTED)
+@@ -178,7 +175,6 @@ class TestActionServer(unittest.TestCase):
+         goal_order = 10
+ 
+         def goal_callback(goal):
+-            nonlocal goal_order
+             self.assertEqual(goal.order, goal_order)
+             return GoalResponse.REJECT
+ 
+diff --git a/rclpy/test/test_callback_group.py b/rclpy/test/test_callback_group.py
+index 8a49c346..a952d3f5 100644
+--- a/rclpy/test/test_callback_group.py
++++ b/rclpy/test/test_callback_group.py
+@@ -75,8 +75,6 @@ class TestCallbackGroup(unittest.TestCase):
+             # run in parallel to this long running one
+             def long_callback(msg):
+                 nonlocal received_short_callback_in_long_callback
+-                nonlocal future_up
+-                nonlocal future_down
+                 # The following future is used to delay the publishing of
+                 # the message that triggers the short callback.
+                 # This is done to ensure the long running callback is being executed
+diff --git a/rclpy/test/test_create_while_spinning.py b/rclpy/test/test_create_while_spinning.py
+index a950333a..1efce38a 100644
+--- a/rclpy/test/test_create_while_spinning.py
++++ b/rclpy/test/test_create_while_spinning.py
+@@ -63,7 +63,6 @@ class TestCreateWhileSpinning(unittest.TestCase):
+         evt = threading.Event()
+ 
+         def trigger_event(req, resp):
+-            nonlocal evt
+             evt.set()
+             return resp
+ 
+@@ -107,7 +106,6 @@ class TestCreateWhileSpinning(unittest.TestCase):
+                 return NumberOfEntities(0, 0, 0, 0, 0)
+ 
+             def add_to_wait_set(self, wait_set):
+-                nonlocal evt
+                 evt.set()
+                 pass
+ 
+diff --git a/rclpy/test/test_events_executor.py b/rclpy/test/test_events_executor.py
+index ae4bfb8b..f3514a5f 100644
+--- a/rclpy/test/test_events_executor.py
++++ b/rclpy/test/test_events_executor.py
+@@ -689,7 +689,7 @@ class TestEventsExecutor(unittest.TestCase):
+         # Only one of the callbacks should be delivered, though we can't necessarily predict which
+         # one.
+         def handler():
+-            nonlocal count, timer1, timer2
++            nonlocal count
+             count += 1
+             timer1.cancel()
+             timer2.cancel()
+diff --git a/rclpy/test/test_executor.py b/rclpy/test/test_executor.py
+index aabd6d5e..692024f6 100644
+--- a/rclpy/test/test_executor.py
++++ b/rclpy/test/test_executor.py
+@@ -408,7 +408,6 @@ class TestExecutor(unittest.TestCase):
+                 executor.add_node(self.node)
+ 
+                 async def coro1():
+-                    nonlocal future2
+                     await future2
+                     return 'Sentinel Result 1'
+ 
+@@ -522,7 +521,6 @@ class TestExecutor(unittest.TestCase):
+                 future = None
+ 
+                 def spin_until_task_done(executor):
+-                    nonlocal future
+                     while future is None or not future.done():
+                         try:
+                             executor.spin_once()
+@@ -572,7 +570,7 @@ class TestExecutor(unittest.TestCase):
+                 did_return = False
+ 
+                 async def timer_callback() -> None:
+-                    nonlocal trigger, did_callback, did_return
++                    nonlocal did_callback, did_return
+                     did_callback = True
+                     await trigger
+                     did_return = True
+@@ -726,7 +724,6 @@ class TestExecutor(unittest.TestCase):
+         shutdown_event = threading.Event()
+ 
+         def timer_callback() -> None:
+-            nonlocal shutdown_event, executor
+             executor.shutdown()
+             shutdown_event.set()
+ 
+diff --git a/rclpy/test/test_qos_event.py b/rclpy/test/test_qos_event.py
+index 09359ae3..6e6d5710 100644
+--- a/rclpy/test/test_qos_event.py
++++ b/rclpy/test/test_qos_event.py
+@@ -154,7 +154,7 @@ class TestQoSEvent(unittest.TestCase):
+                 return self
+ 
+             def warn(self, message, once=False):
+-                nonlocal pub_log_msg, sub_log_msg, log_msgs_future
++                nonlocal pub_log_msg, sub_log_msg
+ 
+                 if message.startswith('New subscription discovered'):
+                     pub_log_msg = message
+diff --git a/rclpy/test/test_task.py b/rclpy/test/test_task.py
+index a8bbc6f0..46534e25 100644
+--- a/rclpy/test/test_task.py
++++ b/rclpy/test/test_task.py
+@@ -204,7 +204,6 @@ class TestFuture(unittest.TestCase):
+         f = Future()
+ 
+         async def coro():
+-            nonlocal f
+             return await f
+ 
+         c = coro()
+@@ -219,7 +218,6 @@ class TestFuture(unittest.TestCase):
+         f = Future()
+ 
+         async def coro():
+-            nonlocal f
+             return await f
+ 
+         c = coro()

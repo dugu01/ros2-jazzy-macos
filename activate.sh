@@ -16,6 +16,7 @@ fi
 export CONDA_PREFIX="$_apple_ros_root/.pixi/envs/default"
 export QT_PLUGIN_PATH="$CONDA_PREFIX/plugins" GVBINDIR="$CONDA_PREFIX/lib/graphviz"
 export PATH="$CONDA_PREFIX/bin:$PATH" PYTHONNOUSERSITE=1
+"$CONDA_PREFIX/bin/python" "$_apple_ros_root/checks/qt/plugins.py" || return 1
 export ROS_HOME="$_apple_ros_root/.ros"
 export CMAKE_PREFIX_PATH="$CONDA_PREFIX${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
 . "$_apple_ros_root/install/local_setup.$_apple_ros_shell" || return 1

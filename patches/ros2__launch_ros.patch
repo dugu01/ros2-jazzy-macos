@@ -1,0 +1,24 @@
+diff --git a/launch_ros/launch_ros/actions/load_composable_nodes.py b/launch_ros/launch_ros/actions/load_composable_nodes.py
+index e16e3928..334da5c5 100644
+--- a/launch_ros/launch_ros/actions/load_composable_nodes.py
++++ b/launch_ros/launch_ros/actions/load_composable_nodes.py
+@@ -132,7 +132,6 @@ class LoadComposableNodes(Action):
+         event = threading.Event()
+ 
+         def unblock(future):
+-            nonlocal event
+             event.set()
+ 
+         self.__logger.debug(
+diff --git a/launch_ros/launch_ros/utilities/lifecycle_event_manager.py b/launch_ros/launch_ros/utilities/lifecycle_event_manager.py
+index 9e384d03..8e120ee7 100644
+--- a/launch_ros/launch_ros/utilities/lifecycle_event_manager.py
++++ b/launch_ros/launch_ros/utilities/lifecycle_event_manager.py
+@@ -84,7 +84,6 @@ class LifecycleEventManager:
+         event = threading.Event()
+ 
+         def unblock(future):
+-            nonlocal event
+             event.set()
+ 
+         response_future = self.__rclpy_change_state_client.call_async(request)

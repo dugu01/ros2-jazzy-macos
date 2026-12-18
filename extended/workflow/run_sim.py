@@ -1,0 +1,57 @@
+"""Run only our local Harmonic server and a one-way bridge for each stream."""
+from contextlib import contextmanager, ExitStack
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import time
+
+
+@contextmanager
+def child(args, logfile):
+    with logfile.open('w') as output:
+        proc = subprocess.Popen(args, stdout=output, stderr=subprocess.STDOUT,
+                                start_new_session=True)
+        try:
+            yield proc
+        finally:
+            for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGKILL):
+                try:
+                    os.killpg(proc.pid, sig)
+                except ProcessLookupError:
+                    break
+                try:
+                    proc.wait(timeout=6)
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
+
+
+def main(log):
+    with ExitStack() as stack:
+        def start(name, *args):
+            return stack.enter_context(child(args, log / (name + '.log')))
+
+        server = start('sim', 'gz', 'sim', '-s', '-r', '--physics-engine',
+                       'gz-physics-bullet-featherstone-plugin', str(Path('lab.sdf').resolve()))
+        bridge = start('bridge', 'ros2', 'run', 'ros_gz_bridge', 'parameter_bridge',
+                       '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
+                       '/scout/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
+                       '/scout/ground_truth@nav_msgs/msg/Odometry[gz.msgs.Odometry',
+                       '/scout/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist')
+        check = start('motion', sys.executable, '-u', 'verify.py')
+        deadline = time.monotonic() + 90
+        while check.poll() is None:
+            if time.monotonic() > deadline:
+                raise TimeoutError('No motion verdict after 90 seconds')
+            if server.poll() is not None or bridge.poll() is not None:
+                raise RuntimeError('Server or bridge exited early. Inspect logs.')
+            time.sleep(0.2)
+        print((log / 'motion.log').read_text())
+        if check.returncode:
+            raise SystemExit(check.returncode)
+
+
+if __name__ == '__main__':
+    main(Path(sys.argv[1]))

@@ -78,3 +78,9 @@ The initial three installed packages passed all 14 default CTest entries. These 
 The independent Harmonic build completed gz-cmake3, gz-utils2, gz-tools2, gz-math7, gz-common5, gz-plugin2 and sdformat14. gz-msgs10, gz-physics7 and gz-rendering8 failed and six dependent jobs remained unprocessed. The combined test report recorded 3,367 cases, one error, 36 failures and 32 skips. This does not establish a working simulator or bridge.
 
 The merged environment adds Boost.Python development files for cv_bridge. With the overlay sources present, `bash extended/focused.sh cv_bridge` built the native library and Python extension and reported 21 tests without failures, errors or skips. Keep Python 3.11, NumPy and the OpenCV libraries in the same environment. For the Apple camera implementation build macos/drivers/usb_cam with the core. Do not load two packages named usb_cam into the same overlay.
+
+### Harmonic recovery and integration
+
+The [mobile-robot workflow](workflow/README.md) connects the standalone source build to the ROS overlay. Use the project-local support Pixi lock before configuring Harmonic. It includes the GDAL NetCDF plugin required by the terrain tests. The build script uses the GoogleTest headers supplied with each Gazebo library to match its linked test library. It installs the pinned Python protobuf runtime under extended/.cache/python to match protoc 35.1. The support prefix remains separate from the ROS runtime.
+
+After these changes the native builds of gz-common5, gz-msgs10 and gz-physics7 passed 125/125, 15/15 and 167/167 CTest entries respectively. Counts include result-file checks. Physics uses Bullet without DART. The gz-rendering8 library compiled without the optional OGRE 1 and OptiX backends. This is not evidence of GPU rendering. Use the [development log](../DEVELOPMENT_STATUS.md) for later checkpoints.

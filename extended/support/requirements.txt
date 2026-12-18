@@ -1,0 +1,2 @@
+# Keep the Python runtime in sync with the native protoc from the core Pixi lock.
+protobuf==7.35.1
