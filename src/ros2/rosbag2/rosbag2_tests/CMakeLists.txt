@@ -74,8 +74,10 @@ if(BUILD_TESTING)
     endif()
   endif()
 
+  # The fixture expects November 7 at minute 30. Local time can change both.
   ament_add_gmock(test_rosbag2_info_end_to_end
     test/rosbag2_tests/test_rosbag2_info_end_to_end.cpp
+    ENV "TZ=UTC" "LC_ALL=C"
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   if(TARGET test_rosbag2_info_end_to_end)
     target_link_libraries(test_rosbag2_info_end_to_end
