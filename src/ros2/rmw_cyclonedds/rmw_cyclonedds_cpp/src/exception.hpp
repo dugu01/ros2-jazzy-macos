@@ -40,11 +40,8 @@ protected:
 /// use a runtime_error instead
 [[noreturn]] inline void unreachable()
 {
-#if defined(__has_builtin)
-#if __has_builtin(__builtin_unreachable)
-  __builtin_unreachable();
-#endif
-#elif (__GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 5))
+#if defined(__clang__) || (defined(__GNUC__) && \
+  (__GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 5)))
   __builtin_unreachable();
 #endif
   throw std::logic_error("This code should be unreachable.");

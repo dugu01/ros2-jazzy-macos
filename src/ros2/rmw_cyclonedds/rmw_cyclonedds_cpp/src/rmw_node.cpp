@@ -17,6 +17,7 @@
 #include <mutex>
 #include <unordered_map>
 #include <unordered_set>
+#include <array>
 #include <algorithm>
 #include <chrono>
 #include <iomanip>
@@ -351,6 +352,17 @@ struct CddsPublisher : CddsEntity
 
 struct CddsSubscription : CddsEntity
 {
+  // Publication handles belong to this DDS domain. Cache a bounded number
+  // per reader so normal takes do not allocate DDS endpoint descriptions.
+  struct WriterIdentity
+  {
+    dds_instance_handle_t handle;
+    rmw_gid_t gid;
+  };
+  std::mutex writer_mutex;
+  std::array<WriterIdentity, 8> writers{};
+  size_t next_writer{0};
+
   rmw_gid_t gid;
   dds_entity_t rdcondh;
   rosidl_message_type_support_t type_supports;
@@ -2661,12 +2673,7 @@ extern "C" rmw_ret_t rmw_get_gid_for_publisher(const rmw_publisher_t * publisher
     return RMW_RET_INCORRECT_RMW_IMPLEMENTATION);
   RMW_CHECK_ARGUMENT_FOR_NULL(gid, RMW_RET_INVALID_ARGUMENT);
   auto pub = static_cast<const CddsPublisher *>(publisher->data);
-  gid->implementation_identifier = eclipse_cyclonedds_identifier;
-  memset(gid->data, 0, sizeof(gid->data));
-  static_assert(
-    sizeof(pub->pubiid) <= sizeof(gid->data),
-    "publisher id is larger than max rmw gid size");
-  memcpy(gid->data, &pub->pubiid, sizeof(pub->pubiid));
+  *gid = pub->gid;
   return RMW_RET_OK;
 }
 
@@ -3286,15 +3293,42 @@ extern "C" rmw_ret_t rmw_destroy_subscription(rmw_node_t * node, rmw_subscriptio
   return ret;
 }
 
-static void message_info_from_sample_info(
-  const dds_sample_info_t & info, rmw_message_info_t * message_info)
+static rmw_gid_t publisher_gid_from_handle(
+  CddsSubscription & sub, dds_instance_handle_t handle)
 {
-  message_info->publisher_gid.implementation_identifier = eclipse_cyclonedds_identifier;
-  memset(message_info->publisher_gid.data, 0, sizeof(message_info->publisher_gid.data));
-  assert(sizeof(info.publication_handle) <= sizeof(message_info->publisher_gid.data));
-  memcpy(
-    message_info->publisher_gid.data, &info.publication_handle,
-    sizeof(info.publication_handle));
+  {
+    std::lock_guard<std::mutex> lock(sub.writer_mutex);
+    for (const auto & writer : sub.writers) {
+      if (writer.handle == handle && handle != DDS_HANDLE_NIL) {
+        return writer.gid;
+      }
+    }
+  }
+
+  rmw_gid_t gid{};
+  // The ROS graph and rmw_get_gid_for_publisher expose the writer GUID.
+  // An instance handle alone cannot be compared to those identities.
+  auto * endpoint = dds_get_matched_publication_data(sub.enth, handle);
+  if (endpoint) {
+    convert_guid_to_gid(endpoint->key, gid);
+    dds_builtintopic_free_endpoint(endpoint);
+    std::lock_guard<std::mutex> lock(sub.writer_mutex);
+    sub.writers[sub.next_writer] = {handle, gid};
+    sub.next_writer = (sub.next_writer + 1) % sub.writers.size();
+  } else {
+    // A queued sample can outlive its writer. Retain the legacy identity
+    // if the writer disappeared before its GUID could be observed.
+    gid.implementation_identifier = eclipse_cyclonedds_identifier;
+    static_assert(sizeof(handle) <= sizeof(gid.data), "publication handle too large");
+    memcpy(gid.data, &handle, sizeof(handle));
+  }
+  return gid;
+}
+
+static void message_info_from_sample_info(
+  CddsSubscription & sub, const dds_sample_info_t & info, rmw_message_info_t * message_info)
+{
+  message_info->publisher_gid = publisher_gid_from_handle(sub, info.publication_handle);
   message_info->source_timestamp = info.source_timestamp;
   // TODO(iluetkeb) get received_timestamp from Cyclone when implemented there
   message_info->received_timestamp = std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -3326,7 +3360,7 @@ static rmw_ret_t rmw_take_int(
     if (info.valid_data) {
       *taken = true;
       if (message_info) {
-        message_info_from_sample_info(info, message_info);
+        message_info_from_sample_info(*sub, info, message_info);
       }
 #if REPORT_LATE_MESSAGES > 0
       dds_time_t tnow = dds_time();
@@ -3421,7 +3455,7 @@ static rmw_ret_t rmw_take_seq(
       taken_msg.push_back(message);
       (*taken)++;
       if (message_info) {
-        message_info_from_sample_info(info, message_info);
+        message_info_from_sample_info(*sub, info, message_info);
       }
     } else {
       not_taken_msg.push_back(message);
@@ -3463,7 +3497,7 @@ static rmw_ret_t rmw_take_ser_int(
   while (dds_takecdr(sub->enth, &d, 1, &info, DDS_ANY_STATE) == 1) {
     if (info.valid_data) {
       if (message_info) {
-        message_info_from_sample_info(info, message_info);
+        message_info_from_sample_info(*sub, info, message_info);
       }
 
       // taking a serialized msg from shared memory
@@ -3576,7 +3610,7 @@ static rmw_ret_t rmw_take_loan_int(
   while (dds_takecdr(cdds_subscription->enth, &d, 1, &info, DDS_ANY_STATE) == 1) {
     if (info.valid_data) {
       if (message_info) {
-        message_info_from_sample_info(info, message_info);
+        message_info_from_sample_info(*cdds_subscription, info, message_info);
       }
       if (d->iox_chunk != nullptr) {
         // the iox chunk has data, based on the kind of the data return the data accordingly to
