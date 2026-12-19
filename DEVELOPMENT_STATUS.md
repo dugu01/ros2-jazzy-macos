@@ -161,3 +161,19 @@ Logs nav-drive12 through nav-drive16 capture the runs. The Gazebo client rendere
 ## 2026-12-19 • Blocked goal
 
 `route.sh --blocked` puts a solid box on B. Nav2 aborts with NO_VALID_PATH, reported through the action's error code. Scout receives no motion command and does not move. Passed on Cyclone (logs/nav-blocked1.log, [evidence](extended/navigation/evidence/blocked.json)) and Fast DDS (logs/nav-blocked-fast.log). scout.xml now passes planner and controller error codes to the action result. The saved-map detour (3.2 cm from B, 22.1 cm margin) and cancellation were repeated with that change in logs/nav-regress-detour.log and logs/nav-regress-cancel.log.
+
+## 2026-12-19 • Moving obstacle, recovery and a repeated series
+
+nav2_behaviors from the pinned Navigation2 source builds without a patch (logs/nav-behaviors-build.log) and passes 7/7 CTest entries (logs/nav-behaviors-tests.log). route.sh --dynamic and --recover use it with the upstream recovery behavior tree.
+
+A series of 16 fresh simulations ran one at a time on alternating middleware. All passed, logs/nav-series-01 to 16.
+
+| Mode | Runs | Final error | Margin beyond radius | Recoveries |
+| --- | ---: | ---: | ---: | ---: |
+| [Moving box](extended/navigation/evidence/dynamic.json) | 4 | 5.2 to 5.6 cm | 11.2 to 14.0 cm | 1 |
+| [B covered, then freed](extended/navigation/evidence/recover.json) | 4 | 2.7 to 2.9 cm | 74.0 to 75.0 cm | 5 |
+| Blocked goal | 4 | no movement | not applicable | 0 |
+| Saved-map detour | 2 | 3.1 to 3.2 cm | see logs | 0 |
+| Cancel, direct with SLAM | 1 each | 97.8 cm short, 1.7 cm | not applicable | 0 |
+
+Limits: one box, one crossing direction, one speed and a short indoor route. The controller stops for the box and Nav2 replans at 1 Hz. An obstacle that hits a stopped robot, people, and crowded scenes are not covered.

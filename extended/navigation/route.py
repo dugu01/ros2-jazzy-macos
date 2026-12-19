@@ -25,6 +25,7 @@ from frames import Frames
 import lidar
 import maps
 import live
+import moving
 from run_sim import child
 
 HERE = Path(__file__).resolve().parent
@@ -40,6 +41,9 @@ BOX = (0.63, 0.16, 0.14, 0.20)
 BLOCK = (GOAL[0], GOAL[1], 0.30, 0.30)
 # nav2_msgs/ComputePathToPose codes that mean the goal itself cannot be reached.
 BLOCKED_CODES = {206: 'GOAL_OCCUPIED', 208: 'NO_VALID_PATH'}
+RADIUS = 0.31
+RECOVERY_TREE = EXT / ('install/share/nav2_bt_navigator/behavior_trees/'
+                       'navigate_to_pose_w_replanning_and_recovery.xml')
 
 
 def add_obstacle(world, box=BOX, name='barrier'):
@@ -93,6 +97,10 @@ class Scout:
         self.mapping = False
         self.params = HERE / 'scout.yaml'
         self.goal_frame = 'odom'
+        self.mover = None
+        self.recover = False
+        self.recoveries = 0
+        self.paths = []
         self.next_report = 0
         for kind, topic, callback in [
                 (Clock, '/clock', self.tick),
@@ -109,6 +117,8 @@ class Scout:
 
     def truth(self, msg):
         self.actual.append([*pose(msg), stamp(msg.header.stamp)])
+        if self.mover:
+            self.mover.step()
 
     def odom(self, msg):
         self.frames.odometry(msg)
@@ -124,6 +134,8 @@ class Scout:
         self.velocity = (msg.linear.x, msg.angular.z)
         if any(abs(v) > 1e-4 for v in self.velocity):
             self.commands += 1
+            if self.mover and not self.recover:
+                self.mover.go()
 
     def grid(self, msg):
         self.costmap = msg
@@ -143,6 +155,9 @@ class Scout:
     def plan(self, msg):
         if msg.header.frame_id == self.goal_frame and len(msg.poses) >= 2:
             self.plans += 1
+            if self.mover:
+                self.paths.append((self.clock, [[p.pose.position.x, p.pose.position.y]
+                                                for p in msg.poses]))
             if not self.path:
                 self.path = [[p.pose.position.x, p.pose.position.y] for p in msg.poses]
                 print('NavFn plan received:', len(self.path), 'poses')
@@ -172,7 +187,7 @@ class Scout:
                 else:
                     print('Waiting for Gazebo odometry')
 
-    def simulate(self, detour, blocked=False):
+    def simulate(self, detour, blocked=False, dynamic=False, recover=False):
         world = self.log / 'scout.sdf'
         lidar.world(world)
         if self.room:
@@ -185,6 +200,16 @@ class Scout:
         if blocked:
             add_obstacle(world, BLOCK, 'goal_block')
             print('Point B is inside a solid box. Nav2 must reject or abort.')
+        if dynamic:
+            # Starts clear of the wall check beams. Ends where --detour puts its box, so a way exists.
+            self.mover = moving.Mover(BOX[0], -0.57, BOX[2:], BOX[1], 0.9)
+            print('A box will slide into the path once Scout starts driving.')
+        if recover:
+            self.recover = True
+            self.mover = moving.Mover(*BLOCK[:2], BLOCK[2:], 1.60, 0.6)
+            print('A box covers B until Nav2 has tried two recoveries.')
+        if self.mover:
+            self.mover.add(world)
         if self.gui:
             live.decorate(world, GOAL)
         self.start('gazebo', 'gz', 'sim', '-s', '-r', '--physics-engine',
@@ -213,7 +238,7 @@ class Scout:
             raise RuntimeError('Unexpected start pose or wall distance')
         if detour and abs(self.last_scan.ranges[196 if self.room else 106] - 0.56 / math.cos(math.radians(16))) > 0.04:
             raise RuntimeError('Barrier missing from initial scan')
-        if blocked:
+        if blocked or recover:
             # The beam toward B must stop at the near face of the box, not at the wall.
             bearing = GOAL[2]
             beam = round((bearing - self.last_scan.angle_min) / self.last_scan.angle_increment)
@@ -222,6 +247,8 @@ class Scout:
             if abs(seen * math.cos(angle) - (BLOCK[0] - BLOCK[2] / 2)) > 0.04:
                 raise RuntimeError(f'Goal block missing from initial scan: {seen} m at beam {beam}')
             print(f'Lidar sees the box on B at {seen:.3f} m')
+        if self.mover:
+            self.wait(self.mover.ready, 10, 'Checking the box position in Gazebo')
         print(f'Point A verified. Wall at {front:.3f} m')
 
     def transition(self, name, change):
@@ -255,11 +282,18 @@ class Scout:
 
     def launch_nav(self, cancel):
         client = self.client
+        tree = HERE / 'scout.xml'
+        recovery = []
+        if self.mover:
+            tree = RECOVERY_TREE
+            self.params = moving.recovery_params(Path(self.params), self.log / 'recovery.yaml')
+            recovery = [('nav2_behaviors', 'behavior_server', ['-r', 'cmd_vel:=/scout/cmd_vel'])]
         for pkg, name, extra in [
                 ('nav2_planner', 'planner_server', []),
                 ('nav2_controller', 'controller_server', ['-r', 'cmd_vel:=/scout/cmd_vel']),
+                *recovery,
                 ('nav2_bt_navigator', 'bt_navigator',
-                 ['-p', 'default_nav_to_pose_bt_xml:=' + str(HERE / 'scout.xml')])]:
+                 ['-p', 'default_nav_to_pose_bt_xml:=' + str(tree)])]:
             self.start(name, LIB / pkg / name, '--ros-args', '--params-file',
                        self.params, *extra)
             self.transition(name, Transition.TRANSITION_CONFIGURE)
@@ -269,7 +303,7 @@ class Scout:
         if self.gui:
             self.wait(lambda: (self.log / 'gui-ready').exists(), 40, 'Waiting for Gazebo GUI')
             live.capture(self, 'start')
-        if self.blocked:
+        if self.blocked or self.recover:
             # Everything the planner may accept as B must already be impassable.
             spots = [(GOAL[0] + dx, GOAL[1] + dy) for dx in (-0.05, 0, 0.05)
                      for dy in (-0.05, 0, 0.05)]
@@ -307,11 +341,12 @@ class Scout:
             self.wait(ack.done, 5, 'Canceling the active goal')
             if not ack.result().goals_canceling:
                 raise RuntimeError('Cancellation rejected')
-        self.wait(result.done, 65, 'Nav2 controlling Scout')
+        self.wait(result.done, 120 if self.mover else 65, 'Nav2 controlling Scout')
         response = result.result()
         wanted = GoalStatus.STATUS_CANCELED if cancel else GoalStatus.STATUS_SUCCEEDED
         if response.status != wanted:
-            raise RuntimeError(f'Action status {response.status}: {response.result}')
+            raise RuntimeError(f'Action status {response.status}: {response.result}, '
+                               f'{self.recoveries} recoveries')
         finished = self.actual[-1][3]
         self.wait(lambda: self.actual[-1][3] >= finished + 1.5, 10, 'Verifying a stationary stop')
         if self.gui:
@@ -367,6 +402,12 @@ class Scout:
 
     def on_feedback(self, msg):
         self.feedback += 1
+        count = msg.feedback.number_of_recoveries
+        if count > self.recoveries:
+            self.recoveries = count
+            print('Nav2 recovery', count)
+            if self.recover and count >= 2:
+                self.mover.go()
 
     def assess(self, cancel, status):
         track = self.actual[self.start_index:]
@@ -411,6 +452,8 @@ class Scout:
                 raise RuntimeError(f'Insufficient box clearance: actual {minimum}, plan {planned}')
             result.update(box=BOX, radius_m=radius, closest_center_m=minimum,
                           min_margin_m=minimum - radius, plan_center_m=planned)
+        if self.mover:
+            result.update(self.assess_mover(track))
         if self.save_map:
             result['saved_map'] = maps.save(self)
         if self.goal_frame == 'map':
@@ -421,11 +464,42 @@ class Scout:
               f'{len(new_maps)} map updates  |  {drift * 1000:.2f} mm drift')
         if self.detour:
             print(f"Minimum margin beyond Scout radius  {result['min_margin_m'] * 100:.1f} cm")
+        if self.mover:
+            print(f"Minimum margin beyond Scout radius  {result['min_margin_m'] * 100:.1f} cm  |  "
+                  f'{self.recoveries} recoveries')
         print('Full report', self.log / 'result.json')
 
+    def assess_mover(self, track):
+        box = self.mover
+        if box.arrived is None or not track[0][3] < box.moving < box.arrived < track[-1][3]:
+            raise RuntimeError(f'Box must move during the drive: {box.moving} to {box.arrived}')
+        minimum = min(box.margins(track))
+        if minimum <= RADIUS:
+            raise RuntimeError(f'Scout touched the moving box area: {minimum} m from its center')
+        x, y = box.track[-1][:2]
+        planned = [(t, min(moving.clearance(p, x, y, box.size) for p in path))
+                   for t, path in self.paths]
+        result = dict(box_from=box.begin, box_to=[x, y], box_size=box.size,
+                      box_moved_s=[box.moving - track[0][3], box.arrived - track[0][3]],
+                      radius_m=RADIUS, closest_center_m=minimum, min_margin_m=minimum - RADIUS,
+                      recoveries=self.recoveries, plan_clearances=planned)
+        if self.recover:
+            early = [t for t, _ in self.paths if t < box.moving]
+            if self.recoveries < 2 or early:
+                raise RuntimeError(f'Expected two recoveries before any plan to B, got '
+                                   f'{self.recoveries} and {len(early)} early plans')
+            return dict(result, mode='recover')
+        # The first plan must have been unsafe with the final box, and a later one safe.
+        if planned[0][1] > RADIUS or not any(
+                t > box.arrived and value > RADIUS for t, value in planned):
+            raise RuntimeError(f'Nav2 did not replan around the box: {planned}')
+        return dict(result, mode='dynamic')
+
     def save_trace(self):
-        (self.log / 'trajectory.json').write_text(json.dumps(
-            dict(actual=self.actual, wheel=self.wheel, first_plan=self.path, goal=GOAL)))
+        trace = dict(actual=self.actual, wheel=self.wheel, first_plan=self.path, goal=GOAL)
+        if self.mover:
+            trace.update(box=self.mover.track, box_size=self.mover.size, plans=self.paths)
+        (self.log / 'trajectory.json').write_text(json.dumps(trace))
 
 
 def main():
@@ -435,6 +509,8 @@ def main():
     mode.add_argument('--sensors', action='store_true')
     mode.add_argument('--cancel', action='store_true')
     mode.add_argument('--blocked', action='store_true', help='Place B inside a solid box')
+    mode.add_argument('--dynamic', action='store_true', help='Slide a box into the path')
+    mode.add_argument('--recover', action='store_true', help='Free B after two recoveries')
     mapping = args.add_mutually_exclusive_group()
     mapping.add_argument('--save-map', action='store_true', help='Save the live SLAM room map')
     mapping.add_argument('--localize', type=Path, help='Load a saved Scout lab.yaml with AMCL')
@@ -444,6 +520,8 @@ def main():
     opts = args.parse_args()
     if opts.sensors and (opts.save_map or opts.localize):
         args.error('Map persistence checks require a drive')
+    if opts.detour and (opts.dynamic or opts.recover):
+        args.error('The moving box already blocks the route')
     rclpy.init(args=[])
     node = rclpy.create_node('scout_route_observer')
     try:
@@ -455,7 +533,7 @@ def main():
                 scout.gui = opts.gui
                 scout.save_map = opts.save_map
                 scout.room = bool(opts.save_map or opts.localize)
-                scout.simulate(opts.detour, opts.blocked)
+                scout.simulate(opts.detour, opts.blocked, opts.dynamic, opts.recover)
                 if opts.localize:
                     maps.localize(scout, (Path(os.environ['SCOUT_START_DIR']) / opts.localize).resolve())
                 if opts.mapping or opts.save_map:

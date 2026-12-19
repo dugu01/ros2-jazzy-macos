@@ -21,7 +21,7 @@ if [[ $# == 0 ]]; then
     nav2_common nav2_msgs nav2_util nav2_amcl nav2_velocity_smoother nav2_voxel_grid \
     nav2_lifecycle_manager nav2_map_server nav2_costmap_2d slam_toolbox \
     behaviortree_cpp nav_2d_msgs nav_2d_utils nav2_behavior_tree nav2_core nav2_planner \
-    nav2_navfn_planner nav2_controller nav2_regulated_pure_pursuit_controller nav2_bt_navigator
+    nav2_navfn_planner nav2_controller nav2_regulated_pure_pursuit_controller nav2_behaviors nav2_bt_navigator
 fi
 packages=()
 for name in "$@"; do
