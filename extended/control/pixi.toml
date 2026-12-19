@@ -1,0 +1,8 @@
+[workspace]
+name = "jazzy-control"
+channels = ["conda-forge"]
+platforms = [{ name = "osx-arm64-macos-14-0", subdir = "osx-arm64", macos = "14.0" }]
+
+[dependencies]
+range-v3 = "0.12.*"
+cpp-expected = "1.*"

@@ -1,0 +1,25 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 100
+    joint_state_broadcaster: {type: joint_state_broadcaster/JointStateBroadcaster}
+    wheels: {type: diff_drive_controller/DiffDriveController}
+    arm_trajectory: {type: joint_trajectory_controller/JointTrajectoryController}
+    arm_position: {type: forward_command_controller/ForwardCommandController}
+wheels:
+  ros__parameters:
+    left_wheel_names: [left_wheel_joint]
+    right_wheel_names: [right_wheel_joint]
+    wheel_separation: 0.4
+    wheel_radius: 0.1
+    publish_rate: 50.0
+    cmd_vel_timeout: 0.5
+    enable_odom_tf: false
+arm_trajectory:
+  ros__parameters:
+    joints: [shoulder, elbow]
+    command_interfaces: [position]
+    state_interfaces: [position]
+arm_position:
+  ros__parameters:
+    joints: [shoulder, elbow]
+    interface_name: position

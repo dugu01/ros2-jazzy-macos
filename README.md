@@ -70,4 +70,6 @@ Upstream packages retain their own licenses. The imported driver and test files 
 
 ## Simulation and test progress
 
+The [motor control guide](extended/control/README.md) covers ros2_control and the standard controllers with simulated motors.
+
 See the [Gazebo robot workflow](extended/workflow/README.md) for the SDF world, bridge and motion check. The [resumed test report](docs/resumed-tests.tsv) supplements the [build inventory](docs/compatibility.tsv). Always consult the latest [development checkpoint](DEVELOPMENT_STATUS.md) for remaining failures and limited components.

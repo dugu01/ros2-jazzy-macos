@@ -1,0 +1,209 @@
+--- a/controller_manager/test/controller_manager_test_common.hpp
++++ b/controller_manager/test/controller_manager_test_common.hpp
+@@ -30,6 +30,7 @@
+ #include "gmock/gmock.h"
+ #include "rclcpp/executors/single_threaded_executor.hpp"
+ #include "rclcpp/utilities.hpp"
++#include "realtime_tools/realtime_helpers.hpp"
+ #include "ros2_control_test_assets/descriptions.hpp"
+ #include "std_msgs/msg/string.hpp"
+ 
+@@ -137,7 +138,14 @@
+ 
+   static void TearDownTestCase() { rclcpp::shutdown(); }
+ 
+-  void SetUp() override { run_updater_ = false; }
++  void SetUp() override
++  {
++#if defined(__APPLE__)
++    // Run as in ros2_control_node. The default policy delays timers by milliseconds.
++    realtime_tools::configure_sched_fifo(50);
++#endif
++    run_updater_ = false;
++  }
+ 
+   void TearDown() override { stopCmUpdater(); }
+ 
+@@ -147,6 +155,10 @@
+     updater_ = std::thread(
+       [&](void) -> void
+       {
++#if defined(__APPLE__)
++        // Run as in ros2_control_node. The default policy delays timers by milliseconds.
++        realtime_tools::configure_sched_fifo(50);
++#endif
+         while (run_updater_)
+         {
+           cm_->update(time_, rclcpp::Duration::from_seconds(0.01));
+@@ -231,6 +243,10 @@
+     cm_rt_thread_ = std::thread(
+       [&]
+       {
++#if defined(__APPLE__)
++        // Run as in ros2_control_node. The default policy delays timers by milliseconds.
++        realtime_tools::configure_sched_fifo(50);
++#endif
+         // for calculating sleep time
+         auto const period = std::chrono::nanoseconds(1'000'000'000 / cm_->get_update_rate());
+ 
+--- a/controller_manager/test/test_spawner_unspawner.cpp
++++ b/controller_manager/test/test_spawner_unspawner.cpp
+@@ -18,6 +18,7 @@
+ #include <algorithm>
+ #include <chrono>
+ #include <cmath>
++#include <cstdio>
+ #include <cstdlib>
+ #include <future>
+ #include <memory>
+@@ -700,7 +701,17 @@
+     "$(ros2 pkg prefix controller_manager)/lib/controller_manager/spawner "
+     "ctrl_1 -c test_controller_manager --unload-on-kill";
+   auto spawner_a_future = std::async(
+-    std::launch::async, [spawner_a_cmd]() { return std::system(spawner_a_cmd.c_str()); });
++    std::launch::async,
++    [spawner_a_cmd]()
++    {
++#if defined(__APPLE__)
++      // std::system() of macOS runs one command at a time, so Spawner B would wait for Spawner A
++      FILE * spawner_a = popen(spawner_a_cmd.c_str(), "r");
++      return spawner_a ? pclose(spawner_a) : -1;
++#else
++      return std::system(spawner_a_cmd.c_str());
++#endif
++    });
+ 
+   // Wait until ctrl_1 is active, confirming Spawner A released the lock before the wait loop.
+   auto wait_start = std::chrono::steady_clock::now();
+--- a/hardware_interface/src/lexical_casts.cpp
++++ b/hardware_interface/src/lexical_casts.cpp
+@@ -24,6 +24,12 @@
+ #include <vector>
+ 
+ #include "hardware_interface/lexical_casts.hpp"
++
++// Apple's libc++ provides std::from_chars for floating-point types from macOS 26.
++#if __cplusplus < 202002L || \
++  (defined(__APPLE__) && __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 260000)
++#define HARDWARE_INTERFACE_NO_FLOAT_FROM_CHARS
++#endif
+ 
+ namespace hardware_interface
+ {
+@@ -64,7 +70,7 @@
+ 
+ std::optional<double> stod(const std::string & s)
+ {
+-#if __cplusplus < 202002L
++#if defined(HARDWARE_INTERFACE_NO_FLOAT_FROM_CHARS)
+   // convert from string using no locale
+   // Impl with std::istringstream
+   std::istringstream stream(s);
+@@ -84,7 +90,7 @@
+ 
+ std::optional<float> stof(const std::string & s)
+ {
+-#if __cplusplus < 202002L
++#if defined(HARDWARE_INTERFACE_NO_FLOAT_FROM_CHARS)
+   // convert from string using no locale
+   // Impl with std::istringstream
+   std::istringstream stream(s);
+--- a/hardware_interface_testing/test/test_resource_manager.cpp
++++ b/hardware_interface_testing/test/test_resource_manager.cpp
+@@ -43,6 +43,7 @@
+ #include "rclcpp/utilities.hpp"
+ #include "rclcpp/version.h"
+ #include "rclcpp_lifecycle/state.hpp"
++#include "realtime_tools/realtime_helpers.hpp"
+ #include "ros2_control_test_assets/descriptions.hpp"
+ #include "ros2_control_test_assets/test_hardware_interface_constants.hpp"
+ 
+@@ -3087,5 +3088,9 @@
+ {
+   rclcpp::init(argc, argv);
+   testing::InitGoogleMock(&argc, argv);
++#if defined(__APPLE__)
++  // Run as in ros2_control_node. The default policy delays timers by milliseconds.
++  realtime_tools::configure_sched_fifo(50);
++#endif
+   return RUN_ALL_TESTS();
+ }
+--- a/joint_limits/test/test_joint_limiter.hpp
++++ b/joint_limits/test/test_joint_limiter.hpp
+@@ -113,9 +113,10 @@
+   rclcpp::Node::SharedPtr node_;
+   std::vector<std::string> joint_names_;
+   size_t num_joints_;
+-  std::unique_ptr<JointLimiter> joint_limiter_;
+   std::string joint_limiter_type_;
+   pluginlib::ClassLoader<JointLimiter> joint_limiter_loader_;
++  // Destroyed before the loader, which unloads the library with its code
++  std::unique_ptr<JointLimiter> joint_limiter_;
+ 
+   joint_limits::JointControlInterfacesData last_commanded_state_;
+   joint_limits::JointControlInterfacesData desired_state_;
+--- a/joint_limits/test/test_joint_saturation_limiter.cpp
++++ b/joint_limits/test/test_joint_saturation_limiter.cpp
+@@ -453,7 +453,7 @@
+ 
+     // check if pos and acc limits applied
+     // no pos cmd ifs
+-    ASSERT_EQ(desired_joint_states_.velocities[0], 0.35);    // vel limited to vel + max acc * dt
++    ASSERT_DOUBLE_EQ(desired_joint_states_.velocities[0], 0.35);    // vel limited to vel + max acc * dt
+     ASSERT_EQ(desired_joint_states_.accelerations[0], 5.0);  // acc max acc
+   }
+ }
+--- a/joint_limits/test/test_joint_saturation_limiter.hpp
++++ b/joint_limits/test/test_joint_saturation_limiter.hpp
+@@ -96,9 +96,10 @@
+   rclcpp::Node::SharedPtr node_;
+   std::vector<std::string> joint_names_;
+   size_t num_joints_;
+-  std::unique_ptr<JointLimiter> joint_limiter_;
+   std::string joint_limiter_type_;
+   pluginlib::ClassLoader<JointLimiter> joint_limiter_loader_;
++  // Destroyed before the loader, which unloads the library with its code
++  std::unique_ptr<JointLimiter> joint_limiter_;
+ 
+   trajectory_msgs::msg::JointTrajectoryPoint last_commanded_state_;
+   trajectory_msgs::msg::JointTrajectoryPoint desired_joint_states_;
+--- a/transmission_interface/include/transmission_interface/differential_transmission.hpp
++++ b/transmission_interface/include/transmission_interface/differential_transmission.hpp
+@@ -213,7 +213,7 @@
+   }
+ }
+ 
+-void DifferentialTransmission::configure(
++inline void DifferentialTransmission::configure(
+   const std::vector<JointHandle> & joint_handles,
+   const std::vector<ActuatorHandle> & actuator_handles)
+ {
+@@ -576,7 +576,7 @@
+   }
+ }
+ 
+-std::string DifferentialTransmission::get_handles_info() const
++inline std::string DifferentialTransmission::get_handles_info() const
+ {
+   return fmt::format(
+     FMT_COMPILE(
+--- a/transmission_interface/include/transmission_interface/four_bar_linkage_transmission.hpp
++++ b/transmission_interface/include/transmission_interface/four_bar_linkage_transmission.hpp
+@@ -203,7 +203,7 @@
+   }
+ }
+ 
+-void FourBarLinkageTransmission::configure(
++inline void FourBarLinkageTransmission::configure(
+   const std::vector<JointHandle> & joint_handles,
+   const std::vector<ActuatorHandle> & actuator_handles)
+ {
+@@ -356,7 +356,7 @@
+   }
+ }
+ 
+-std::string FourBarLinkageTransmission::get_handles_info() const
++inline std::string FourBarLinkageTransmission::get_handles_info() const
+ {
+   return fmt::format(
+     FMT_COMPILE(

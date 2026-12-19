@@ -273,3 +273,23 @@ The new images were checked against the published data: positions of cubes, sphe
 In use, RViz can drop markers when a program sends more than 5 separate Marker messages at once. Raise Depth under the topic of the Marker display.
 
 The camera test also showed that RViz aborted on exit with a subscribed Camera display (mutex lock failed). The display destroyed its subscription before the message filter connected to it. Upstream rolling has the same order. In the clean checkout rviz2 aborted on 3 of 3 exits before the fix and exited normally on 3 of 3 after it. The other 36 tests of rviz_default_plugins still pass except the known cppcheck report.
+
+## 2026-12-20 ros2_control
+
+ros2_control 4.50.0, ros2_controllers 4.43.1 and their dependencies are built in the overlay, 60 packages, plus the three sdformat_urdf packages. Details, patches and limits are in [extended/control](extended/control/README.md).
+
+The upstream tests ran once in full: 159 of 176 passed. The other 17 pass after fixes. Only those and the tests touched by a fix were repeated. Six cases for thread pinning and robust mutexes are skipped because macOS has neither.
+
+| Failures | Cause |
+| --- | --- |
+| 3 spawner tests | Overlay message libraries were not found after /bin/sh, fixed in the core type support. One test also needed two commands at once, which system() does not allow on macOS |
+| 3 timing tests | macOS delays timers of ordinary threads by milliseconds. configure_sched_fifo now selects the time constraint policy and the tests use it |
+| 3 joint limiter tests | The test unloaded a library before destroying its object. One exact comparison failed by the last digit (fused multiply-add) |
+| 2 transmission loaders | Functions without inline in two headers |
+| 3 realtime_tools tests | Thread pinning and robust mutexes do not exist. try_lock by the owner returns false instead of an error |
+| component parser | sdformat_urdf was not built |
+| joint_state_broadcaster, mecanum_drive_controller | Test mistakes: a read past the end and a clock assumed to advance |
+
+The simulated robot check passed on Fast DDS and Cyclone DDS at 100 Hz. The longest gap between joint states was 16.3 and 11.8 ms in one short run each. The core rclcpp, rclpy and type support libraries in this folder now come from the clean checkout.
+
+Not built or tested: gz_ros2_control (motors in Gazebo physics), physical motors.

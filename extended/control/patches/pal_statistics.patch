@@ -1,0 +1,30 @@
+--- a/pal_statistics/CMakeLists.txt
++++ b/pal_statistics/CMakeLists.txt
+@@ -7,7 +7,9 @@
+ if(WIN32)
+   # set the same behavior for windows as it is on linux
+   set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
++endif()
+ 
++if(WIN32 OR APPLE)
+   find_package(Boost QUIET COMPONENTS headers)
+   if(NOT Boost_headers_FOUND)
+     find_package(Boost REQUIRED)
+@@ -17,7 +19,7 @@
+ ament_auto_add_library(${PROJECT_NAME} SHARED
+         src/pal_statistics_utils.cpp src/pal_statistics.cpp
+         src/pal_statistics_macros.cpp src/registration_list.cpp)
+-if(WIN32)
++if(WIN32 OR APPLE)
+   target_link_libraries(${PROJECT_NAME}
+           Boost::boost
+   )
+@@ -67,7 +69,7 @@
+ # Install Python modules
+ ament_python_install_package(${PROJECT_NAME})
+ 
+-if(WIN32)
++if(WIN32 OR APPLE)
+   ament_export_dependencies(Boost)
+ endif()
+ 

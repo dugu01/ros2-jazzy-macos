@@ -1,0 +1,14 @@
+--- a/ros2_control_cmake/cmake/ros2_control.cmake
++++ b/ros2_control_cmake/cmake/ros2_control.cmake
+@@ -86,6 +86,11 @@
+         -Wno-unused-const-variable  # for gmock
+         -Wno-gnu-zero-variadic-macro-arguments  # deactivate for pal_statistics
+       )
++      # GoogleTest 1.14 headers convert char8_t in C++20. Clang 21 reports that under -Wconversion.
++      check_cxx_compiler_flag("-Wcharacter-conversion" COMPILER_HAS_CHARACTER_CONVERSION)
++      if(COMPILER_HAS_CHARACTER_CONVERSION)
++        add_compile_options(-Wno-error=character-conversion)
++      endif()
+     endif()
+   endif()
+ endmacro()

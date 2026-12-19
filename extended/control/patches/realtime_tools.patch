@@ -1,0 +1,214 @@
+--- a/realtime_tools/src/realtime_helpers.cpp
++++ b/realtime_tools/src/realtime_helpers.cpp
+@@ -35,6 +35,12 @@
+ #if defined(__unix__)
+ #include <sys/capability.h>
+ #endif
++#if defined(__APPLE__)
++#include <mach/mach_time.h>
++#include <mach/thread_act.h>
++#include <mach/thread_policy.h>
++#include <pthread.h>
++#endif
+ #include <sys/mman.h>
+ #include <sys/utsname.h>
+ #include <unistd.h>
+@@ -83,13 +89,36 @@
+   memset(&schedp, 0, sizeof(schedp));
+   schedp.sched_priority = priority;
+ 
++  // The kernel refuses SCHED_FIFO for a thread that already has the time constraint policy
++  thread_standard_policy_data_t standard = {};
++  thread_policy_set(
++    pthread_mach_thread_np(thread), THREAD_STANDARD_POLICY,
++    reinterpret_cast<thread_policy_t>(&standard), THREAD_STANDARD_POLICY_COUNT);
++
+   int policy = SCHED_FIFO;
+-  if (pthread_setschedparam(thread, policy, &schedp) == 0) {
+-    return true;
+-  } else {
++  if (pthread_setschedparam(thread, policy, &schedp) != 0) {
+     // Optionally log strerror(errno) for debugging
+     return false;
+   }
++
++  // SCHED_FIFO still lets the kernel delay timers, by about 1 ms for a 10 ms sleep. The time
++  // constraint policy is the realtime class of macOS and wakes the thread on time. It needs no
++  // privileges. The thread keeps SCHED_FIFO if the kernel refuses.
++  mach_timebase_info_data_t timebase;
++  if (mach_timebase_info(&timebase) == KERN_SUCCESS) {
++    const auto to_ticks = [&timebase](uint64_t nanoseconds) {
++      return static_cast<uint32_t>(nanoseconds * timebase.denom / timebase.numer);
++    };
++    thread_time_constraint_policy_data_t realtime;
++    realtime.period = 0;  // no fixed period, the caller decides when to wake up
++    realtime.computation = to_ticks(500000);
++    realtime.constraint = to_ticks(1000000);
++    realtime.preemptible = 1;
++    thread_policy_set(
++      pthread_mach_thread_np(thread), THREAD_TIME_CONSTRAINT_POLICY,
++      reinterpret_cast<thread_policy_t>(&realtime), THREAD_TIME_CONSTRAINT_POLICY_COUNT);
++  }
++  return true;
+ #else
+   struct sched_param schedp;
+   memset(&schedp, 0, sizeof(schedp));
+--- a/realtime_tools/test/realtime_mutex_tests.cpp
++++ b/realtime_tools/test/realtime_mutex_tests.cpp
+@@ -155,6 +155,9 @@
+ 
+ TEST(PriorityInheritanceMutexTests, lock_unlock_multithreaded_mutex_one_thread_dies)
+ {
++#if !defined(__linux__)
++  GTEST_SKIP() << "Robust mutexes are not available on this platform";
++#endif
+   realtime_tools::prio_inherit_mutex mutex;
+   std::thread t1([&mutex]() {
+     mutex.lock();
+@@ -174,6 +177,9 @@
+ 
+ TEST(PriorityInheritanceMutexTests, lock_unlock_multithreaded_recursive_mutex_one_thread_dies)
+ {
++#if !defined(__linux__)
++  GTEST_SKIP() << "Robust mutexes are not available on this platform";
++#endif
+   realtime_tools::prio_inherit_recursive_mutex mutex;
+   std::thread t1([&mutex]() {
+     mutex.lock();
+@@ -222,8 +228,13 @@
+   {
+     realtime_tools::prio_inherit_mutex mutex;
+     ASSERT_TRUE(mutex.try_lock());
++#if defined(__APPLE__)
++    // macOS reports a mutex held by the caller as busy
++    ASSERT_FALSE(mutex.try_lock());
++#else
+     ASSERT_THROW(mutex.try_lock(), std::system_error)
+       << "Mutex is already locked in the same thread";
++#endif
+     std::thread t([&mutex]() {
+       ASSERT_FALSE(mutex.try_lock())
+         << "try_lock should pass when checking from a different thread";
+@@ -287,7 +298,12 @@
+   ASSERT_THROW(mutex.lock(), std::system_error);
+   mutex.unlock();
+   ASSERT_NO_THROW(mutex.lock());
++#if defined(__APPLE__)
++  // macOS reports a mutex held by the caller as busy
++  ASSERT_FALSE(mutex.try_lock());
++#else
+   ASSERT_THROW(mutex.try_lock(), std::system_error);
++#endif
+   mutex.unlock();
+   ASSERT_NO_THROW(mutex.try_lock());
+   mutex.unlock();
+@@ -314,7 +330,12 @@
+   realtime_tools::prio_inherit_mutex mutex;
+   mutex.lock();
+   std::this_thread::sleep_for(std::chrono::milliseconds(100));
++#if defined(__APPLE__)
++  // macOS reports a mutex held by the caller as busy
++  ASSERT_FALSE(mutex.try_lock());
++#else
+   ASSERT_THROW(mutex.try_lock(), std::system_error);
++#endif
+   ASSERT_THROW(mutex.lock(), std::system_error);
+   // In a different thread, try to lock the mutex should not throw an exception
+   std::thread t([&mutex]() { ASSERT_FALSE(mutex.try_lock()); });
+--- a/realtime_tools/test/test_async_function_handler.cpp
++++ b/realtime_tools/test/test_async_function_handler.cpp
+@@ -137,9 +137,11 @@
+   std::this_thread::sleep_for(std::chrono::milliseconds(10));
+ 
+   ASSERT_TRUE(async_class.get_handler().get_thread().joinable());
++#if !defined(__APPLE__)  // macOS cannot bind a thread to a processor core
+   ASSERT_TRUE(
+     realtime_tools::set_thread_affinity(async_class.get_handler().get_thread().native_handle(), 0)
+       .first);
++#endif
+   EXPECT_EQ(async_class.get_state().id(), lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE);
+   auto trigger_status = async_class.trigger();
+   ASSERT_TRUE(trigger_status.first);
+@@ -295,7 +297,9 @@
+   std::this_thread::sleep_for(std::chrono::milliseconds(10));
+ 
+   ASSERT_TRUE(async_class.get_handler().get_thread().joinable());
++#if !defined(__APPLE__)  // macOS cannot bind a thread to a processor core
+   ASSERT_TRUE(realtime_tools::set_thread_affinity(async_class.get_handler().get_thread(), 0).first);
++#endif
+   EXPECT_EQ(async_class.get_state().id(), lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE);
+   auto trigger_status = async_class.trigger();
+   ASSERT_TRUE(trigger_status.first);
+--- a/realtime_tools/test/thread_priority_tests.cpp
++++ b/realtime_tools/test/thread_priority_tests.cpp
+@@ -29,6 +29,7 @@
+ // Author: Lennart Nachtigall
+ 
+ #include <gmock/gmock.h>
++#include <chrono>
+ #include <thread>
+ 
+ #include <realtime_tools/realtime_helpers.hpp>
+@@ -40,8 +41,32 @@
+   EXPECT_EQ(count, std::thread::hardware_concurrency());
+ }
+ 
++#if defined(__APPLE__)
++TEST(thread_priority, sched_fifo_wakes_up_on_time)
++{
++  std::thread t([]() {
++    ASSERT_TRUE(realtime_tools::configure_sched_fifo(50));
++    // A second call must work too
++    ASSERT_TRUE(realtime_tools::configure_sched_fifo(50));
++    std::chrono::nanoseconds late{0};
++    constexpr int kCycles = 100;
++    for (int i = 0; i < kCycles; ++i) {
++      const auto wake_up = std::chrono::steady_clock::now() + std::chrono::milliseconds(10);
++      std::this_thread::sleep_until(wake_up);
++      late += std::chrono::steady_clock::now() - wake_up;
++    }
++    // About 1 ms with SCHED_FIFO alone and 2.5 ms with the default policy
++    EXPECT_LT(late / kCycles, std::chrono::microseconds(500));
++  });
++  t.join();
++}
++#endif
++
+ TEST(thread_priority, set_thread_affinity_valid)
+ {
++#if defined(__APPLE__)
++  GTEST_SKIP() << "macOS cannot bind a thread to a processor core";
++#endif
+   // create a basic thread for the test
+   std::thread t([]() { std::this_thread::sleep_for(std::chrono::milliseconds(100)); });
+   // We should always have at least one core
+@@ -77,6 +102,9 @@
+ 
+ TEST(thread_priority, set_thread_affinity_valid_reset)
+ {
++#if defined(__APPLE__)
++  GTEST_SKIP() << "macOS cannot bind a thread to a processor core";
++#endif
+   // create a basic thread for the test
+   std::thread t([]() { std::this_thread::sleep_for(std::chrono::milliseconds(100)); });
+   // Reset core affinity
+@@ -87,6 +115,9 @@
+ 
+ TEST(thread_priority, set_current_thread_affinity_valid_reset)
+ {
++#if defined(__APPLE__)
++  GTEST_SKIP() << "macOS cannot bind a thread to a processor core";
++#endif
+   // Reset core affinity
+   EXPECT_TRUE(realtime_tools::set_current_thread_affinity(-1).first);
+   EXPECT_TRUE(realtime_tools::set_current_thread_affinity({}).first);
+@@ -94,6 +125,9 @@
+ 
+ TEST(thread_priority, set_current_thread_affinity_valid)
+ {
++#if defined(__APPLE__)
++  GTEST_SKIP() << "macOS cannot bind a thread to a processor core";
++#endif
+   // We should always have at least one core
+   EXPECT_TRUE(realtime_tools::set_current_thread_affinity(0).first);
+   const int count = static_cast<int>(realtime_tools::get_number_of_available_processors());
