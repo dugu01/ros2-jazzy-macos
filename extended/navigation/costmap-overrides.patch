@@ -1,0 +1,160 @@
+diff --git a/include/nav2_costmap_2d/plugin_container_layer.hpp b/include/nav2_costmap_2d/plugin_container_layer.hpp
+index e98c7b813..fb1d23e2e 100644
+--- a/include/nav2_costmap_2d/plugin_container_layer.hpp
++++ b/include/nav2_costmap_2d/plugin_container_layer.hpp
+@@ -46,7 +46,7 @@ public:
+   /**
+    * @brief Initialization process of layer on startup
+    */
+-  virtual void onInitialize();
++  virtual void onInitialize() override;
+   /**
+    * @brief Update the bounds of the master costmap by this layer's update
+    *dimensions
+@@ -65,7 +65,7 @@ public:
+     double * min_x,
+     double * min_y,
+     double * max_x,
+-    double * max_y);
++    double * max_y) override;
+   /**
+    * @brief Update the costs in the master costmap in the window
+    * @param master_grid The master costmap grid to update
+@@ -79,26 +79,26 @@ public:
+     int min_i,
+     int min_j,
+     int max_i,
+-    int max_j);
+-  virtual void onFootprintChanged();
++    int max_j) override;
++  virtual void onFootprintChanged() override;
+   /** @brief Update the footprint to match size of the parent costmap. */
+-  virtual void matchSize();
++  virtual void matchSize() override;
+   /**
+    * @brief Deactivate the layer
+    */
+-  virtual void deactivate();
++  virtual void deactivate() override;
+   /**
+    * @brief Activate the layer
+    */
+-  virtual void activate();
++  virtual void activate() override;
+   /**
+    * @brief Reset this costmap
+    */
+-  virtual void reset();
++  virtual void reset() override;
+   /**
+    * @brief If clearing operations should be processed on this layer or not
+    */
+-  virtual bool isClearable();
++  virtual bool isClearable() override;
+   /**
+    * @brief Clear an area in the constituent costmaps with the given dimension
+    * if invert, then clear everything except these dimensions
+--- a/include/nav2_costmap_2d/costmap_filters/costmap_filter.hpp
++++ b/include/nav2_costmap_2d/costmap_filters/costmap_filter.hpp
+@@ -129,5 +129,5 @@
+    * @brief If clearing operations should be processed on this layer or not
+    */
+-  bool isClearable() {return false;}
++  bool isClearable() override {return false;}
+
+   /** CostmapFilter API **/
+--- a/include/nav2_costmap_2d/costmap_filters/keepout_filter.hpp
++++ b/include/nav2_costmap_2d/costmap_filters/keepout_filter.hpp
+@@ -68,3 +68,3 @@
+   void initializeFilter(
+-    const std::string & filter_info_topic);
++    const std::string & filter_info_topic) override;
+
+@@ -90,3 +90,3 @@
+     int min_i, int min_j, int max_i, int max_j,
+-    const geometry_msgs::msg::Pose2D & pose);
++    const geometry_msgs::msg::Pose2D & pose) override;
+
+@@ -95,3 +95,3 @@
+    */
+-  void resetFilter();
++  void resetFilter() override;
+
+--- a/include/nav2_costmap_2d/costmap_filters/speed_filter.hpp
++++ b/include/nav2_costmap_2d/costmap_filters/speed_filter.hpp
+@@ -68,3 +68,3 @@
+   void initializeFilter(
+-    const std::string & filter_info_topic);
++    const std::string & filter_info_topic) override;
+
+@@ -76,3 +76,3 @@
+     int min_i, int min_j, int max_i, int max_j,
+-    const geometry_msgs::msg::Pose2D & pose);
++    const geometry_msgs::msg::Pose2D & pose) override;
+
+@@ -81,3 +81,3 @@
+    */
+-  void resetFilter();
++  void resetFilter() override;
+
+--- a/include/nav2_costmap_2d/costmap_filters/binary_filter.hpp
++++ b/include/nav2_costmap_2d/costmap_filters/binary_filter.hpp
+@@ -68,3 +68,3 @@
+   void initializeFilter(
+-    const std::string & filter_info_topic);
++    const std::string & filter_info_topic) override;
+
+@@ -76,3 +76,3 @@
+     int min_i, int min_j, int max_i, int max_j,
+-    const geometry_msgs::msg::Pose2D & pose);
++    const geometry_msgs::msg::Pose2D & pose) override;
+
+@@ -81,3 +81,3 @@
+    */
+-  void resetFilter();
++  void resetFilter() override;
+
+--- a/src/footprint_collision_checker.cpp
++++ b/src/footprint_collision_checker.cpp
+@@ -50,3 +50,6 @@
+   // now we really have to lay down the footprint in the costmap_ grid
+-  unsigned int x0, x1, y0, y1;
++  if (footprint.empty()) {
++    return static_cast<double>(LETHAL_OBSTACLE);
++  }
++  unsigned int x0, y0;
+   double footprint_cost = 0.0;
+@@ -64,2 +67,3 @@
+   for (unsigned int i = 0; i < footprint.size() - 1; ++i) {
++    unsigned int x1, y1;
+     // get the cell coord of the second point
+@@ -82,4 +86,4 @@
+   // we also need to connect the first point in the footprint to the last point
+-  // the last iteration's x1, y1 are the last footprint point's coordinates
+-  return std::max(lineCost(xstart, x1, ystart, y1), footprint_cost);
++  // x0 and y0 hold the last vertex, including a one-point footprint.
++  return std::max(lineCost(xstart, x0, ystart, y0), footprint_cost);
+ }
+--- a/test/unit/footprint_collision_checker_test.cpp
++++ b/test/unit/footprint_collision_checker_test.cpp
+@@ -18,6 +18,20 @@
+
+ #include "gtest/gtest.h"
++#include "nav2_costmap_2d/cost_values.hpp"
+ #include "nav2_costmap_2d/footprint_collision_checker.hpp"
+ #include "nav2_costmap_2d/footprint.hpp"
++
++TEST(collision_footprint, empty_and_single_point)
++{
++  using Grid = nav2_costmap_2d::Costmap2D;
++  auto grid = std::make_shared<Grid>(10, 10, 1.0, 0.0, 0.0, 0);
++  nav2_costmap_2d::FootprintCollisionChecker<std::shared_ptr<Grid>> checker(grid);
++  EXPECT_EQ(checker.footprintCost({}), nav2_costmap_2d::LETHAL_OBSTACLE);
++  geometry_msgs::msg::Point p;
++  p.x = 1.5;
++  p.y = 2.5;
++  grid->setCost(1, 2, 73);
++  EXPECT_EQ(checker.footprintCost({p}), 73.0);
++}
+
+ TEST(collision_footprint, test_basic)

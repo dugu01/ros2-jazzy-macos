@@ -116,3 +116,12 @@ Reproduction and limitations are in [extended/navigation](extended/navigation/RE
 - Navigation2 1.3.14 common, messages, utilities, AMCL, velocity smoother, voxel grid and lifecycle manager built. CTest passed 21/21 utility checks, 3/4 AMCL, 6/6 smoother, 7/7 voxel grid and 10/10 lifecycle manager. The separate Darwin thread scheduling probe read back FIFO priority 47. Logs are in logs/nav-util-test.log and logs/nav-tests9.log.
 - AMCL cppcheck remains red. Check allocation handling in map.c, map_draw.c, pf.c, pf_kdtree.c and pf_pdf.c, including allocation callers and partial cleanup. Do not suppress diagnostics. AMCL's four registered checks here are lint and analysis only. Functional localization remains open.
 - Next milestones are mapping a larger live scene, map persistence and localization, and a verified NavigateToPose route with obstacle handling and stop. A short single-wall replay does not qualify either stack for release. The earlier archived checkpoint remains unchanged.
+
+## 2026-12-19 • Native AMCL, map server and 2D costmap
+
+Nine Nav2 packages now build on this Mac. The overlay installs and tests the pinned upstream packages with the changes in [navigation](extended/navigation/README.md). GraphicsMagick 1.3.49 is locked in the local navigation environment. No change was made to the supplied Downloads trees.
+
+- AMCL passed 6/6 CTest entries after the allocation changes and tracking-state rollback fix. This includes two new fault-injection suites with 11 cases. The updated overlay was installed. See logs/nav-amcl-map-test.log for the AMCL section. This does not verify localization along a route.
+- Costmap passed 30/30 CTest entries on domain 73 in logs/nav-cost-test5.log. The costmap uses explicit overrides, checks empty footprints and handles one-point footprints. Run suites serially or on distinct domains to avoid sharing the test map.
+- The map server built and passed 12/12 entries on domain 74 in logs/nav-map-server-retest.log after the scale-mode PNG fix. A separate command-line saver repeat timed out waiting for a map in logs/nav-cli-repeat.log. The full suite also passed 12/12 with Cyclone DDS on domain 72 in logs/nav-map-server-cyclone.log. Treat the default-middleware saver as intermittent. Further live save, reload and localization tests are needed.
+- The earlier Scout replay remains the demonstrated simulation result. Live multi-wall SLAM, full planning and control, and an observed NavigateToPose goal with an independent stop check remain open. Keep the release local.

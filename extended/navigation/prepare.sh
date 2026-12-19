@@ -10,6 +10,9 @@ trap 'rm -rf "$stage"' EXIT
 for name in "$@"; do
   case $name in
     nav2_util) repo=navigation2; suffix=:nav2_util; fix=nav2-util-darwin ;;
+    nav2_costmap_2d) repo=navigation2; suffix=:nav2_costmap_2d; fix=costmap-overrides ;;
+    nav2_map_server) repo=navigation2; suffix=:nav2_map_server; fix=map-png ;;
+    nav2_amcl) repo=navigation2; suffix=:nav2_amcl; fix=amcl-alloc ;;
     slam_toolbox) repo=slam_toolbox; suffix=; fix=karto-bounds ;;
     *) exit 2 ;;
   esac

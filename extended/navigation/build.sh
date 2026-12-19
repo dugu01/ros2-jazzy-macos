@@ -12,15 +12,18 @@ export ROS_DOMAIN_ID=76 CMAKE_BUILD_PARALLEL_LEVEL="${JOBS:-2}"
 export CMAKE_PREFIX_PATH="$PWD/install:$root/install:$CMAKE_PREFIX_PATH:$nav"
 export PKG_CONFIG_PATH="$CONDA_PREFIX/lib/pkgconfig:$nav/lib/pkgconfig"
 export PATH="$CONDA_PREFIX/bin:$nav/bin:$PATH"
-if [[ $# == 0 ]]; then set -- angles diagnostic_updater bond smclib bondcpp geographic_msgs nav2_common nav2_msgs nav2_util nav2_amcl nav2_velocity_smoother nav2_voxel_grid nav2_lifecycle_manager slam_toolbox; fi
+if [[ $# == 0 ]]; then set -- angles diagnostic_updater bond smclib bondcpp geographic_msgs nav2_common nav2_msgs nav2_util nav2_amcl nav2_velocity_smoother nav2_voxel_grid nav2_lifecycle_manager nav2_map_server nav2_costmap_2d slam_toolbox; fi
 packages=()
 for package in src/navigation2/*; do
-  [[ -f $package/package.xml && $package != src/navigation2/nav2_util ]] || continue
+  [[ -f $package/package.xml ]] || continue
+  case ${package##*/} in
+    nav2_util|nav2_amcl|nav2_map_server|nav2_costmap_2d) continue ;;
+  esac
   packages+=("$package")
 done
 for name in "$@"; do
   case $name in
-    nav2_util|slam_toolbox)
+    nav2_util|nav2_amcl|nav2_map_server|nav2_costmap_2d|slam_toolbox)
       bash navigation/prepare.sh "$name"
       packages+=("navigation/generated/$name") ;;
   esac

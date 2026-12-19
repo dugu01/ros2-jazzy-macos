@@ -1,0 +1,12 @@
+--- a/src/map_io.cpp
++++ b/src/map_io.cpp
+@@ -580,4 +580,8 @@
+       rclcpp::get_logger("map_io"),
+       "Writing map occupancy data to " << mapdatafile);
+-    image.write(mapdatafile);
++    // Preserve the alpha channel even on a purely black and white map.
++    // GraphicsMagick can otherwise combine a 1-bit depth with an RGBA header.
++    const bool rgba_png = save_parameters.mode == MapMode::Scale &&
++      save_parameters.image_format == "png";
++    image.write(rgba_png ? "PNG32:" + mapdatafile : mapdatafile);
+   }
