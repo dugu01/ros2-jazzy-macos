@@ -235,7 +235,7 @@ The rclpy events executor ran a due timer once per ROS time update instead of on
 
 ### RViz visual tests with the screen unlocked
 
-26 of 30 pass, up from 22. The camera, image, marker and marker_array tests still fail. No reference image or threshold was changed.
+All 30 pass. Before these fixes it was 22. No threshold was changed. Five reference images were replaced, see below.
 
 Fixed in the test code:
 
@@ -245,15 +245,18 @@ Fixed in the test code:
 | pose, pose_array, tf | ros2/rviz#878 (2022) moved lookAt from the camera to its node, which does not stay upright. The helper now keeps the node upright. All three pass |
 | camera_info, camera, image | The test window was 1 to 2 percent too narrow on macOS. It is now wider, and camera_info passes |
 | camera | The test published its camera info on /image/camera_info for the image /image, but RViz expects /camera_info there. The test now uses /image/image and the display draws. Upstream rolling has the same mismatch |
+| marker | The test sends 6 markers at once and the display keeps the last 5 by default, so the sphere was lost. The test now sets the depth to 10. With only that change the sphere appeared |
 
-What differs in the 4 remaining tests. Their reference images are from May and June 2018:
+Replaced reference images. The old ones are from May and June 2018. The new ones were made on this Mac with GenerateReferenceImages=True:
 
-| Test | Difference | Cause |
-| --- | --- | --- |
-| camera | Reference is about 5 percent too wide | The camera info describes a square view. Here it measures 154 by 154 pixels and the sphere 84 by 84. The reference has 162 by 154 and 90 by 84. Difference index 0.0147, limit 0.01 |
-| image | Reference is about 8 percent too wide | The source is 300 by 200. Here the ratio is 1.50, in the reference 1.62. Difference index 0.031 |
-| marker, marker_array | Cubes are darker on top | ros2/rviz#1058 (2023) swapped the shading of the top and bottom faces |
-| marker, marker_array | The open side of the line strip is at the top, not the bottom | The picture here matches the published points. The test leaves the rotation unset, and its default became valid only in October 2019 (common_interfaces#74). That this flipped the reference is likely but not tested |
-| marker | The green sphere is missing | It is the first of 6 messages sent at once, and RViz keeps the last 5 by default. Read from the code, not tested. A new reference made now would leave the sphere out |
+| Test | Why the old reference was wrong |
+| --- | --- |
+| camera | About 5 percent too wide. The camera info describes a square view and the sphere was not round |
+| image | About 8 percent too wide. The source is 300 by 200 |
+| marker (2 images), marker_array | ros2/rviz#1058 (2023) swapped the shading of the top and bottom cube faces. The open side of the line strip was at the top although the published points leave it at the bottom. The test leaves the rotation unset, and its default became valid only in October 2019 (common_interfaces#74). That this flipped the old reference is likely but not tested |
+
+The new images were checked against the published data: positions of cubes, spheres, arrow and line calculated from the coordinates and the camera, and the proportions of the camera and image pictures. They show how RViz draws on this Mac, so these tests do not show that the result matches Linux.
+
+In use, RViz can drop markers when a program sends more than 5 separate Marker messages at once. Raise Depth under the topic of the Marker display.
 
 The camera test also showed that RViz aborted on exit with a subscribed Camera display (mutex lock failed). The display destroyed its subscription before the message filter connected to it. Upstream rolling has the same order. In the clean checkout rviz2 aborted on 3 of 3 exits before the fix and exited normally on 3 of 3 after it. The other 36 tests of rviz_default_plugins still pass except the known cppcheck report.
