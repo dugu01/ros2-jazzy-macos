@@ -123,7 +123,7 @@ NodeBase::NodeBase(
 
   node_handle_.reset(
     rcl_node.release(),
-    // The node handle uses the rcl context until the end, also after the context was initialized again
+    // The node handle uses the rcl context until the end, also if the context is initialized again
     [logging_mutex, rcl_node_options, rcl_context = context_->get_rcl_context()](
       rcl_node_t * node) -> void {
       {

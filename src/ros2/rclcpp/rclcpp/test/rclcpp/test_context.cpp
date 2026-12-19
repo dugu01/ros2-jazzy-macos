@@ -310,7 +310,7 @@ TEST(TestContext, check_context_destroyed) {
   ASSERT_EQ(ctx.use_count(), 1u);
 }
 
-// A node can outlive the rcl context that it was created with when the context is initialized again.
+// A node can outlive the rcl context it was created with if the context is initialized again.
 TEST(TestContext, destroy_node_after_context_was_initialized_again) {
   auto context = std::make_shared<rclcpp::Context>();
   context->init(0, nullptr);
