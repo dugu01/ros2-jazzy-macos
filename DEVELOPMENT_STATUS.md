@@ -157,3 +157,7 @@ Use the [live command](extended/navigation/README.md#live-gazebo-and-saved-map-n
 | Fast DDS headless, second map | 198 | 3.0 cm | 3.7 cm |
 
 Logs nav-drive12 through nav-drive16 capture the runs. The Gazebo client rendered the blue chassis moving around the red box and exited zero. Window captures in extended/reports/route.VlewnN show start, motion and arrival. Qt logged a WorldStats layout warning, OpenGL logged a startup texture warning and SDF preserved the gz_frame_id extension with a warning. The packaged build script was syntax checked. The private libraries and launcher were built and exercised stepwise on this Mac. A clean-machine build and global relocalization remain outstanding.
+
+## 2026-12-19 • Blocked goal
+
+`route.sh --blocked` puts a solid box on B. Nav2 aborts with NO_VALID_PATH, reported through the action's error code. Scout receives no motion command and does not move. Passed on Cyclone (logs/nav-blocked1.log, [evidence](extended/navigation/evidence/blocked.json)) and Fast DDS (logs/nav-blocked-fast.log). scout.xml now passes planner and controller error codes to the action result. The saved-map detour (3.2 cm from B, 22.1 cm margin) and cancellation were repeated with that change in logs/nav-regress-detour.log and logs/nav-regress-cancel.log.

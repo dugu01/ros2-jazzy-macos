@@ -35,12 +35,17 @@ GOAL = (1.20, 0.40, math.atan2(0.40, 1.20))
 
 # Center x, y and side lengths of a solid box intersecting the A-to-B segment.
 BOX = (0.63, 0.16, 0.14, 0.20)
+# Solid box centered on B. It stays clear of the 30 degree beams that lidar.sample uses to
+# verify the wall, and every cell within the planner tolerance of B is inside its inflation.
+BLOCK = (GOAL[0], GOAL[1], 0.30, 0.30)
+# nav2_msgs/ComputePathToPose codes that mean the goal itself cannot be reached.
+BLOCKED_CODES = {206: 'GOAL_OCCUPIED', 208: 'NO_VALID_PATH'}
 
 
-def add_obstacle(world):
+def add_obstacle(world, box=BOX, name='barrier'):
     tree = ET.parse(world)
-    x, y, width, depth = BOX
-    model = ET.SubElement(tree.find('world'), 'model', name='barrier')
+    x, y, width, depth = box
+    model = ET.SubElement(tree.find('world'), 'model', name=name)
     ET.SubElement(model, 'static').text = 'true'
     link = ET.SubElement(model, 'link', name='barrier_link')
     ET.SubElement(link, 'pose').text = f'{x} {y} 0.30 0 0 0'
@@ -53,6 +58,11 @@ def add_obstacle(world):
 
 def clearance(p):
     x, y, w, h = BOX
+    return math.hypot(max(abs(p[0] - x) - w / 2, 0), max(abs(p[1] - y) - h / 2, 0))
+
+
+def clearance_to(p, box):
+    x, y, w, h = box
     return math.hypot(max(abs(p[0] - x) - w / 2, 0), max(abs(p[1] - y) - h / 2, 0))
 
 
@@ -78,7 +88,7 @@ class Scout:
         self.obstacles = 0
         self.actual, self.wheel, self.path = [], [], []
         self.velocity = None
-        self.last_scan = None
+        self.last_scan = self.costmap = None
         self.maps = {}
         self.mapping = False
         self.params = HERE / 'scout.yaml'
@@ -116,7 +126,19 @@ class Scout:
             self.commands += 1
 
     def grid(self, msg):
+        self.costmap = msg
         self.obstacles = msg.data.count(100)
+
+    def cost(self, x, y):
+        """Published global cost at a point. 99 is inscribed, 100 lethal, None unavailable."""
+        if self.costmap is None or self.costmap.header.frame_id != self.goal_frame:
+            return None
+        info = self.costmap.info
+        col = math.floor((x - info.origin.position.x) / info.resolution)
+        row = math.floor((y - info.origin.position.y) / info.resolution)
+        if not (0 <= col < info.width and 0 <= row < info.height):
+            return None
+        return self.costmap.data[row * info.width + col]
 
     def plan(self, msg):
         if msg.header.frame_id == self.goal_frame and len(msg.poses) >= 2:
@@ -150,7 +172,7 @@ class Scout:
                 else:
                     print('Waiting for Gazebo odometry')
 
-    def simulate(self, detour):
+    def simulate(self, detour, blocked=False):
         world = self.log / 'scout.sdf'
         lidar.world(world)
         if self.room:
@@ -159,6 +181,10 @@ class Scout:
         if detour:
             add_obstacle(world)
             print('Direct path blocked. Nav2 must find a detour.')
+        self.blocked = blocked
+        if blocked:
+            add_obstacle(world, BLOCK, 'goal_block')
+            print('Point B is inside a solid box. Nav2 must reject or abort.')
         if self.gui:
             live.decorate(world, GOAL)
         self.start('gazebo', 'gz', 'sim', '-s', '-r', '--physics-engine',
@@ -187,6 +213,15 @@ class Scout:
             raise RuntimeError('Unexpected start pose or wall distance')
         if detour and abs(self.last_scan.ranges[196 if self.room else 106] - 0.56 / math.cos(math.radians(16))) > 0.04:
             raise RuntimeError('Barrier missing from initial scan')
+        if blocked:
+            # The beam toward B must stop at the near face of the box, not at the wall.
+            bearing = GOAL[2]
+            beam = round((bearing - self.last_scan.angle_min) / self.last_scan.angle_increment)
+            seen = self.last_scan.ranges[beam]
+            angle = self.last_scan.angle_min + beam * self.last_scan.angle_increment
+            if abs(seen * math.cos(angle) - (BLOCK[0] - BLOCK[2] / 2)) > 0.04:
+                raise RuntimeError(f'Goal block missing from initial scan: {seen} m at beam {beam}')
+            print(f'Lidar sees the box on B at {seen:.3f} m')
         print(f'Point A verified. Wall at {front:.3f} m')
 
     def transition(self, name, change):
@@ -234,6 +269,14 @@ class Scout:
         if self.gui:
             self.wait(lambda: (self.log / 'gui-ready').exists(), 40, 'Waiting for Gazebo GUI')
             live.capture(self, 'start')
+        if self.blocked:
+            # Everything the planner may accept as B must already be impassable.
+            spots = [(GOAL[0] + dx, GOAL[1] + dy) for dx in (-0.05, 0, 0.05)
+                     for dy in (-0.05, 0, 0.05)]
+            self.wait(lambda: all((self.cost(*spot) or 0) >= 99 for spot in spots), 10,
+                      'Waiting for the costmap to cover B')
+            self.block_costs = [self.cost(*spot) for spot in spots]
+            print('Costmap covers B. Costs', self.block_costs)
         x, y, yaw = GOAL
         req = NavigateToPose.Goal()
         req.pose.header.frame_id = self.goal_frame
@@ -248,6 +291,8 @@ class Scout:
         future = client.send_goal_async(req, feedback_callback=self.on_feedback)
         self.wait(future.done, 10, f'Sending point B ({x:.2f}, {y:.2f}) to Nav2')
         handle = future.result()
+        if self.blocked:
+            return self.finish_blocked(handle)
         if not handle.accepted:
             raise RuntimeError('Goal rejected')
         result = handle.get_result_async()
@@ -276,6 +321,49 @@ class Scout:
             stop = time.monotonic() + 5
             self.wait(lambda: time.monotonic() >= stop or self.children['gui'].poll() is not None,
                       7, 'Showing the final Gazebo position for five seconds')
+
+    def finish_blocked(self, handle):
+        if handle.accepted:
+            result = handle.get_result_async()
+            self.wait(result.done, 40, 'Waiting for Nav2 to abort the blocked goal')
+            response = result.result()
+            status = response.status
+            if status == GoalStatus.STATUS_SUCCEEDED:
+                raise RuntimeError('Nav2 reported success for a goal inside an obstacle')
+            # Nobody requested a cancellation, so that would be an unexplained result.
+            if status != GoalStatus.STATUS_ABORTED:
+                raise RuntimeError(f'Unexpected action status {status}')
+            code = response.result.error_code
+            if code not in BLOCKED_CODES:
+                raise RuntimeError(f'Aborted for another reason, error code {code}')
+            cause = BLOCKED_CODES[code]
+        else:
+            raise RuntimeError('Rejected before planning. Inspect bt_navigator.log for the cause')
+        begin = self.actual[-1][3]
+        self.wait(lambda: self.actual[-1][3] >= begin + 3.0, 15, 'Verifying a stationary stop')
+        track = self.actual[self.start_index:]
+        end = track[-1]
+        moved = max(distance(p, track[0]) for p in track)
+        settled = [p for p in track if p[3] >= end[3] - 2]
+        drift = max(distance(p, end) for p in settled)
+        turn = max(abs(math.remainder(p[2] - end[2], 2 * math.pi)) for p in settled)
+        margin = min(clearance_to(p, BLOCK) for p in track)
+        if len(settled) < 10 or self.plans or self.path:
+            raise RuntimeError(f'Expected a tracked stop and no plan to B, got {self.plans} plans')
+        if self.commands or moved > 0.02 or drift > 0.01 or turn > 0.025:
+            raise RuntimeError(f'Blocked goal moved Scout: commands {self.commands}, '
+                               f'moved {moved} m, drift {drift} m, turn {turn} rad')
+        if margin <= 0.31 or (self.velocity and max(map(abs, self.velocity)) > 1e-4):
+            raise RuntimeError(f'Collision margin or final command failed: {margin}')
+        result = dict(mode='blocked', goal=GOAL, block=BLOCK, action_status=status,
+                      cause=cause, costs_around_goal=self.block_costs,
+                      start=track[0][:3], final_truth=end[:3], max_displacement_m=moved,
+                      stop_drift_m=drift, stop_turn_rad=turn, nonzero_commands=self.commands,
+                      min_center_to_block_m=margin, plans=self.plans, feedback=self.feedback)
+        (self.log / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
+        print(f'PASS  Blocked goal aborted, {cause}  |  moved {moved * 1000:.2f} mm  |  '
+              f'{self.commands} motion commands  |  {drift * 1000:.2f} mm drift')
+        print('Full report', self.log / 'result.json')
 
     def on_feedback(self, msg):
         self.feedback += 1
@@ -346,6 +434,7 @@ def main():
     mode = args.add_mutually_exclusive_group()
     mode.add_argument('--sensors', action='store_true')
     mode.add_argument('--cancel', action='store_true')
+    mode.add_argument('--blocked', action='store_true', help='Place B inside a solid box')
     mapping = args.add_mutually_exclusive_group()
     mapping.add_argument('--save-map', action='store_true', help='Save the live SLAM room map')
     mapping.add_argument('--localize', type=Path, help='Load a saved Scout lab.yaml with AMCL')
@@ -366,7 +455,7 @@ def main():
                 scout.gui = opts.gui
                 scout.save_map = opts.save_map
                 scout.room = bool(opts.save_map or opts.localize)
-                scout.simulate(opts.detour)
+                scout.simulate(opts.detour, opts.blocked)
                 if opts.localize:
                     maps.localize(scout, (Path(os.environ['SCOUT_START_DIR']) / opts.localize).resolve())
                 if opts.mapping or opts.save_map:

@@ -44,6 +44,7 @@ Use a clean terminal with the native core, Harmonic, DART, bridge, Scout and nav
 bash extended/navigation/route.sh --mapping
 bash extended/navigation/route.sh --mapping --detour
 bash extended/navigation/route.sh --mapping --cancel
+bash extended/navigation/route.sh --blocked
 ```
 
 Set `SCOUT_PLOT=1` to plot the measured track after a successful drive and open it in Preview. Set `SCOUT_REPLAY=1` for a top-down MP4 of the measured Gazebo chassis poses. Rendering uses Pillow, the local Pixi FFmpeg and macOS Arial. With both flags the runner saves both files and opens the video. For sensor diagnostics use `--sensors`. Omitting `--mapping` leaves SLAM Toolbox off. The default ROS domain is 85 with localhost discovery and Cyclone DDS. Set `SCOUT_DOMAIN` to change it. Gazebo uses a separate transport partition per run. Use only with the simulated Scout.
@@ -57,6 +58,7 @@ Each session prints its directory under `extended/reports/route.*`. Look at `eve
 - Arrival requires a successful action, a plan, feedback, movement commands, continuing lidar, a final zero command and a ground truth stop within 10 cm and 0.22 rad of B. The controller uses a tighter 2.5 cm position tolerance in odometry.
 - The detour inserts a solid box across the direct path, checks the initial laser return and verifies both the initial plan and measured robot center clear the box by more than the configured 31 cm robot radius.
 - Cancellation waits for at least 25 cm of movement, requires an acknowledged canceled goal and checks the robot stopped at least 30 cm short of B.
+- A blocked goal puts a solid 30 cm box on B. The box must show in the lidar beam toward B, and the global costmap must be impassable at B and 5 cm around it (the planner tolerance) before the goal is sent. Nav2 must abort with GOAL_OCCUPIED or NO_VALID_PATH. Success, cancellation or any other error fails the run. No plan, no motion command and at most 2 cm displacement are allowed, followed by a three-second stationary check.
 - Every driving mode checks the last second for at most 1 cm drift and 0.025 rad rotation. With mapping enabled, at least two new stamped grids with free space and at least one occupied return are required after dispatch.
 
 ## Mapping a recording
