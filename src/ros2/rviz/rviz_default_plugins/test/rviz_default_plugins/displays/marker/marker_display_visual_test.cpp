@@ -48,6 +48,8 @@ TEST_F(VisualTestFixture, test_marker_with_multiple_marker_types) {
 
   auto marker_display = addDisplay<MarkerDisplayPageObject>();
   marker_display->setTopic("/marker");
+  // The publisher sends six markers at once. The default depth of 5 drops the first.
+  marker_display->setDepth(10);
   wait(2000);
 
   assertMainWindowIdentity();

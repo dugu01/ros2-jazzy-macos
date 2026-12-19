@@ -40,6 +40,7 @@ public:
   MarkerDisplayPageObject();
 
   void setTopic(QString topic);
+  void setDepth(int depth);
   void setNamespaceVisibility(QString name_space, bool visible);
 };
 
