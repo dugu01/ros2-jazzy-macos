@@ -58,6 +58,29 @@ index f075a7a5..fd363637 100644
  }
  
  void CameraDisplay::updateAlpha()
+diff --git a/rviz_default_plugins/test/rviz_default_plugins/displays/camera/camera_display_visual_test.cpp b/rviz_default_plugins/test/rviz_default_plugins/displays/camera/camera_display_visual_test.cpp
+index c722935d..0ecf2abe 100644
+--- a/rviz_default_plugins/test/rviz_default_plugins/displays/camera/camera_display_visual_test.cpp
++++ b/rviz_default_plugins/test/rviz_default_plugins/displays/camera/camera_display_visual_test.cpp
+@@ -55,7 +55,8 @@ TEST_F(VisualTestFixture, test_camera_display_with_published_image) {
+   auto points = {nodes::createPoint(0, 0, 10)};
+   std::vector<PublisherWithFrame> publishers = {
+     PublisherWithFrame(std::make_shared<nodes::CameraInfoPublisher>(), "image"),
+-    PublisherWithFrame(std::make_shared<nodes::ImagePublisher>(), "image_frame"),
++    // The display expects the camera info next to the image topic.
++    PublisherWithFrame(std::make_shared<nodes::ImagePublisher>("/image/image"), "image_frame"),
+     PublisherWithFrame(std::make_shared<nodes::PointCloudPublisher>(points), "pointcloud_frame")
+   };
+   auto cam_publisher = std::make_unique<VisualTestPublisher>(publishers);
+@@ -64,7 +65,7 @@ TEST_F(VisualTestFixture, test_camera_display_with_published_image) {
+   setCamLookAt(Ogre::Vector3(0, 0, 0));
+ 
+   auto camera_display = addDisplay<CameraDisplayPageObject>();
+-  camera_display->setTopic("/image");
++  camera_display->setTopic("/image/image");
+   camera_display->collapse();
+ 
+   auto pointcloud_display = addDisplay<PointCloudDisplayPageObject>();
 diff --git a/rviz_ogre_vendor/CMakeLists.txt b/rviz_ogre_vendor/CMakeLists.txt
 index 7f60ad56..85e15283 100644
 --- a/rviz_ogre_vendor/CMakeLists.txt
@@ -275,3 +298,46 @@ index 1ca58b25..02bdcfc3 100644
    if (this->isExposed()) {
      impl_->resize(this->width(), this->height());
      if (this->width() > 0 && this->height() > 0) {
+diff --git a/rviz_visual_testing_framework/config/visual_tests_test_image_config.rviz b/rviz_visual_testing_framework/config/visual_tests_test_image_config.rviz
+index b0dbc796..6a75a994 100644
+--- a/rviz_visual_testing_framework/config/visual_tests_test_image_config.rviz
++++ b/rviz_visual_testing_framework/config/visual_tests_test_image_config.rviz
+@@ -57,9 +57,9 @@ Window Geometry:
+   Height: 846
+   Hide Left Dock: false
+   Hide Right Dock: false
+-  QMainWindow State: 000000ff00000000fd00000004000000000000017e00000308fc0200000008fb0000001200530065006c0065006300740069006f006e00000001e10000009b0000000000000000fb0000001e0054006f006f006c002000500072006f007000650072007400690065007302000001ed000001df00000185000000a3fb000000120056006900650077007300200054006f006f02000001df000002110000018500000122fb000000200054006f006f006c002000500072006f0070006500720074006900650073003203000002880000011d000002210000017afb000000100044006900730070006c006100790073010000002800000308000000d700fffffffb0000002000730065006c0065006300740069006f006e00200062007500660066006500720200000138000000aa0000023a00000294fb00000014005700690064006500530074006500720065006f02000000e6000000d2000003ee0000030bfb0000000c004b0069006e0065006300740200000186000001060000030c00000261000000010000010f00000308fc0200000003fb0000001e0054006f006f006c002000500072006f00700065007200740069006500730100000041000000780000000000000000fb0000000a00560069006500770073010000002800000308000000ad00fffffffb0000001200530065006c0065006300740069006f006e010000025a000000b200000000000000000000000200000490000000a9fc0100000001fb0000000a00560069006500770073030000004e00000080000002e10000019700000003000004420000003efc0100000002fb0000000800540069006d00650100000000000004420000000000000000fb0000000800540069006d00650100000000000004500000000000000000000003890000030800000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
++  QMainWindow State: 000000ff00000000fd0000000400000000000001a000000308fc0200000008fb0000001200530065006c0065006300740069006f006e00000001e10000009b0000000000000000fb0000001e0054006f006f006c002000500072006f007000650072007400690065007302000001ed000001df00000185000000a3fb000000120056006900650077007300200054006f006f02000001df000002110000018500000122fb000000200054006f006f006c002000500072006f0070006500720074006900650073003203000002880000011d000002210000017afb000000100044006900730070006c006100790073010000002800000308000000d700fffffffb0000002000730065006c0065006300740069006f006e00200062007500660066006500720200000138000000aa0000023a00000294fb00000014005700690064006500530074006500720065006f02000000e6000000d2000003ee0000030bfb0000000c004b0069006e0065006300740200000186000001060000030c00000261000000010000010f00000308fc0200000003fb0000001e0054006f006f006c002000500072006f00700065007200740069006500730100000041000000780000000000000000fb0000000a00560069006500770073010000002800000308000000ad00fffffffb0000001200530065006c0065006300740069006f006e010000025a000000b200000000000000000000000200000490000000a9fc0100000001fb0000000a00560069006500770073030000004e00000080000002e10000019700000003000004420000003efc0100000002fb0000000800540069006d00650100000000000004420000000000000000fb0000000800540069006d00650100000000000004500000000000000000000003890000030800000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+   Views:
+     collapsed: false
+-  Width: 1570
++  Width: 1650
+   X: 75
+   Y: 34
+diff --git a/rviz_visual_testing_framework/src/internal/rviz_scene_test.cpp b/rviz_visual_testing_framework/src/internal/rviz_scene_test.cpp
+index b766d3b5..5158c62c 100644
+--- a/rviz_visual_testing_framework/src/internal/rviz_scene_test.cpp
++++ b/rviz_visual_testing_framework/src/internal/rviz_scene_test.cpp
+@@ -68,6 +68,8 @@ void RvizTestScene::setUpCamera()
+   cam_node_ = manager_->getRootSceneNode()->createChildSceneNode();
+   cam_node_->attachObject(camera_);
+   cam_node_->setPosition(cam_pose_);
++  // Ogre::Camera::lookAt(), used for the reference images, kept the camera upright.
++  cam_node_->setFixedYawAxis(true);
+   cam_node_->lookAt(cam_look_at_vector_, Ogre::Node::TS_WORLD);
+ }
+ 
+diff --git a/rviz_visual_testing_framework/src/page_objects/base_page_object.cpp b/rviz_visual_testing_framework/src/page_objects/base_page_object.cpp
+index 53afb863..b710d9e0 100644
+--- a/rviz_visual_testing_framework/src/page_objects/base_page_object.cpp
++++ b/rviz_visual_testing_framework/src/page_objects/base_page_object.cpp
+@@ -97,6 +97,9 @@ void BasePageObject::setComboBox(
+           "not exist!";
+       }
+       property_combo_box->setCurrentIndex(value_index);
++      // With a single option the index is already current and no change is signalled.
++      // Commit the choice as a user would.
++      QTest::keyClick(property_combo_box, Qt::Key_Enter);
+     }
+   );
+ }
