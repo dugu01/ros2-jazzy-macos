@@ -1,0 +1,134 @@
+[
+ {
+  "status": 4,
+  "sim_s": 18.839999999999996,
+  "error_m": 0.030656279305293428,
+  "yaw_error_rad": 0.07479284662930263,
+  "drift_m": 8.293522873050028e-07,
+  "amcl_error_m": 0.03120207167352687,
+  "commands": 280,
+  "final_command": 0.0,
+  "margin_m": 0.2241168988955718,
+  "rss_mb": {
+   "gazebo": 135.328125,
+   "bridge": 35.578125,
+   "model": 18.9375,
+   "map_server": 28.84375,
+   "amcl": 30.921875,
+   "planner_server": 46.0625,
+   "controller_server": 47.25,
+   "bt_navigator": 49.53125
+  },
+  "ok": true
+ },
+ {
+  "status": 4,
+  "sim_s": 16.520000000000003,
+  "error_m": 0.026471453435383728,
+  "yaw_error_rad": 0.07476899670490944,
+  "drift_m": 7.1157380842876185e-06,
+  "amcl_error_m": 0.006922018846587888,
+  "commands": 246,
+  "final_command": 0.0,
+  "margin_m": 0.21992508219554757,
+  "rss_mb": {
+   "gazebo": 91.046875,
+   "bridge": 34.484375,
+   "model": 18.296875,
+   "map_server": 24.4375,
+   "amcl": 26.171875,
+   "planner_server": 40.265625,
+   "controller_server": 41.25,
+   "bt_navigator": 44.546875
+  },
+  "ok": true
+ },
+ {
+  "status": 4,
+  "sim_s": 19.659999999999997,
+  "error_m": 0.03176687805769329,
+  "yaw_error_rad": 0.0892967359285709,
+  "drift_m": 6.958161850776608e-07,
+  "amcl_error_m": 0.03733948450588276,
+  "commands": 293,
+  "final_command": 0.0,
+  "margin_m": 0.22498117528350597,
+  "rss_mb": {
+   "gazebo": 90.953125,
+   "bridge": 34.484375,
+   "model": 18.3125,
+   "map_server": 24.4375,
+   "amcl": 26.140625,
+   "planner_server": 40.25,
+   "controller_server": 41.234375,
+   "bt_navigator": 44.5
+  },
+  "ok": true
+ },
+ {
+  "status": 4,
+  "sim_s": 18.620000000000005,
+  "error_m": 0.023434832841031497,
+  "yaw_error_rad": 0.10307349703347235,
+  "drift_m": 6.189262405924134e-07,
+  "amcl_error_m": 0.01286011994107992,
+  "commands": 278,
+  "final_command": 0.0,
+  "margin_m": 0.23133177521200327,
+  "rss_mb": {
+   "gazebo": 80.953125,
+   "bridge": 31.96875,
+   "model": 16.25,
+   "map_server": 24.421875,
+   "amcl": 26.140625,
+   "planner_server": 40.3125,
+   "controller_server": 41.28125,
+   "bt_navigator": 44.5625
+  },
+  "ok": true
+ },
+ {
+  "status": 6,
+  "sim_s": 24.61999999999999,
+  "error_m": 0.02631325947476939,
+  "yaw_error_rad": 0.38602144371276176,
+  "drift_m": 2.0365222449599393e-07,
+  "amcl_error_m": 0.026831761688884154,
+  "commands": 368,
+  "final_command": 0.0,
+  "margin_m": 0.2211140883926897,
+  "rss_mb": {
+   "gazebo": 26.109375,
+   "bridge": 19.90625,
+   "model": 10.1875,
+   "map_server": 10.421875,
+   "amcl": 13.84375,
+   "planner_server": 20.703125,
+   "controller_server": 21.578125,
+   "bt_navigator": 20.078125
+  },
+  "ok": false
+ },
+ {
+  "status": 4,
+  "sim_s": 16.83999999999999,
+  "error_m": 0.02540430351845301,
+  "yaw_error_rad": 0.0894431633777053,
+  "drift_m": 7.047408573327487e-06,
+  "amcl_error_m": 0.00918117002735035,
+  "commands": 251,
+  "final_command": 0.0,
+  "margin_m": 0.2203925853582968,
+  "rss_mb": {
+   "gazebo": 26.359375,
+   "bridge": 19.90625,
+   "model": 10.171875,
+   "map_server": 10.421875,
+   "amcl": 13.875,
+   "planner_server": 20.9375,
+   "controller_server": 21.734375,
+   "bt_navigator": 20.765625
+  },
+  "ok": true
+ }
+]

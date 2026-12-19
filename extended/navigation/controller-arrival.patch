@@ -1,0 +1,66 @@
+--- a/include/nav2_controller/controller_server.hpp
++++ b/include/nav2_controller/controller_server.hpp
+@@ -271,6 +271,8 @@
+ 
+   // Whether we've published the single controller warning yet
+   geometry_msgs::msg::PoseStamped end_pose_;
++  // Distance to the goal at the last goal check
++  double goal_distance_{0.0};
+ 
+   // Last time the controller generated a valid command
+   rclcpp::Time last_valid_cmd_time_;
+--- a/src/controller_server.cpp
++++ b/src/controller_server.cpp
+@@ -495,6 +495,7 @@
+     }
+ 
+     setPlannerPath(goal->path);
++    goal_checkers_[current_goal_checker_]->reset();
+     if (!current_progress_checker_.empty()) {
+       progress_checkers_[current_progress_checker_]->reset();
+     }
+@@ -632,9 +633,20 @@
+   }
+   controllers_[current_controller_]->setPlan(path);
+ 
++  // Replanning to the same goal must not forget that a stateful checker reached it,
++  // unless the robot has clearly left it since.
++  geometry_msgs::msg::Pose pose_tolerance;
++  geometry_msgs::msg::Twist vel_tolerance;
++  const bool near_goal =
++    goal_checkers_[current_goal_checker_]->getTolerances(pose_tolerance, vel_tolerance) &&
++    goal_distance_ <= 2.0 * pose_tolerance.position.x;
++  const bool same_goal = end_pose_.pose == path.poses.back().pose &&
++    end_pose_.header.frame_id == path.header.frame_id;
+   end_pose_ = path.poses.back();
+   end_pose_.header.frame_id = path.header.frame_id;
+-  goal_checkers_[current_goal_checker_]->reset();
++  if (!same_goal || !near_goal) {
++    goal_checkers_[current_goal_checker_]->reset();
++  }
+ 
+   RCLCPP_DEBUG(
+     get_logger(), "Path end point is (%.2f, %.2f)",
+@@ -738,7 +750,10 @@
+     }
+     std::string current_goal_checker;
+     if (findGoalCheckerId(goal->goal_checker_id, current_goal_checker)) {
+-      current_goal_checker_ = current_goal_checker;
++      if (current_goal_checker_ != current_goal_checker) {
++        current_goal_checker_ = current_goal_checker;
++        goal_checkers_[current_goal_checker_]->reset();
++      }
+     } else {
+       RCLCPP_INFO(
+         get_logger(), "Terminating action, invalid goal checker %s requested.",
+@@ -817,6 +832,10 @@
+   {
+     throw nav2_core::ControllerTFError("Failed to transform end pose to global frame");
+   }
++
++  goal_distance_ = std::hypot(
++    pose.pose.position.x - transformed_end_pose.pose.position.x,
++    pose.pose.position.y - transformed_end_pose.pose.position.y);
+ 
+   return goal_checkers_[current_goal_checker_]->isGoalReached(
+     pose.pose, transformed_end_pose.pose,

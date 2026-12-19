@@ -1,6 +1,7 @@
 """Drive Scout only through Nav2 actions. Ground truth is an independent observer."""
 import argparse
 from contextlib import ExitStack
+import ctypes
 import json
 import math
 import os
@@ -42,6 +43,7 @@ BLOCK = (GOAL[0], GOAL[1], 0.30, 0.30)
 # nav2_msgs/ComputePathToPose codes that mean the goal itself cannot be reached.
 BLOCKED_CODES = {206: 'GOAL_OCCUPIED', 208: 'NO_VALID_PATH'}
 RADIUS = 0.31
+LIBPROC = ctypes.CDLL('/usr/lib/libproc.dylib', use_errno=True)
 RECOVERY_TREE = EXT / ('install/share/nav2_bt_navigator/behavior_trees/'
                        'navigate_to_pose_w_replanning_and_recovery.xml')
 
@@ -303,6 +305,8 @@ class Scout:
         if self.gui:
             self.wait(lambda: (self.log / 'gui-ready').exists(), 40, 'Waiting for Gazebo GUI')
             live.capture(self, 'start')
+        if self.laps:
+            return self.endurance(self.laps)
         if self.blocked or self.recover:
             # Everything the planner may accept as B must already be impassable.
             spots = [(GOAL[0] + dx, GOAL[1] + dy) for dx in (-0.05, 0, 0.05)
@@ -356,6 +360,83 @@ class Scout:
             stop = time.monotonic() + 5
             self.wait(lambda: time.monotonic() >= stop or self.children['gui'].poll() is not None,
                       7, 'Showing the final Gazebo position for five seconds')
+
+    def endurance(self, laps):
+        """Drive B, A, B, A... in one session. Every leg must meet the single-drive limits."""
+        x, y, yaw = GOAL
+        ends = [GOAL, (0.0, 0.0, math.remainder(yaw + math.pi, math.tau))]
+        legs, failed = [], []
+        for index in range(2 * laps):
+            target = ends[index % 2]
+            req = NavigateToPose.Goal()
+            req.pose.header.frame_id = self.goal_frame
+            req.pose.header.stamp.sec = int(self.clock)
+            req.pose.pose.position.x, req.pose.pose.position.y = target[:2]
+            req.pose.pose.orientation.z = math.sin(target[2] / 2)
+            req.pose.pose.orientation.w = math.cos(target[2] / 2)
+            begin = len(self.actual) - 1
+            commands = self.commands
+            future = self.client.send_goal_async(req, feedback_callback=self.on_feedback)
+            self.wait(future.done, 10, f'Leg {index + 1} of {2 * laps} to {"BA"[index % 2]}')
+            if not future.result().accepted:
+                raise RuntimeError(f'Leg {index + 1} rejected')
+            result = future.result().get_result_async()
+            self.wait(result.done, 120, 'Driving')
+            stopped = self.actual[-1][3]
+            self.wait(lambda: self.actual[-1][3] >= stopped + 1.2, 10, 'Verifying a stop')
+            track = self.actual[begin:]
+            end = track[-1]
+            settled = [p for p in track if p[3] >= end[3] - 1]
+            estimate = self.estimates[-1].pose.pose.position
+            leg = dict(
+                status=result.result().status, sim_s=stopped - track[0][3],
+                error_m=distance(end, target),
+                yaw_error_rad=abs(math.remainder(end[2] - target[2], math.tau)),
+                drift_m=max(distance(p, end) for p in settled),
+                amcl_error_m=math.hypot(end[0] - estimate.x, end[1] - estimate.y),
+                commands=self.commands - commands,
+                final_command=max(map(abs, self.velocity)),
+                margin_m=min(map(clearance, track)) - RADIUS if self.detour else None,
+                footprint_mb=self.memory())
+            leg['ok'] = bool(
+                leg['status'] == GoalStatus.STATUS_SUCCEEDED and leg['error_m'] <= 0.10 and
+                leg['yaw_error_rad'] <= 0.22 and leg['drift_m'] <= 0.01 and
+                leg['amcl_error_m'] <= 0.12 and leg['commands'] and
+                leg['final_command'] < 1e-4 and (not self.detour or leg['margin_m'] > 0))
+            legs.append(leg)
+            # Written after every leg so that an interrupted run keeps its evidence.
+            (self.log / 'legs.json').write_text(json.dumps(legs, indent=1) + '\n')
+            print(f"{'PASS' if leg['ok'] else 'FAIL'}  leg {index + 1}: {leg['error_m'] * 100:.1f} cm, "
+                  f"AMCL {leg['amcl_error_m'] * 100:.1f} cm, {leg['sim_s']:.0f} s, "
+                  f"{sum(leg['footprint_mb'].values()):.0f} MB")
+            if not leg['ok']:
+                failed.append(index + 1)
+        if failed:
+            raise RuntimeError(f'Legs outside limits: {failed}')
+        # Allow startup allocations, then compare the second leg pair with the last one.
+        growth = {name: legs[-1]['footprint_mb'][name] - legs[min(3, len(legs) - 1)]['footprint_mb'][name]
+                  for name in legs[-1]['footprint_mb']}
+        result = dict(mode='endurance', legs=len(legs), sim_s=sum(v['sim_s'] for v in legs),
+                      worst_error_m=max(v['error_m'] for v in legs),
+                      worst_amcl_m=max(v['amcl_error_m'] for v in legs),
+                      worst_margin_m=min(v['margin_m'] for v in legs) if self.detour else None,
+                      footprint_growth_mb=growth, recoveries=self.recoveries)
+        (self.log / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
+        print(f"PASS  {len(legs)} legs  |  worst {result['worst_error_m'] * 100:.1f} cm  |  "
+              f"AMCL worst {result['worst_amcl_m'] * 100:.1f} cm")
+        print('Memory change in MB', {k: round(v, 1) for k, v in growth.items()})
+        print('Full report', self.log / 'result.json')
+
+    def memory(self):
+        """Physical footprint in MB. Unlike resident size it includes compressed memory."""
+        result = {}
+        for name, proc in self.children.items():
+            usage = (ctypes.c_uint64 * 64)()
+            if LIBPROC.proc_pid_rusage(proc.pid, 0, ctypes.byref(usage)):
+                raise OSError(ctypes.get_errno(), f'No memory usage for {name}')
+            # rusage_info_v0: a 16-byte UUID, seven counters, then ri_phys_footprint
+            result[name] = usage[9] / 2**20
+        return result
 
     def finish_blocked(self, handle):
         if handle.accepted:
@@ -511,6 +592,7 @@ def main():
     mode.add_argument('--blocked', action='store_true', help='Place B inside a solid box')
     mode.add_argument('--dynamic', action='store_true', help='Slide a box into the path')
     mode.add_argument('--recover', action='store_true', help='Free B after two recoveries')
+    mode.add_argument('--laps', type=int, default=0, help='Drive to B and back this many times')
     mapping = args.add_mutually_exclusive_group()
     mapping.add_argument('--save-map', action='store_true', help='Save the live SLAM room map')
     mapping.add_argument('--localize', type=Path, help='Load a saved Scout lab.yaml with AMCL')
@@ -522,6 +604,8 @@ def main():
         args.error('Map persistence checks require a drive')
     if opts.detour and (opts.dynamic or opts.recover):
         args.error('The moving box already blocks the route')
+    if opts.laps and not opts.localize:
+        args.error('Laps need --localize, wheel odometry alone drifts')
     rclpy.init(args=[])
     node = rclpy.create_node('scout_route_observer')
     try:
@@ -531,6 +615,7 @@ def main():
                 if not opts.sensors:
                     scout.client = ActionClient(node, NavigateToPose, '/navigate_to_pose')
                 scout.gui = opts.gui
+                scout.laps = opts.laps
                 scout.save_map = opts.save_map
                 scout.room = bool(opts.save_map or opts.localize)
                 scout.simulate(opts.detour, opts.blocked, opts.dynamic, opts.recover)

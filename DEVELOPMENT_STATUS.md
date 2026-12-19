@@ -177,3 +177,9 @@ A series of 16 fresh simulations ran one at a time on alternating middleware. Al
 | Cancel, direct with SLAM | 1 each | 97.8 cm short, 1.7 cm | not applicable | 0 |
 
 Limits: one box, one crossing direction, one speed and a short indoor route. The controller stops for the box and Nav2 replans at 1 Hz. An obstacle that hits a stopped robot, people, and crowded scenes are not covered.
+
+## 2026-12-19 • Repeated drives and the arrival fix
+
+The first --laps run failed at leg 5 of 6 ([before](extended/navigation/evidence/endurance-before.json), logs/nav-laps1.log). Scout was 2.6 cm from B but kept turning between the goal heading and the path until Nav2 reported "Failed to make progress". AMCL was about 3 cm off, the position tolerance is 2.5 cm, and each replan cleared the arrived state. Two narrow patches keep that state for an unchanged goal. Tolerances and test limits are unchanged.
+
+After the fix nav2_controller passed 8/8 and nav2_regulated_pure_pursuit_controller 7/7 CTest entries, including new cases for this state (logs/nav-arrival-tests.log). A 20-leg run on Cyclone passed every leg in 16 to 17 s, worst final error 4.7 cm, worst AMCL error 3.7 cm ([after](extended/navigation/evidence/endurance.json), logs/nav-laps2.log). These two files list resident memory, which falls when macOS compresses memory and does not show leaks. Later runs record the physical footprint.

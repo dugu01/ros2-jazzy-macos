@@ -1,0 +1,80 @@
+--- a/include/nav2_regulated_pure_pursuit_controller/regulated_pure_pursuit_controller.hpp
++++ b/include/nav2_regulated_pure_pursuit_controller/regulated_pure_pursuit_controller.hpp
+@@ -221,6 +221,7 @@
+   bool finished_cancelling_ = false;
+   bool is_rotating_to_heading_ = false;
+   bool has_reached_xy_tolerance_ = false;
++  double dist_to_goal_ = 0.0;
+ 
+   std::shared_ptr<rclcpp_lifecycle::LifecyclePublisher<nav_msgs::msg::Path>> global_path_pub_;
+   std::shared_ptr<rclcpp_lifecycle::LifecyclePublisher<geometry_msgs::msg::PointStamped>>
+--- a/src/regulated_pure_pursuit_controller.cpp
++++ b/src/regulated_pure_pursuit_controller.cpp
+@@ -326,6 +326,7 @@
+ 
+   double dist_to_goal = std::hypot(
+     carrot_pose.pose.position.x, carrot_pose.pose.position.y);
++  dist_to_goal_ = dist_to_goal;
+ 
+   if (params_->stateful) {
+     if (!has_reached_xy_tolerance_ && dist_to_goal < goal_dist_tol_) {
+@@ -485,7 +486,15 @@
+ 
+ void RegulatedPurePursuitController::setPlan(const nav_msgs::msg::Path & path)
+ {
+-  has_reached_xy_tolerance_ = false;
++  // Replanning to the same goal must not restart the approach once it was reached,
++  // unless the robot has clearly left it since.
++  const auto previous = path_handler_->getPlan();
++  const bool same_goal = !previous.poses.empty() && !path.poses.empty() &&
++    previous.header.frame_id == path.header.frame_id &&
++    previous.poses.back().pose == path.poses.back().pose;
++  if (!same_goal || dist_to_goal_ > 2.0 * goal_dist_tol_) {
++    has_reached_xy_tolerance_ = false;
++  }
+   path_handler_->setPlan(path);
+ }
+ 
+--- a/test/test_regulated_pp.cpp
++++ b/test/test_regulated_pp.cpp
+@@ -600,6 +600,40 @@
+   // Move outside tolerance again - still expect true (due to persistent state)
+   carrot.pose.position.y = 0.26;
+   EXPECT_EQ(ctrl->shouldRotateToGoalHeadingWrapper(carrot), true);
++
++  // Replanning to the same goal keeps the state
++  nav_msgs::msg::Path plan;
++  plan.header.frame_id = "map";
++  plan.poses.resize(2);
++  plan.poses.back().pose.position.x = 1.0;
++  ctrl->setPlan(plan);
++  carrot.pose.position.y = 0.24;
++  EXPECT_EQ(ctrl->shouldRotateToGoalHeadingWrapper(carrot), true);
++  carrot.pose.position.y = 0.26;
++  EXPECT_EQ(ctrl->shouldRotateToGoalHeadingWrapper(carrot), true);
++  plan.poses.front().pose.position.y = 0.1;
++  ctrl->setPlan(plan);
++  EXPECT_EQ(ctrl->shouldRotateToGoalHeadingWrapper(carrot), true);
++
++  // A different goal clears it
++  plan.poses.back().pose.position.x = 2.0;
++  ctrl->setPlan(plan);
++  EXPECT_EQ(ctrl->shouldRotateToGoalHeadingWrapper(carrot), false);
++
++  // So does replanning after the robot has left the goal
++  carrot.pose.position.y = 0.24;
++  EXPECT_EQ(ctrl->shouldRotateToGoalHeadingWrapper(carrot), true);
++  carrot.pose.position.y = 0.6;
++  EXPECT_EQ(ctrl->shouldRotateToGoalHeadingWrapper(carrot), true);
++  ctrl->setPlan(plan);
++  EXPECT_EQ(ctrl->shouldRotateToGoalHeadingWrapper(carrot), false);
++
++  // And a reset, which the server calls when a task ends
++  carrot.pose.position.y = 0.24;
++  EXPECT_EQ(ctrl->shouldRotateToGoalHeadingWrapper(carrot), true);
++  ctrl->reset();
++  carrot.pose.position.y = 0.26;
++  EXPECT_EQ(ctrl->shouldRotateToGoalHeadingWrapper(carrot), false);
+ }
+ 
+ TEST(RegulatedPurePursuitTest, applyConstraints)
