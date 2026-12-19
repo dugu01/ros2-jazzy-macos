@@ -1,0 +1,382 @@
+--- a/moveit_common/cmake/moveit_package.cmake
++++ b/moveit_common/cmake/moveit_package.cmake
+@@ -64,6 +64,19 @@
+     add_compile_definitions(_USE_MATH_DEFINES)
+   endif()
+ 
++  if(APPLE)
++    # Package managers for macOS keep the headers of all libraries in one folder.
++    # Tests link the GoogleTest of ROS, so its headers have to come first. SYSTEM is
++    # needed: Clang ignores -I for a folder that is also given with -isystem.
++    foreach(_vendor gtest_vendor gmock_vendor)
++      find_package(${_vendor} QUIET)
++      if(${_vendor}_FOUND)
++        include_directories(BEFORE SYSTEM
++                            "${${_vendor}_DIR}/../../../src/${_vendor}/include")
++      endif()
++    endforeach()
++  endif()
++
+   option(MOVEIT_CI_WARNINGS "Enable all warnings used by CI" ON)
+   if(MOVEIT_CI_WARNINGS)
+     if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+--- a/moveit_core/ConfigExtras.cmake
++++ b/moveit_core/ConfigExtras.cmake
+@@ -12,3 +12,16 @@
+   serialization
+   system
+   thread)
++
++if(APPLE)
++  # Boost iostreams links these by name only, but the linker does not search the
++  # folder of Boost
++  foreach(_library zstd lzma)
++    if(NOT TARGET ${_library})
++      find_library(_${_library}_path NAMES ${_library} REQUIRED)
++      add_library(${_library} INTERFACE IMPORTED)
++      set_target_properties(
++        ${_library} PROPERTIES INTERFACE_LINK_LIBRARIES "${_${_library}_path}")
++    endif()
++  endforeach()
++endif()
+--- a/moveit_planners/ompl/ompl_interface/CMakeLists.txt
++++ b/moveit_planners/ompl/ompl_interface/CMakeLists.txt
+@@ -41,6 +41,10 @@
+ set_target_properties(moveit_ompl_interface PROPERTIES LINK_FLAGS
+                                                        "${OpenMP_CXX_FLAGS}")
+ target_link_libraries(moveit_ompl_interface PUBLIC ompl::ompl)
++if(APPLE)
++  # The compiler flag alone does not link the OpenMP library of macOS
++  target_link_libraries(moveit_ompl_interface PRIVATE OpenMP::OpenMP_CXX)
++endif()
+ add_executable(moveit_generate_state_database
+                scripts/generate_state_database.cpp)
+ target_link_libraries(moveit_generate_state_database moveit_ompl_interface)
+--- a/moveit_planners/pilz_industrial_motion_planner/CMakeLists.txt
++++ b/moveit_planners/pilz_industrial_motion_planner/CMakeLists.txt
+@@ -64,7 +64,8 @@
+ )
+ 
+ add_library(planning_context_loader_base SHARED src/planning_context_loader.cpp)
+-target_link_libraries(planning_context_loader_base cartesian_limits_parameters)
++target_link_libraries(planning_context_loader_base cartesian_limits_parameters
++                      joint_limits_common)
+ ament_target_dependencies(planning_context_loader_base
+                           ${THIS_PACKAGE_INCLUDE_DEPENDS})
+ 
+@@ -79,7 +80,8 @@
+   trajectory_generation_common SHARED
+   src/trajectory_functions.cpp src/trajectory_generator.cpp
+   src/trajectory_blender_transition_window.cpp)
+-target_link_libraries(trajectory_generation_common cartesian_limits_parameters)
++target_link_libraries(trajectory_generation_common cartesian_limits_parameters
++                      joint_limits_common)
+ ament_target_dependencies(trajectory_generation_common
+                           ${THIS_PACKAGE_INCLUDE_DEPENDS})
+ 
+--- a/moveit_py/src/moveit/moveit_py_utils/CMakeLists.txt
++++ b/moveit_py/src/moveit/moveit_py_utils/CMakeLists.txt
+@@ -8,6 +8,10 @@
+ 
+ ament_target_dependencies(moveit_py_utils rclcpp moveit_msgs geometry_msgs
+                           pybind11)
++if(APPLE)
++  # Python symbols come from the interpreter at run time
++  target_link_libraries(moveit_py_utils pybind11::python_link_helper)
++endif()
+ 
+ install(
+   TARGETS moveit_py_utils
+--- a/moveit_ros/move_group/CMakeLists.txt
++++ b/moveit_ros/move_group/CMakeLists.txt
+@@ -73,7 +73,7 @@
+ ament_target_dependencies(list_move_group_capabilities
+                           ${THIS_PACKAGE_INCLUDE_DEPENDS})
+ target_link_libraries(list_move_group_capabilities
+-                      moveit_move_group_capabilities_base fmt)
++                      moveit_move_group_capabilities_base fmt::fmt)
+ 
+ install(TARGETS move_group list_move_group_capabilities
+         RUNTIME DESTINATION lib/moveit_ros_move_group)
+--- a/moveit_ros/move_group/src/list_capabilities.cpp
++++ b/moveit_ros/move_group/src/list_capabilities.cpp
+@@ -37,6 +37,7 @@
+ #include <moveit/move_group/move_group_capability.hpp>
+ #include <pluginlib/class_loader.hpp>
+ #include <fmt/format.h>
++#include <fmt/ranges.h>
+ 
+ int main(int /*argc*/, char** /*argv*/)
+ {
+--- a/moveit_ros/perception/CMakeLists.txt
++++ b/moveit_ros/perception/CMakeLists.txt
+@@ -17,8 +17,8 @@
+ 
+   set(GL_LIBS ${GL_LIBS} ${OPENGL_LIBRARIES})
+   if(APPLE)
+-    find_package(FreeGLUT REQUIRED)
+-    set(SYSTEM_GL_LIBRARIES ${GLEW_LIBRARIES} GLEW::GLEW FreeGLUT::freeglut)
++    # CGL, part of the OpenGL framework, creates the context without a window
++    set(SYSTEM_GL_LIBRARIES ${GLEW_LIBRARIES} GLEW::GLEW)
+   else()
+     find_package(GLUT REQUIRED)
+     if(WIN32)
+@@ -30,10 +30,6 @@
+   set(PERCEPTION_GL_INCLUDE_DIRS "mesh_filter/include"
+                                  "depth_image_octomap_updater/include")
+   set(SYSTEM_GL_INCLUDE_DIRS ${GLEW_INCLUDE_DIR} ${GLUT_INCLUDE_DIR})
+-endif()
+-
+-if(APPLE)
+-  find_package(X11 REQUIRED)
+ endif()
+ 
+ find_package(ament_cmake REQUIRED)
+--- a/moveit_ros/perception/mesh_filter/CMakeLists.txt
++++ b/moveit_ros/perception/mesh_filter/CMakeLists.txt
+@@ -29,6 +29,13 @@
+ # display, will not configure tests for moveit_ros_perception/mesh_filter")
+ # endif() endif()
+ 
++if(BUILD_TESTING AND APPLE)
++  # macOS renders without a window, so this test needs no display
++  find_package(ament_cmake_gtest REQUIRED)
++  ament_add_gtest(mesh_filter_test test/mesh_filter_test.cpp)
++  target_link_libraries(mesh_filter_test moveit_mesh_filter)
++endif()
++
+ install(DIRECTORY include/ DESTINATION include/moveit_ros_perception)
+ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/moveit_mesh_filter_export.h
+         DESTINATION include/moveit_ros_perception)
+--- a/moveit_ros/perception/mesh_filter/src/gl_renderer.cpp
++++ b/moveit_ros/perception/mesh_filter/src/gl_renderer.cpp
+@@ -36,12 +36,13 @@
+ 
+ #include <GL/glew.h>
+ #ifdef __APPLE__
++#include <OpenGL/OpenGL.h>
+ #include <OpenGL/glu.h>
+ #else
+ #include <GL/glu.h>
+ #include <GL/glut.h>
+-#endif
+ #include <GL/freeglut.h>
++#endif
+ #include <moveit/mesh_filter/gl_renderer.hpp>
+ #include <moveit/utils/logger.hpp>
+ #include <sstream>
+@@ -362,14 +363,51 @@
+ 
+ namespace
+ {
++#ifdef __APPLE__
++// All rendering goes to a frame buffer object. macOS allows windows only in the main thread, but the
++// filter runs in its own thread, so use a context without a window.
++void createContextWithoutWindow()
++{
++  const CGLPixelFormatAttribute attributes[] = {
++    kCGLPFAOpenGLProfile, static_cast<CGLPixelFormatAttribute>(kCGLOGLPVersion_Legacy),
++    kCGLPFAColorSize,     static_cast<CGLPixelFormatAttribute>(24),
++    kCGLPFADepthSize,     static_cast<CGLPixelFormatAttribute>(24),
++    kCGLPFAAllowOfflineRenderers,
++    static_cast<CGLPixelFormatAttribute>(0)
++  };
++  CGLPixelFormatObj format = nullptr;
++  GLint formats = 0;
++  CGLContextObj context = nullptr;
++  CGLError error = CGLChoosePixelFormat(attributes, &format, &formats);
++  if (error == kCGLNoError && !format)
++    error = kCGLBadPixelFormat;
++  if (error == kCGLNoError)
++    error = CGLCreateContext(format, nullptr, &context);
++  if (format)
++    CGLReleasePixelFormat(format);
++  if (error == kCGLNoError)
++    error = CGLSetCurrentContext(context);
++  if (error != kCGLNoError)
++    throw runtime_error(string("Unable to create an OpenGL context: ") + CGLErrorString(error));
++}
++
++void deleteContextWithoutWindow()
++{
++  CGLContextObj context = CGLGetCurrentContext();
++  CGLSetCurrentContext(nullptr);
++  CGLReleaseContext(context);
++}
++#else
+ void nullDisplayFunction()
+ {
+ }
++#endif
+ }  // namespace
+ 
+ void mesh_filter::GLRenderer::createGLContext()
+ {
+   std::unique_lock<std::mutex> _(s_context_lock);
++#ifndef __APPLE__
+   if (!s_glut_initialized)
+   {
+     char buffer[1];
+@@ -380,6 +418,7 @@
+     glutInitDisplayMode(GLUT_SINGLE | GLUT_RGB | GLUT_DEPTH);
+     s_glut_initialized = true;
+   }
++#endif
+ 
+   // check if our thread is initialized
+   std::thread::id thread_id = std::this_thread::get_id();
+@@ -387,12 +426,17 @@
+ 
+   if (context_it == s_context.end())
+   {
++#ifdef __APPLE__
++    createContextWithoutWindow();
++#endif
+     s_context.insert({ thread_id, std::pair<unsigned, GLuint>(1, 0) });
+ 
++#ifndef __APPLE__
+     glutInitWindowPosition(glutGet(GLUT_SCREEN_WIDTH) + 30000, 0);
+     glutInitWindowSize(1, 1);
+     GLuint window_id = glutCreateWindow("mesh_filter");
+     glutDisplayFunc(nullDisplayFunction);
++#endif
+ 
+     GLenum err = glewInit();
+     if (GLEW_OK != err)
+@@ -402,6 +446,7 @@
+ 
+       throw(runtime_error(error_stream.str()));
+     }
++#ifndef __APPLE__
+     glutIconifyWindow();
+     glutHideWindow();
+ 
+@@ -409,6 +454,7 @@
+       glutMainLoopEvent();
+ 
+     s_context.at(thread_id) = std::pair<unsigned, GLuint>(1, window_id);
++#endif
+   }
+   else
+     ++(context_it->second.first);
+@@ -428,7 +474,11 @@
+ 
+   if (--(context_it->second.first) == 0)
+   {
++#ifdef __APPLE__
++    deleteContextWithoutWindow();
++#else
+     glutDestroyWindow(context_it->second.second);
++#endif
+     s_context.erase(context_it);
+   }
+ }
+--- a/moveit_ros/perception/point_containment_filter/CMakeLists.txt
++++ b/moveit_ros/perception/point_containment_filter/CMakeLists.txt
+@@ -8,5 +8,8 @@
+                       PROPERTIES LINK_FLAGS "${OpenMP_CXX_FLAGS}")
+ ament_target_dependencies(moveit_point_containment_filter rclcpp sensor_msgs
+                           geometric_shapes moveit_core)
++if(APPLE)
++  target_link_libraries(moveit_point_containment_filter OpenMP::OpenMP_CXX)
++endif()
+ 
+ install(DIRECTORY include/ DESTINATION include/moveit_ros_perception)
+--- a/moveit_ros/perception/pointcloud_octomap_updater/CMakeLists.txt
++++ b/moveit_ros/perception/pointcloud_octomap_updater/CMakeLists.txt
+@@ -37,5 +37,8 @@
+   pluginlib)
+ target_link_libraries(moveit_pointcloud_octomap_updater
+                       moveit_pointcloud_octomap_updater_core)
++if(APPLE)
++  target_link_libraries(moveit_pointcloud_octomap_updater_core OpenMP::OpenMP_CXX)
++endif()
+ 
+ install(DIRECTORY include/ DESTINATION include/moveit_ros_perception)
+--- a/moveit_ros/perception/semantic_world/CMakeLists.txt
++++ b/moveit_ros/perception/semantic_world/CMakeLists.txt
+@@ -14,5 +14,6 @@
+   tf2_eigen
+   Eigen3
+   Boost)
++target_link_libraries(moveit_semantic_world PUBLIC ${OpenCV_LIBS})
+ 
+ install(DIRECTORY include/ DESTINATION include/moveit_ros_perception)
+--- a/moveit_ros/planning/planning_pipeline/src/planning_pipeline.cpp
++++ b/moveit_ros/planning/planning_pipeline/src/planning_pipeline.cpp
+@@ -36,6 +36,7 @@
+ 
+ #include <moveit/planning_pipeline/planning_pipeline.hpp>
+ #include <fmt/format.h>
++#include <fmt/ranges.h>
+ #include <moveit/utils/logger.hpp>
+ 
+ namespace
+--- a/moveit_ros/planning/planning_scene_monitor/src/planning_scene_monitor.cpp
++++ b/moveit_ros/planning/planning_scene_monitor/src/planning_scene_monitor.cpp
+@@ -58,6 +58,7 @@
+ #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+ 
+ #include <fmt/format.h>
++#include <fmt/ranges.h>
+ #include <memory>
+ 
+ #include <std_msgs/msg/string.hpp>
+--- a/moveit_ros/trajectory_cache/test/CMakeLists.txt
++++ b/moveit_ros/trajectory_cache/test/CMakeLists.txt
+@@ -5,14 +5,21 @@
+   find_package(ros_testing REQUIRED)
+   find_package(warehouse_ros_sqlite REQUIRED)
+ 
++  set(fixture_type SHARED)
++  if(APPLE)
++    # GoogleTest is linked into the tests only, which a shared library of macOS does
++    # not allow
++    set(fixture_type STATIC)
++  endif()
++
+   # Fixtures.
+-  add_library(warehouse_fixture SHARED fixtures/warehouse_fixture.cpp)
++  add_library(warehouse_fixture ${fixture_type} fixtures/warehouse_fixture.cpp)
+   target_include_directories(
+     warehouse_fixture PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>)
+   ament_target_dependencies(warehouse_fixture ${TRAJECTORY_CACHE_DEPENDENCIES}
+                             ament_cmake_gtest warehouse_ros_sqlite)
+ 
+-  add_library(move_group_fixture SHARED fixtures/move_group_fixture.cpp)
++  add_library(move_group_fixture ${fixture_type} fixtures/move_group_fixture.cpp)
+   target_include_directories(
+     move_group_fixture PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>)
+   ament_target_dependencies(move_group_fixture ${TRAJECTORY_CACHE_DEPENDENCIES}
+--- a/moveit_ros/warehouse/CMakeLists.txt
++++ b/moveit_ros/warehouse/CMakeLists.txt
+@@ -56,7 +56,8 @@
+ add_executable(moveit_save_to_warehouse src/save_to_warehouse.cpp)
+ ament_target_dependencies(moveit_save_to_warehouse
+                           ${THIS_PACKAGE_INCLUDE_DEPENDS})
+-target_link_libraries(moveit_save_to_warehouse moveit_warehouse fmt)
++target_link_libraries(moveit_save_to_warehouse moveit_warehouse
++                      fmt::fmt)
+ 
+ add_executable(moveit_warehouse_import_from_text src/import_from_text.cpp)
+ ament_target_dependencies(moveit_warehouse_import_from_text
+--- a/moveit_ros/warehouse/src/save_to_warehouse.cpp
++++ b/moveit_ros/warehouse/src/save_to_warehouse.cpp
+@@ -44,6 +44,7 @@
+ #include <boost/program_options/parsers.hpp>
+ #include <boost/program_options/variables_map.hpp>
+ #include <fmt/format.h>
++#include <fmt/ranges.h>
+ #include <tf2_ros/transform_listener.h>
+ #include <rclcpp/executors.hpp>
+ #include <rclcpp/experimental/buffers/intra_process_buffer.hpp>
+--- a/moveit_setup_assistant/moveit_setup_framework/src/urdf_config.cpp
++++ b/moveit_setup_assistant/moveit_setup_framework/src/urdf_config.cpp
+@@ -36,6 +36,7 @@
+ #include <moveit_setup_framework/utilities.hpp>
+ #include <moveit/rdf_loader/rdf_loader.hpp>
+ #include <fmt/format.h>
++#include <fmt/ranges.h>
+ 
+ namespace moveit_setup
+ {

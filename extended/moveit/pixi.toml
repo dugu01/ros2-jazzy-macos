@@ -1,0 +1,10 @@
+[workspace]
+name = "jazzy-moveit"
+channels = ["conda-forge"]
+platforms = [{ name = "osx-arm64-macos-14-0", subdir = "osx-arm64", macos = "14.0" }]
+
+[dependencies]
+fcl = "0.7.*"
+octomap = ">=1.9.7,<1.10"
+eigen = "3.4.0.*"
+qhull = "*"

@@ -41,7 +41,7 @@ The upstream checkouts stay unmodified. [prepare.sh](prepare.sh) copies a reposi
 | ros2_control_cmake | A new Clang 21 warning in GoogleTest headers is not an error |
 | backward_ros | No GNU linker options |
 | pal_statistics | Finds Boost |
-| gz_ros2_control | Uses the installed Harmonic instead of building a second one. The ROS context is shut down with the last plugin, not at process exit |
+| gz_ros2_control | Uses the installed Harmonic instead of building a second one. The ROS context is shut down with the last plugin, not at process exit. Mimic joints wait for the first physics step, before which Gazebo crashed |
 
 The core also changed. `rosidl_typesupport_c` and `rosidl_typesupport_cpp` now look for a message library beside the library that asks for it. macOS removes `DYLD_LIBRARY_PATH` when `/bin/sh` starts a program, and overlay messages were not found then.
 

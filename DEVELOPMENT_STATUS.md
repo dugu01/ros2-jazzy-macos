@@ -301,3 +301,20 @@ gz_ros2_control runs the same controllers inside Gazebo with DART. On Fast DDS a
 After the change of the mutex all 60 packages were rebuilt. These test programs were repeated and pass: all of realtime_tools, hardware_interface, hardware_interface_testing, joint_trajectory_controller and diff_drive_controller, and 7 of controller_manager. The other controller tests were not repeated with the new mutex.
 
 Not tested: physical motors, the gz_ros2_control demos, effort control in Gazebo.
+
+## 2026-12-20 MoveIt
+
+MoveIt 2.12.4 and its dependencies are built in the overlay, 69 packages. Details, patches and limits are in [extended/moveit](extended/moveit/README.md).
+
+The tests ran once: 8 of 136 CTest entries failed and pass after fixes. The 7 stomp tests, which upstream leaves off, were then switched on and pass. Two benchmarks are skipped. The Python tests of joint_state_publisher (39) and launch_param_builder (1) pass.
+
+| Failures | Cause |
+| --- | --- |
+| warehouse_ros_sqlite, 6 of the trajectory cache | The plugin hid its type information, so class_loader rejected it on macOS |
+| test_check_start_state_bounds | rclcpp: a node used its rcl context after it was freed, if the context had been initialized again in between |
+
+The rclcpp fix keeps the rcl context until the node handle is gone. A new test in test_context crashed with the previous library and passes now. The exported symbols of librclcpp did not change. Its 45 context, node, client, service, publisher, subscription, timer and executor test programs pass.
+
+A Panda arm in Gazebo went around a pillar four times on each middleware without contact and ended within 0.005 rad of each goal. The same move without planning hit the pillar. This also uncovered a crash of gz_ros2_control with mimic joints, fixed. The upstream demo with RViz ran once, and OMPL, Pilz, CHOMP and STOMP each returned a plan.
+
+Not tested: a live 3D sensor, physical arms, the Setup Assistant by hand.
