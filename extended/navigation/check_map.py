@@ -76,13 +76,19 @@ def check(node, out, mapper):
     return dict(map_updates=len(maps), transform_updates=len(transforms), last=last)
 
 
-def main(out):
-    args = ['extended/install/lib/slam_toolbox/async_slam_toolbox_node', '--ros-args',
-            '--params-file', 'extended/install/share/slam_toolbox/config/mapper_params_online_async.yaml']
+def mapper_args():
+    prefix = Path(__file__).resolve().parents[1] / 'install'
+    args = [str(prefix / 'lib/slam_toolbox/async_slam_toolbox_node'), '--ros-args',
+            '--params-file', str(prefix / 'share/slam_toolbox/config/mapper_params_online_async.yaml')]
     for param in ('base_frame:=base_link', 'use_sim_time:=true', 'scan_topic:=/scout/scan',
                   'minimum_travel_distance:=0.03', 'minimum_time_interval:=0.05',
                   'map_update_interval:=0.1', 'max_laser_range:=10.0'):
         args.extend(['-p', param])
+    return args
+
+
+def main(out):
+    args = mapper_args()
     rclpy.init()
     node = rclpy.create_node('scout_map_check')
     try:

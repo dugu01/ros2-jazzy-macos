@@ -12,13 +12,39 @@ bash extended/navigation/priority.sh
 bash extended/navigation/map.sh
 ```
 
-The build selects the currently integrated packages only. Pass package names to rebuild individual targets after dependencies have been installed. The test script accepts package names too. It runs the seven Nav2 suites checked here with failures propagated. CTest includes style and static analysis checks. Keep domains 75 (tests) and 76 (mapping) free, or specify NAV_TEST_DOMAIN and SCOUT_DOMAIN respectively. Use a dedicated domain so unrelated transforms and maps cannot satisfy the checks.
+The build selects the currently integrated packages only. Pass package names to rebuild individual targets after dependencies have been installed. The test script accepts package names too. It runs the integrated suites serially and propagates failures. The interface-only nav_2d_msgs package has no CTest entries. CTest includes style and static analysis checks. Keep domains 75 (tests) and 76 (mapping) free, or specify NAV_TEST_DOMAIN and SCOUT_DOMAIN respectively. Use a dedicated domain so unrelated transforms and maps cannot satisfy the checks.
 
-## What runs
+## Run Scout from A to B
+
+Use a clean terminal with the native core, Harmonic, DART, bridge, Scout and navigation overlay installed. Run one simulation at a time. The server runs headless. Each command starts a new simulation, traces progress in the terminal and shuts down its own processes on exit.
+
+```bash
+bash extended/navigation/route.sh --mapping
+bash extended/navigation/route.sh --mapping --detour
+bash extended/navigation/route.sh --mapping --cancel
+```
+
+Set `SCOUT_PLOT=1` to plot the measured track after a successful drive and open it in Preview. Set `SCOUT_REPLAY=1` for a top-down MP4 of the measured Gazebo chassis poses. Rendering uses Pillow, the local Pixi FFmpeg and macOS Arial. With both flags the runner saves both files and opens the video. For sensor diagnostics use `--sensors`. Omitting `--mapping` leaves SLAM Toolbox off. The default ROS domain is 85 with localhost discovery and Cyclone DDS. Set `SCOUT_DOMAIN` to change it. Gazebo uses a separate transport partition per run. Use only with the simulated Scout.
+
+The runner starts the [Gazebo lab](../workflow/lab.sdf), CPU lidar, ROS bridge and transforms. It verifies the start pose and wall range, activates Nav2 through its lifecycle services, and checks the lidar costmap before sending a single `NavigateToPose` goal. A is the origin and B is (1.20, 0.40) m with heading 0.322 rad. The [behavior tree](scout.xml) replans with NavFn A* at 1 Hz, and [Regulated Pure Pursuit](scout.yaml) controls the wheels. Only the controller publishes movement commands. The ground truth observer measures performance independently.
+
+Both rolling costmaps use lidar in the odometry frame. Unobserved space starts free. The optional mapper supplies a live grid and map-to-odom transform in parallel. Odometry still accumulates error on turns. This experiment makes no claim about saved-map localization, recovery behaviors or navigation through unknown environments.
+
+Each session prints its directory under `extended/reports/route.*`. Look at `events.log` for the sequence of operations and the individual process logs for diagnostics. `trajectory.json` contains the first plan and the simulated chassis and wheel tracks. The runner writes `result.json` after all applicable checks pass.
+
+- Arrival requires a successful action, a plan, feedback, movement commands, continuing lidar, a final zero command and a ground truth stop within 10 cm and 0.22 rad of B. The controller uses a tighter 2.5 cm position tolerance in odometry.
+- The detour inserts a solid box across the direct path, checks the initial laser return and verifies both the initial plan and measured robot center clear the box by more than the configured 31 cm robot radius.
+- Cancellation waits for at least 25 cm of movement, requires an acknowledged canceled goal and checks the robot stopped at least 30 cm short of B.
+- Every driving mode checks the last second for at most 1 cm drift and 0.025 rad rotation. With mapping enabled, at least two new stamped grids with free space and at least one occupied return are required after dispatch.
+
+## Mapping a recording
 
 The map check starts the installed asynchronous SLAM Toolbox node with its upstream Ceres configuration and shorter update thresholds for the 0.306 m Scout trip. It configures and activates the lifecycle node and runs the [existing replay](../workflow/replay.sh) with robot_state_publisher. Recorded Gazebo data supplies clock, wheel odometry, joint state, lidar and ground truth. The wrapper checks multiple distinct scan stamps for occupied and free cells, map dimensions and finite normalized map-to-odom transforms. The underlying replay independently checks the known wall distance, motion, wheel joints and TF. The final grid must place at least 20 occupied cells and at least 90 percent of all occupied cells within one grid step of the expected wall. Each run writes logs and a success-only result.json to a fresh extended/reports/slam.* directory.
 
 ## Native changes
+
+- The [behavior tree patch](bt-result.patch) adds the dependent template qualifier required by Apple Clang, uses explicit string ports and typed blackboard data in the tests, aligns the rate fixture with its half-second assertions and makes pose timestamp ordering deterministic. Standalone cppcheck gets the converter field visitor signature. The stuck detector uses equivalent history indices and the test fixture shares a nonthrowing cleanup path. All original assertions remain.
+- The [controller patch](controller-sqrt.patch) keeps the same test distances and evaluates the square roots as C++17 runtime constants.
 
 The [source preparation script](prepare.sh) checks the selected pins, archives the packages to a generated directory and applies narrow patches. It never writes into the downloaded repositories. Do not edit generated packages by hand.
 
@@ -31,4 +57,4 @@ Run tests serially or give independent packages distinct NAV_TEST_DOMAIN values.
 
 ## Remaining validation
 
-The [AMCL allocation patch](amcl-alloc.patch) checks every allocation in the map and particle-filter C sources and the node's map conversion and reconfiguration paths, keeping the C API. Two added fault-injection gtests exercise each failure point, and cppcheck is clean with no suppressions. Functional localization on a real map remains untested. The short replay does not prove loop closure, relocation after map reload or autonomous navigation. Continue with BehaviorTree.CPP, the controller and planner dependencies. Exercise a live Gazebo route with a real NavigateToPose action, independent ground truth, obstacle handling, cancellation and a verified stop. Preserve all upstream tests and report skips separately.
+The [AMCL allocation patch](amcl-alloc.patch) checks every allocation in the map and particle-filter C sources and the node's map conversion and reconfiguration paths, keeping the C API. Two added fault-injection gtests exercise each failure point, and cppcheck is clean with no suppressions. Functional localization on a real map remains untested. Larger map validation, pose graph save and reload, loop closure, relocalization, moving obstacles, blocked goals, recovery and extended-duration tests remain open. Repeat the intermittent command-line map saver test on the default middleware before release.

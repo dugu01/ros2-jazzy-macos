@@ -1,0 +1,12 @@
+--- a/plugins/test/progress_checker.cpp
++++ b/plugins/test/progress_checker.cpp
+@@ -194,3 +194,3 @@
+   EXPECT_FALSE(checkMacro(progress_checker, 0, 0, 0, 0, radius, 0, twice_time_allowance_ms));
+-  constexpr auto axis = radius / std::sqrt(2);
++  const auto axis = radius / std::sqrt(2);
+   EXPECT_FALSE(checkMacro(progress_checker, 0, 0, 0, axis, axis, 0, twice_time_allowance_ms));
+@@ -203,3 +203,3 @@
+   // translation at required_movement_radius both axes
+-  constexpr auto above_axis = axis + std::numeric_limits<double>::epsilon();
++  const auto above_axis = axis + std::numeric_limits<double>::epsilon();
+   EXPECT_TRUE(

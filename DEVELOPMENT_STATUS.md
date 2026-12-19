@@ -125,3 +125,23 @@ Nine Nav2 packages now build on this Mac. The overlay installs and tests the pin
 - Costmap passed 30/30 CTest entries on domain 73 in logs/nav-cost-test5.log. The costmap uses explicit overrides, checks empty footprints and handles one-point footprints. Run suites serially or on distinct domains to avoid sharing the test map.
 - The map server built and passed 12/12 entries on domain 74 in logs/nav-map-server-retest.log after the scale-mode PNG fix. A separate command-line saver repeat timed out waiting for a map in logs/nav-cli-repeat.log. The full suite also passed 12/12 with Cyclone DDS on domain 72 in logs/nav-map-server-cyclone.log. Treat the default-middleware saver as intermittent. Further live save, reload and localization tests are needed.
 - The earlier Scout replay remains the demonstrated simulation result. Live multi-wall SLAM, full planning and control, and an observed NavigateToPose goal with an independent stop check remain open. Keep the release local.
+
+## 2026-12-19 • Autonomous Scout navigation in Gazebo
+
+The [native navigation workflow](extended/navigation/README.md#run-scout-from-a-to-b) now drives a differential-drive robot in headless Harmonic with DART, CPU lidar, the ROS bridge, live SLAM Toolbox, NavFn A*, Regulated Pure Pursuit and the Nav2 behavior tree navigator. The runner sends one NavigateToPose goal. Gazebo chassis ground truth is independent of the wheel odometry used for control.
+
+- The direct route, stationary stop, cancellation and static obstacle detour were exercised in fresh simulations. The initial default scan height excluded the laser, which the live costmap check caught. A detour with a 6 cm controller tolerance returned success but missed B by 10.7 cm in Gazebo. The runner rejected it. The current controller uses 2.5 cm while the acceptance limit remains 10 cm. A subsequent detour passed with 6.6 cm error and 20.4 cm minimum margin outside the modeled radius.
+- CTest reported 119 passing entries across the newly tested packages. BehaviorTree.CPP passed 2/2 and nav_2d_utils passed 8/8 in logs/nav-bt-tests.log. nav2_behavior_tree passed 69/69 after fixing the test port values, timestamps and static checks in logs/nav-bt-node-tests2.log. The core, planner, NavFn, controller, regulated pure pursuit and navigator suites passed 5, 7, 7, 8, 7 and 6 entries respectively in logs/nav-route-tests.log. These totals include lint checks. nav_2d_msgs defines no CTest entries.
+- Build inputs come from pinned Git archives in the Jazzy manifest. The overlay adds BehaviorTree.CPP, nav_2d_msgs, nav_2d_utils and seven nav2 packages. The two Downloads trees are unchanged. On this Mac, CMake reapplied Mach-O path edits to up-to-date installs, producing install_name_tool errors even when colcon returned success. The navigation build now forces a fresh copy before install edits. This can rebuild downstream users of reinstalled headers. Select changed packages when repeating builds.
+- Scope is a short indoor route with rolling odometry-frame costmaps and concurrent mapping. Saved-map localization, pose graph persistence, a repeatable map saver on both middleware implementations, dynamic obstacles, blocked goals and longer recovery tests remain open. The public release is on hold. No flight behavior was tested.
+
+### Final local verification
+
+| Run | Observation |
+| --- | --- |
+| [Direct](extended/navigation/evidence/direct.json) | 1.7 cm final error, 8 plans, 88 map updates, zero measured drift |
+| [Detour](extended/navigation/evidence/detour.json) | 6.6 cm final error, 15 plans, 171 map updates, 20.5 cm minimum margin beyond the robot radius |
+| [Cancel](extended/navigation/evidence/cancel.json) | Status canceled, 98.4 cm remaining, less than 0.01 mm stop drift |
+| [Map replay](extended/navigation/evidence/mapping.json) | 30 grid and transform updates, all 62 occupied cells at the wall |
+
+The repeated install covered three packages in logs/nav-route9.log and seven more in logs/nav-route10.log after restoring an offloaded header and resuming the interrupted build. Both had zero install_name_tool errors. CMake emitted deprecation warnings. The final checks repeated 8/8 targeted entries in logs/nav-fixture3.log and 40/40 across the six navigation suites in logs/nav-route-final-tests.log. Repeated checks are excluded from the total above.

@@ -8,22 +8,27 @@ root=$PWD
 cd extended
 source install/local_setup.bash
 nav=$PWD/navigation/.pixi/envs/default
+# Recopy build products before CMake applies install_name_tool. Otherwise
+# incremental installs can try to patch the already rewritten Mach-O paths.
+export CMAKE_INSTALL_ALWAYS=1
+export ZeroMQ_ROOT="$PWD/support/.pixi/envs/default"
 export ROS_DOMAIN_ID=76 CMAKE_BUILD_PARALLEL_LEVEL="${JOBS:-2}"
 export CMAKE_PREFIX_PATH="$PWD/install:$root/install:$CMAKE_PREFIX_PATH:$nav"
 export PKG_CONFIG_PATH="$CONDA_PREFIX/lib/pkgconfig:$nav/lib/pkgconfig"
 export PATH="$CONDA_PREFIX/bin:$nav/bin:$PATH"
-if [[ $# == 0 ]]; then set -- angles diagnostic_updater bond smclib bondcpp geographic_msgs nav2_common nav2_msgs nav2_util nav2_amcl nav2_velocity_smoother nav2_voxel_grid nav2_lifecycle_manager nav2_map_server nav2_costmap_2d slam_toolbox; fi
+if [[ $# == 0 ]]; then
+  set -- angles diagnostic_updater bond smclib bondcpp geographic_msgs \
+    nav2_common nav2_msgs nav2_util nav2_amcl nav2_velocity_smoother nav2_voxel_grid \
+    nav2_lifecycle_manager nav2_map_server nav2_costmap_2d slam_toolbox \
+    behaviortree_cpp nav_2d_msgs nav_2d_utils nav2_behavior_tree nav2_core nav2_planner \
+    nav2_navfn_planner nav2_controller nav2_regulated_pure_pursuit_controller nav2_bt_navigator
+fi
 packages=()
-for package in src/navigation2/*; do
-  [[ -f $package/package.xml ]] || continue
-  case ${package##*/} in
-    nav2_util|nav2_amcl|nav2_map_server|nav2_costmap_2d) continue ;;
-  esac
-  packages+=("$package")
-done
 for name in "$@"; do
   case $name in
-    nav2_util|nav2_amcl|nav2_map_server|nav2_costmap_2d|slam_toolbox)
+    nav2_common|nav2_msgs|nav2_lifecycle_manager|nav2_voxel_grid|nav2_velocity_smoother)
+      packages+=("src/navigation2/$name") ;;
+    nav2_*|nav_2d_*|behaviortree_cpp|slam_toolbox)
       bash navigation/prepare.sh "$name"
       packages+=("navigation/generated/$name") ;;
   esac

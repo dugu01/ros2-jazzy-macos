@@ -1,0 +1,262 @@
+--- a/test/test_bt_utils.cpp
++++ b/test/test_bt_utils.cpp
+@@ -60,5 +60,5 @@
+   BT::BehaviorTreeFactory factory;
+   factory.registerNodeType<TestNode<geometry_msgs::msg::Point>>("PointPort");
+-  EXPECT_THROW(factory.createTreeFromText(xml_txt), std::exception);
++  EXPECT_THROW(static_cast<void>(factory.createTreeFromText(xml_txt)), std::exception);
+
+   xml_txt =
+@@ -70,5 +70,5 @@
+       </root>)";
+
+-  EXPECT_THROW(factory.createTreeFromText(xml_txt), std::exception);
++  EXPECT_THROW(static_cast<void>(factory.createTreeFromText(xml_txt)), std::exception);
+ }
+
+@@ -107,5 +107,5 @@
+   factory.registerNodeType<TestNode<geometry_msgs::msg::Quaternion>>("QuaternionPort");
+
+-  EXPECT_THROW(factory.createTreeFromText(xml_txt), std::exception);
++  EXPECT_THROW(static_cast<void>(factory.createTreeFromText(xml_txt)), std::exception);
+
+   xml_txt =
+@@ -117,5 +117,5 @@
+       </root>)";
+
+-  EXPECT_THROW(factory.createTreeFromText(xml_txt), std::exception);
++  EXPECT_THROW(static_cast<void>(factory.createTreeFromText(xml_txt)), std::exception);
+ }
+
+@@ -154,5 +154,5 @@
+   BT::BehaviorTreeFactory factory;
+   factory.registerNodeType<TestNode<geometry_msgs::msg::PoseStamped>>("PoseStampedPort");
+-  EXPECT_THROW(factory.createTreeFromText(xml_txt), std::exception);
++  EXPECT_THROW(static_cast<void>(factory.createTreeFromText(xml_txt)), std::exception);
+
+   xml_txt =
+@@ -164,5 +164,5 @@
+       </root>)";
+
+-  EXPECT_THROW(factory.createTreeFromText(xml_txt), std::exception);
++  EXPECT_THROW(static_cast<void>(factory.createTreeFromText(xml_txt)), std::exception);
+ }
+
+@@ -208,5 +208,5 @@
+   factory.registerNodeType<TestNode<std::vector<geometry_msgs::msg::PoseStamped>>>(
+     "PoseStampedVectorPortTest");
+-  EXPECT_THROW(factory.createTreeFromText(xml_txt), std::exception);
++  EXPECT_THROW(static_cast<void>(factory.createTreeFromText(xml_txt)), std::exception);
+
+   xml_txt =
+@@ -218,5 +218,5 @@
+       </root>)";
+
+-  EXPECT_THROW(factory.createTreeFromText(xml_txt), std::exception);
++  EXPECT_THROW(static_cast<void>(factory.createTreeFromText(xml_txt)), std::exception);
+ }
+
+@@ -272,5 +272,5 @@
+   factory.registerNodeType<TestNode<nav_msgs::msg::Path>>(
+     "PathPortTest");
+-  EXPECT_THROW(factory.createTreeFromText(xml_txt), std::exception);
++  EXPECT_THROW(static_cast<void>(factory.createTreeFromText(xml_txt)), std::exception);
+
+   xml_txt =
+@@ -282,5 +282,5 @@
+       </root>)";
+
+-  EXPECT_THROW(factory.createTreeFromText(xml_txt), std::exception);
++  EXPECT_THROW(static_cast<void>(factory.createTreeFromText(xml_txt)), std::exception);
+ }
+
+--- a/test/plugins/condition/test_distance_traveled.cpp
++++ b/test/plugins/condition/test_distance_traveled.cpp
+@@ -30,5 +30,5 @@
+     config_->input_ports["global_frame"] = "map";
+     config_->input_ports["robot_base_frame"] = "base_link";
+-    config_->input_ports["distance"] = 1.0;
++    config_->input_ports["distance"] = "1.0";
+     bt_node_ = std::make_shared<nav2_behavior_tree::DistanceTraveledCondition>(
+       "distance_traveled", *config_);
+--- a/test/plugins/condition/test_initial_pose_received.cpp
++++ b/test/plugins/condition/test_initial_pose_received.cpp
+@@ -27,5 +27,6 @@
+   void SetUp()
+   {
+-    config_->input_ports["initial_pose_received"] = false;
++    config_->input_ports["initial_pose_received"] = "{initial_pose_received}";
++    config_->blackboard->set("initial_pose_received", false);
+     bt_node_ = std::make_shared<nav2_behavior_tree::InitialPoseReceived>("TestNode", *config_);
+   }
+--- a/test/plugins/condition/test_path_expiring_timer.cpp
++++ b/test/plugins/condition/test_path_expiring_timer.cpp
+@@ -35,5 +35,5 @@
+     node_ = std::make_shared<rclcpp::Node>("test_path_expiring_condition");
+     config_ = new BT::NodeConfiguration();
+-    config_->input_ports["seconds"] = 1.0;
++    config_->input_ports["seconds"] = "1.0";
+     config_->input_ports["path"] = "";
+
+--- a/test/plugins/condition/test_time_expired.cpp
++++ b/test/plugins/condition/test_time_expired.cpp
+@@ -33,5 +33,5 @@
+   void SetUp()
+   {
+-    config_->input_ports["seconds"] = 1.0;
++    config_->input_ports["seconds"] = "1.0";
+     bt_node_ = std::make_shared<nav2_behavior_tree::TimeExpiredCondition>(
+       "time_expired", *config_);
+--- a/test/plugins/control/test_recovery_node.cpp
++++ b/test/plugins/control/test_recovery_node.cpp
+@@ -59,5 +59,5 @@
+   void SetUp() override
+   {
+-    config_->input_ports["number_of_retries"] = 1;
++    config_->input_ports["number_of_retries"] = "1";
+     bt_node_ = std::make_shared<nav2_behavior_tree::RecoveryNode>(
+       "recovery_node", *config_);
+--- a/test/plugins/decorator/test_distance_controller.cpp
++++ b/test/plugins/decorator/test_distance_controller.cpp
+@@ -31,5 +31,5 @@
+   void SetUp()
+   {
+-    config_->input_ports["distance"] = 1.0;
++    config_->input_ports["distance"] = "1.0";
+     config_->input_ports["global_frame"] = "map";
+     config_->input_ports["robot_base_frame"] = "base_link";
+--- a/test/plugins/decorator/test_rate_controller.cpp
++++ b/test/plugins/decorator/test_rate_controller.cpp
+@@ -30,5 +30,6 @@
+   void SetUp()
+   {
+-    config_->input_ports["hz"] = 10.0;
++    // Half-second ticks alternate between waiting and success at 1 Hz.
++    config_->input_ports["hz"] = "1.0";
+     bt_node_ = std::make_shared<nav2_behavior_tree::RateController>(
+       "rate_controller", *config_);
+--- a/test/plugins/decorator/test_speed_controller.cpp
++++ b/test/plugins/decorator/test_speed_controller.cpp
+@@ -46,8 +46,8 @@
+     config_->blackboard->set("goals", fake_poses);  // NOLINT
+
+-    config_->input_ports["min_rate"] = 0.1;
+-    config_->input_ports["max_rate"] = 1.0;
+-    config_->input_ports["min_speed"] = 0.0;
+-    config_->input_ports["max_speed"] = 0.5;
++    config_->input_ports["min_rate"] = "0.1";
++    config_->input_ports["max_rate"] = "1.0";
++    config_->input_ports["min_speed"] = "0.0";
++    config_->input_ports["max_speed"] = "0.5";
+     config_->input_ports["goals"] = "";
+     config_->input_ports["goal"] = "";
+--- a/include/nav2_behavior_tree/bt_action_server_impl.hpp
++++ b/include/nav2_behavior_tree/bt_action_server_impl.hpp
+@@ -187,6 +187,8 @@
+   // Put items on the blackboard
+   blackboard_->set<rclcpp::Node::SharedPtr>("node", client_node_);  // NOLINT
+-  blackboard_->set<std::chrono::milliseconds>("server_timeout", default_server_timeout_);  // NOLINT
+-  blackboard_->set<std::chrono::milliseconds>("cancel_timeout", default_cancel_timeout_);  // NOLINT
++  blackboard_->set<std::chrono::milliseconds>("server_timeout",
++          default_server_timeout_);  // NOLINT
++  blackboard_->set<std::chrono::milliseconds>("cancel_timeout",
++          default_cancel_timeout_);  // NOLINT
+   blackboard_->set<std::chrono::milliseconds>("bt_loop_duration", bt_loop_duration_);  // NOLINT
+   blackboard_->set<std::chrono::milliseconds>(
+@@ -266,8 +268,10 @@
+       auto & blackboard = subtree->blackboard;
+       blackboard->set("node", client_node_);
+-      blackboard->set<std::chrono::milliseconds>("server_timeout", default_server_timeout_);
+-      blackboard->set<std::chrono::milliseconds>("cancel_timeout", default_cancel_timeout_);
+-      blackboard->set<std::chrono::milliseconds>("bt_loop_duration", bt_loop_duration_);
+-      blackboard->set<std::chrono::milliseconds>(
++      blackboard->template set<std::chrono::milliseconds>("server_timeout",
++          default_server_timeout_);
++      blackboard->template set<std::chrono::milliseconds>("cancel_timeout",
++          default_cancel_timeout_);
++      blackboard->template set<std::chrono::milliseconds>("bt_loop_duration", bt_loop_duration_);
++      blackboard->template set<std::chrono::milliseconds>(
+         "wait_for_service_timeout",
+         wait_for_service_timeout_);
+--- a/test/plugins/decorator/test_goal_updater_node.cpp
++++ b/test/plugins/decorator/test_goal_updater_node.cpp
+@@ -172,11 +172,13 @@
+   config_->blackboard->set("goal", goal);
+
+-  // publish updated_goal older than goal
++  // Ensure strict ordering even if consecutive clock reads return the same timestamp.
+   geometry_msgs::msg::PoseStamped goal_to_update_1;
+-  goal_to_update_1.header.stamp = node_->now();
++  goal_to_update_1.header.stamp =
++    rclcpp::Time(goal.header.stamp) + rclcpp::Duration(1, 0);
+   goal_to_update_1.pose.position.x = 2.0;
+
+   geometry_msgs::msg::PoseStamped goal_to_update_2;
+-  goal_to_update_2.header.stamp = node_->now();
++  goal_to_update_2.header.stamp =
++    rclcpp::Time(goal.header.stamp) + rclcpp::Duration(2, 0);
+   goal_to_update_2.pose.position.x = 3.0;
+
+--- a/plugins/condition/is_stuck_condition.cpp
++++ b/plugins/condition/is_stuck_condition.cpp
+@@ -105,9 +105,9 @@
+   // TODO(orduno) #400 Smooth out velocity history for better accel approx.
+   if (odom_history_.size() > 2) {
+-    auto curr_odom = odom_history_.end()[-1];
++    auto curr_odom = odom_history_.back();
+     double curr_time = static_cast<double>(curr_odom.header.stamp.sec);
+     curr_time += (static_cast<double>(curr_odom.header.stamp.nanosec)) * 1e-9;
+
+-    auto prev_odom = odom_history_.end()[-2];
++    auto prev_odom = odom_history_[odom_history_.size() - 2];
+     double prev_time = static_cast<double>(prev_odom.header.stamp.sec);
+     prev_time += (static_cast<double>(prev_odom.header.stamp.nanosec)) * 1e-9;
+--- a/test/utils/test_transform_handler.hpp
++++ b/test/utils/test_transform_handler.hpp
+@@ -54,5 +54,5 @@
+   {
+     if (is_active_) {
+-      deactivate();
++      stop();
+     }
+   }
+@@ -77,9 +77,5 @@
+       throw std::runtime_error("Trying to deactivate while already inactive");
+     }
+-    is_active_ = false;
+-    spin_thread_.reset();
+-    tf_broadcaster_.reset();
+-    tf_buffer_.reset();
+-    tf_listener_.reset();
++    stop();
+   }
+
+@@ -115,4 +111,13 @@
+
+ private:
++  void stop() noexcept
++  {
++    is_active_ = false;
++    spin_thread_.reset();
++    tf_broadcaster_.reset();
++    tf_buffer_.reset();
++    tf_listener_.reset();
++  }
++
+   void publishRobotTransform()
+   {
+--- a/include/nav2_behavior_tree/json_utils.hpp
++++ b/include/nav2_behavior_tree/json_utils.hpp
+@@ -32,4 +32,12 @@
+ // The follow templates are required when using Groot 2 to visualize the BT. They
+ // convert the data types into JSON format easy for visualization.
++
++// Standalone cppcheck does not load the external BehaviorTree.CPP headers.
++// Supply the field visitor signature so every converter body is analyzed.
++#ifndef BT_JSON_CONVERTER
++#define BT_JSON_CONVERTER(Type, value) \
++  template<class AddField> \
++  inline void _JsonTypeDefinition(Type & value, AddField & add_field)
++#endif
+
+ namespace builtin_interfaces::msg

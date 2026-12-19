@@ -8,6 +8,8 @@ This source workspace builds ROS 2 Jazzy with Apple Clang and the macOS SDK. It 
 
 The [Scout guide](extended/workflow/README.md) covers a native Gazebo Harmonic drive, ROS 2 feedback, MCAP recording and playback in RViz. A built Jazzy workspace can display the [included five-topic recording](extended/workflow/robot-bag/metadata.yaml) with `bash extended/workflow/view.sh`. See the [captured RViz view](extended/workflow/scout.png) and [DART build notes](extended/dart/README.md).
 
+The [Nav2 guide](extended/navigation/README.md#run-scout-from-a-to-b) covers autonomous driving with a live lidar costmap, SLAM Toolbox, obstacle avoidance and cancellation. On a built navigation overlay, use a clean terminal to run `bash extended/navigation/route.sh --mapping --detour`.
+
 ## Use a built workspace
 
 In each new Bash or Zsh terminal, enter this directory and run the following commands. The activation script uses the local Python 3.11 environment and merged installation. It does not edit your shell profile.

@@ -8,7 +8,15 @@ mkdir -p navigation/generated
 stage=$(mktemp -d navigation/generated/.stage.XXXXXX)
 trap 'rm -rf "$stage"' EXIT
 for name in "$@"; do
+  repo=navigation2
+  suffix=:$name
+  fix=
   case $name in
+    behaviortree_cpp) repo=behaviortree_cpp_v4; suffix= ;;
+    nav_2d_msgs|nav_2d_utils) suffix=:nav2_dwb_controller/$name ;;
+    nav2_controller) fix=controller-sqrt ;;
+    nav2_behavior_tree) fix=bt-result ;;
+    nav2_core|nav2_planner|nav2_navfn_planner|nav2_regulated_pure_pursuit_controller|nav2_bt_navigator|nav2_behaviors) ;;
     nav2_util) repo=navigation2; suffix=:nav2_util; fix=nav2-util-darwin ;;
     nav2_costmap_2d) repo=navigation2; suffix=:nav2_costmap_2d; fix=costmap-overrides ;;
     nav2_map_server) repo=navigation2; suffix=:nav2_map_server; fix=map-png ;;
@@ -22,6 +30,8 @@ for name in "$@"; do
   }
   mkdir "$stage/$name"
   git -C "src/$repo" archive "$pin$suffix" | tar -xf - -C "$stage/$name"
-  patch -s -p1 -d "$stage/$name" < "navigation/$fix.patch"
+  if [[ -n $fix ]]; then
+    patch -s -p1 -d "$stage/$name" < "navigation/$fix.patch"
+  fi
   rsync -rlp --checksum --delete "$stage/$name/" "navigation/generated/$name/"
 done

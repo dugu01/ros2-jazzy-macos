@@ -1,0 +1,12 @@
+{
+  "map_updates": 30,
+  "transform_updates": 30,
+  "last": {
+    "width": 40,
+    "height": 62,
+    "resolution": 0.05000000074505806,
+    "occupied": 62,
+    "free": 1162,
+    "wall_cells": 62
+  }
+}
