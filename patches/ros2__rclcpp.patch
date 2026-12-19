@@ -129,6 +129,21 @@ index c922be8a..7350b2bb 100644
  }
  
  template<typename Taker, typename Handler>
+diff --git a/rclcpp/src/rclcpp/node_interfaces/node_base.cpp b/rclcpp/src/rclcpp/node_interfaces/node_base.cpp
+index 56482906..c4c9ffe9 100644
+--- a/rclcpp/src/rclcpp/node_interfaces/node_base.cpp
++++ b/rclcpp/src/rclcpp/node_interfaces/node_base.cpp
+@@ -123,7 +123,9 @@ NodeBase::NodeBase(
+ 
+   node_handle_.reset(
+     rcl_node.release(),
+-    [logging_mutex, rcl_node_options](rcl_node_t * node) -> void {
++    // The node handle uses the rcl context until the end, also after the context was initialized again
++    [logging_mutex, rcl_node_options, rcl_context = context_->get_rcl_context()](
++      rcl_node_t * node) -> void {
+       {
+         std::lock_guard<std::recursive_mutex> guard(*logging_mutex);
+         if (rcl_logging_rosout_enabled() && rcl_node_options.enable_rosout) {
 diff --git a/rclcpp/src/rclcpp/node_options.cpp b/rclcpp/src/rclcpp/node_options.cpp
 index ca58154e..c6c4c022 100644
 --- a/rclcpp/src/rclcpp/node_options.cpp
@@ -191,6 +206,33 @@ index c6e39ace..47e1bcdb 100644
        });
    }
  
+diff --git a/rclcpp/test/rclcpp/test_context.cpp b/rclcpp/test/rclcpp/test_context.cpp
+index 0374a2d1..29f947fc 100644
+--- a/rclcpp/test/rclcpp/test_context.cpp
++++ b/rclcpp/test/rclcpp/test_context.cpp
+@@ -309,3 +309,22 @@ TEST(TestContext, check_context_destroyed) {
+ 
+   ASSERT_EQ(ctx.use_count(), 1u);
+ }
++
++// A node can outlive the rcl context that it was created with when the context is initialized again.
++TEST(TestContext, destroy_node_after_context_was_initialized_again) {
++  auto context = std::make_shared<rclcpp::Context>();
++  context->init(0, nullptr);
++  std::weak_ptr<rcl_context_t> first_rcl_context = context->get_rcl_context();
++  auto node = std::make_shared<rclcpp::Node>(
++    "node", rclcpp::NodeOptions().context(context));
++  auto node_handle = node->get_node_base_interface()->get_shared_rcl_node_handle();
++  context->shutdown("first");
++  context->init(0, nullptr);
++
++  // Only the node handle is left, as while the type description service is destroyed
++  node.reset();
++  EXPECT_FALSE(first_rcl_context.expired());
++  node_handle.reset();
++  EXPECT_TRUE(first_rcl_context.expired());
++  context->shutdown("second");
++}
 diff --git a/rclcpp/test/rclcpp/test_intra_process_manager.cpp b/rclcpp/test/rclcpp/test_intra_process_manager.cpp
 index fdaea169..190cd58b 100644
 --- a/rclcpp/test/rclcpp/test_intra_process_manager.cpp
