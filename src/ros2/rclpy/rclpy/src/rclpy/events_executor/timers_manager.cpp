@@ -133,9 +133,15 @@ public:
       py::print(
         std::string("Failed to remove RCL clock jump callback: ") + rcl_get_error_string().str);
     }
-    while (!timers_.empty()) {
-      RemoveTimer(timers_.begin()->first);
+    // RemoveTimer() throws on failure, which would terminate the process here.
+    for (const auto & timer : timers_) {
+      if (RCL_RET_OK != rcl_timer_set_on_reset_callback(timer.first, nullptr, nullptr)) {
+        py::gil_scoped_acquire gil_acquire;
+        py::print(
+          std::string("Failed to clear timer reset callback: ") + rcl_get_error_string().str);
+      }
     }
+    timers_.clear();
   }
 
   bool empty() const {return timers_.empty();}
