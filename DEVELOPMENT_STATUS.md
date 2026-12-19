@@ -193,9 +193,25 @@ Ready in simulation: A to B driving, static and moving box avoidance, blocked go
 Not ready for release:
 
 - No clean rebuild of the whole workspace has been done on storage that iCloud does not offload. It needs far more than the 1.5 GiB now free.
-- The intermittent default-middleware map saver timeout is unexplained. The failures in nav-cli-repeat and nav-cli-domain91 happened with the Fast DDS macOS thread priority fix already installed, so that fix does not explain them.
+- (Fixed later the same day, see the next section.) The intermittent default-middleware map saver timeout is unexplained. The failures in nav-cli-repeat and nav-cli-domain91 happened with the Fast DDS macOS thread priority fix already installed, so that fix does not explain them.
 - No physical robot, lidar or second computer has been tested.
 - Sessions were about six simulated minutes. Nothing longer has run.
 - Only short routes in one small room have run.
 
 Lyrical fixes compared: the executor cancel fix, class_loader exit fix and Fast DDS thread priority fix are already in this tree. The Fast DDS 16 MiB shared memory segment and the Cyclone same-computer discovery backport (#2457) are not. Both middlewares pass here with localhost discovery, so neither was added. Large best-effort messages such as camera images on Fast DDS are the case to test first.
+
+## 2026-12-19 • Map saver timeout on Fast DDS fixed
+
+Cause: a new Fast DDS participant sent its first announcement before it started to listen. A running participant answers a newcomer only once, so an answer that arrived too early was lost, and the two did not find each other until the next periodic announcement, up to 3 s later. The map saver gives up after 2 s. Any ROS program that joins a running system on Fast DDS had the same random delay.
+
+Fix: the source change of Fast DDS pull request [#6631](https://github.com/eProsima/Fast-DDS/pull/6631) (issue #6630), which starts listening first. It was open and not yet reviewed upstream when adopted. It is recorded in patches/eProsima__Fast-DDS.patch. Its blackbox test is not included because that suite is not built here. Drop the patch once a pinned 2.14 release contains it.
+
+| Check against a publisher that was already running | Before | After |
+| --- | --- | --- |
+| Installed map_saver_cli, 40 runs | 26 saved | 40 saved |
+| Time for the saver to receive the map | 0.08 to 1.99 s, or timeout | 0.05 to 0.23 s |
+| New subscriber receives data, 30 runs | up to 2.9 s | 0.09 s at most |
+
+Cyclone saved 30 of 30 before the fix. With the fixed library installed, the original test_map_saver_cli passed 8 of 8 on Fast DDS and 1 of 1 on Cyclone (logs/nav-saver-fixed-*). No timeout or assertion was changed. rmw_fastrtps_shared_cpp passed 15/15, rmw_fastrtps_cpp 10/10, rmw_fastrtps_dynamic_cpp 9/9 and rmw_dds_common 12/12. test_rmw_implementation passed 55/56. The failure is the cppcheck lint, which rejects C++ in test/allocator_testing_utils.h, a file this work did not change. In nav2_map_server 10 of 12 passed at first. The two launch tests timed out because iCloud had offloaded files of the launch package, and both passed with the new and the old library after those files were downloaded. The moving box and saved-map detour simulations passed on Fast DDS.
+
+Only the changed objects were compiled and linked with the existing ones, because Make considered all 264 files stale and there was too little disk space. The exported symbols differ only by the new function. A clean rebuild should confirm it.
