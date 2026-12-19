@@ -215,3 +215,20 @@ Fix: the source change of Fast DDS pull request [#6631](https://github.com/ePros
 Cyclone saved 30 of 30 before the fix. With the fixed library installed, the original test_map_saver_cli passed 8 of 8 on Fast DDS and 1 of 1 on Cyclone (logs/nav-saver-fixed-*). No timeout or assertion was changed. rmw_fastrtps_shared_cpp passed 15/15, rmw_fastrtps_cpp 10/10, rmw_fastrtps_dynamic_cpp 9/9 and rmw_dds_common 12/12. test_rmw_implementation passed 55/56. The failure is the cppcheck lint, which rejects C++ in test/allocator_testing_utils.h, a file this work did not change. In nav2_map_server 10 of 12 passed at first. The two launch tests timed out because iCloud had offloaded files of the launch package, and both passed with the new and the old library after those files were downloaded. The moving box and saved-map detour simulations passed on Fast DDS.
 
 Only the changed objects were compiled and linked with the existing ones, because Make considered all 264 files stale and there was too little disk space. The exported symbols differ only by the new function. A clean rebuild should confirm it.
+
+## 2026-12-19 • Clean build, full tests and a timer fix
+
+A fresh checkout outside cloud storage, at bb5b65ce, built all 370 packages in Release mode in 54 minutes with no failures. The full test run took 1 h 40 min. Of 41,625 JUnit cases, 41,447 passed, 132 were skipped and 46 failed. The library link check passed.
+
+| Failures | Cause | State |
+| --- | --- | --- |
+| 21 RViz visual tests | The screen was locked. 16 aborted because no window was active, 5 differed from the reference images | Repeat with the screen unlocked. An earlier run had 11 failures in this package |
+| 19 cppcheck reports | Macros and C++ syntax that cppcheck 2.23 cannot parse, and warnings that do not hold in the code. Uncaught exceptions in demo and test programs would only end those programs | No source change. Left red |
+| 2 flake8 reports | Unused nonlocal declarations in launch_pytest and rosidl_runtime_py | Style only. Left red |
+| 2 test_client_scope servers on Cyclone | Interrupt arrived between rclcpp::ok() and WallRate::sleep() in the test program | 5 of 5 repeats passed |
+| 1 image_tools showimage on Cyclone | showimage printed nothing before the deadline | 5 of 5 repeats passed |
+| 1 rosidl_generator_tests type hash | jsonschema is not in the locked Python requirements | Passes with jsonschema 4.26.0 added |
+
+The runtime checks passed 97 of 99. Both failures are the Apple leaks check, which stays inconclusive. The package audit still lists 23 items for review in results/review.txt.
+
+The rclpy events executor ran a due timer once per ROS time update instead of once. 50 updates gave 50 calls. ros2/rclpy#1800 is backported with its test, adapted for Jazzy. The whole rclpy suite then passed except the cppcheck report.
