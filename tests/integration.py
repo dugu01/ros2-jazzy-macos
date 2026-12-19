@@ -310,7 +310,7 @@ def main():
         if os.environ.get('ROS_DISTRO') != 'jazzy' or not os.environ.get('AMENT_PREFIX_PATH'):
             parser.error('activate the Jazzy install first')
         cli = shutil.which('ros2')
-        if not cli or Path(cli).absolute() != ROOT / 'install/bin/ros2':
+        if not cli or Path(cli).parent.resolve() != ROOT / 'install/bin':
             parser.error('ros2 must resolve to this workspace install/bin/ros2')
     stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
     folder = (settings.reports / f'integration-{stamp}-{secrets.token_hex(3)}').resolve()
