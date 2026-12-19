@@ -68,7 +68,7 @@ TEST_F(RosImageTextureTestFixture, constructor_initializes_texture_with_default_
   Ogre::Image expectedImage;
   expectedImage.load("no_image.png", Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME);
 
-#if OGRE_MIN_VERSION(13, 4, 3)
+#if OGRE_VERSION >= ((13 << 16) | (4 << 8) | 3)
   ASSERT_THAT(
     std::vector<uint8_t>(textureImage.getData(), textureImage.getData() + textureImage.getSize()),
     testing::ElementsAreArray(expectedImage.getData(), expectedImage.getSize()));
@@ -78,7 +78,7 @@ TEST_F(RosImageTextureTestFixture, constructor_initializes_texture_with_default_
   // See https://github.com/OGRECave/ogre/pull/2519
   ASSERT_EQ(textureImage.getWidth(), expectedImage.getWidth());
   ASSERT_EQ(textureImage.getHeight(), expectedImage.getHeight());
-#endif  // OGRE_MIN_VERSION(13, 4, 3)
+#endif
 }
 
 TEST_F(RosImageTextureTestFixture, update_writes_new_image_to_the_texture) {
@@ -100,7 +100,7 @@ TEST_F(RosImageTextureTestFixture, update_writes_new_image_to_the_texture) {
   Ogre::Image textureImage;
   ogreTexture->convertToImage(textureImage);
 
-#if OGRE_MIN_VERSION(13, 4, 3)
+#if OGRE_VERSION >= ((13 << 16) | (4 << 8) | 3)
   ASSERT_THAT(
     std::vector<uint8_t>(textureImage.getData(), textureImage.getData() + textureImage.getSize()),
     testing::ElementsAreArray(testImage.getData(), testImage.getSize()));
@@ -110,7 +110,7 @@ TEST_F(RosImageTextureTestFixture, update_writes_new_image_to_the_texture) {
   // See https://github.com/OGRECave/ogre/pull/2519
   ASSERT_EQ(textureImage.getWidth(), testImage.getWidth());
   ASSERT_EQ(textureImage.getHeight(), testImage.getHeight());
-#endif  // OGRE_MIN_VERSION(13, 4, 3)
+#endif
 }
 
 TEST_F(RosImageTextureTestFixture, update_rejects_passthrough_image_smaller_than_its_dimensions) {

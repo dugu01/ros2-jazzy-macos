@@ -263,13 +263,10 @@ public:
     rcl_duration_value_t rcl_timeout = rcpputils::convert_to_nanoseconds(timeout).count();
 
     rcl_ret_t ret = rcl_publisher_wait_for_all_acked(publisher_handle_.get(), rcl_timeout);
-    if (ret == RCL_RET_OK) {
-      return true;
-    } else if (ret == RCL_RET_TIMEOUT) {
-      return false;
-    } else {
+    if (ret != RCL_RET_OK && ret != RCL_RET_TIMEOUT) {
       rclcpp::exceptions::throw_from_rcl_error(ret);
     }
+    return ret == RCL_RET_OK;
   }
 
   /// Set a callback to be called when each new qos event instance occurs.

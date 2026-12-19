@@ -191,6 +191,7 @@ LocalMessageDefinitionSource::MessageSpec::MessageSpec(
   const std::string & package_context)
 : dependencies(parse_definition_dependencies(format, text, package_context))
   , text(std::move(text))
+  // cppcheck-suppress selfInitialization  // initialized by the parameter
   , format(format)
 {
 }

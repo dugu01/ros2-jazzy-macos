@@ -1022,6 +1022,8 @@ static PyObject * clear(PyObject * self, PyObject * args)
   (void)args;
   tf2::BufferCore * bc = reinterpret_cast<buffer_core_t *>(self)->bc;
   bc->clear();
+  // The macro returns.
+  // cppcheck-suppress missingReturn
   Py_RETURN_NONE;
 }
 

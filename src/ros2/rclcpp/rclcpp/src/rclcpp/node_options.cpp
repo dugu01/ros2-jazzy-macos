@@ -112,7 +112,7 @@ NodeOptions::get_rcl_node_options() const
       }
 
       c_argc = static_cast<int>(this->arguments_.size());
-      c_argv.reset(new const char *[c_argc]);
+      c_argv = std::make_unique<const char *[]>(c_argc);
 
       for (std::size_t i = 0; i < this->arguments_.size(); ++i) {
         c_argv[i] = this->arguments_[i].c_str();

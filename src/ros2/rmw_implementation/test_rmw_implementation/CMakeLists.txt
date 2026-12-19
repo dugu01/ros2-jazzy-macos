@@ -328,6 +328,8 @@ if(BUILD_TESTING)
   call_for_each_rmw_implementation(test_api)
 
   find_package(ament_lint_auto REQUIRED)
+  # allocator_testing_utils.h contains C++
+  set(ament_cmake_cppcheck_LANGUAGE c++)
   ament_lint_auto_find_test_dependencies()
 endif()
 

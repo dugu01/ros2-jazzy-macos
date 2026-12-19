@@ -93,7 +93,8 @@ struct TimeStamp<M, typename std::enable_if<HasHeader<M>::value>::type>
  * parameter in the OnMessageReceived callback
  */
 template<typename T = rmw_message_info_t, typename Enable = void>
-class ReceivedMessageAgeCollector : public TopicStatisticsCollector<T>
+class ReceivedMessageAgeCollector
+  : public topic_statistics_collector::TopicStatisticsCollector<T>
 {};
 
 /**
@@ -107,7 +108,7 @@ class
   [[deprecated("Don't use templated version of the ReceivedMessageAgeCollector, use"
   "libstatistics_collector::ReceivedMessageAgeCollector alias instead")]]
   ReceivedMessageAgeCollector<T, std::enable_if_t<!std::is_same<T, rmw_message_info_t>::value>>
-  : public TopicStatisticsCollector<T>
+  : public topic_statistics_collector::TopicStatisticsCollector<T>
 {
 public:
   /**
@@ -180,7 +181,7 @@ protected:
 using message_info_same = std::is_same<rmw_message_info_t, rmw_message_info_t>;
 template<>
 class ReceivedMessageAgeCollector<rmw_message_info_t, std::enable_if_t<message_info_same::value>>
-  : public TopicStatisticsCollector<>
+  : public topic_statistics_collector::TopicStatisticsCollector<>
 {
 public:
   ReceivedMessageAgeCollector() = default;

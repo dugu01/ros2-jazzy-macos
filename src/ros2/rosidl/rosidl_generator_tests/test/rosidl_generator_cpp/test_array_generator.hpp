@@ -19,6 +19,7 @@
 #include <random>
 #include <string>
 #include <type_traits>
+#include <vector>
 
 /**
  * Helper function to generate a test pattern for boolean type.
@@ -126,18 +127,17 @@ void test_vector_fill(
   if (size > 0 && min < max && minlength < maxlength) {
     size_t step = (max - min) / size;
     size_t step_length = (maxlength - minlength) / size;
-    char * tmpstr = static_cast<char *>(malloc(maxlength + 1));
-    std::snprintf(tmpstr, minlength + 1, "%*d", minlength, min);
-    (*container)[0] = std::string(tmpstr);
+    std::vector<char> tmpstr(maxlength + 1);
+    std::snprintf(tmpstr.data(), minlength + 1, "%*d", minlength, min);
+    (*container)[0] = std::string(tmpstr.data());
     for (size_t i = 1; i < size - 1; i++) {
       int value = min + static_cast<int>(i * step);
       int length = minlength + static_cast<int>(i * step_length);
-      std::snprintf(tmpstr, length + 1, "%*d", length, value);
-      (*container)[i] = std::string(tmpstr);
+      std::snprintf(tmpstr.data(), length + 1, "%*d", length, value);
+      (*container)[i] = std::string(tmpstr.data());
     }
-    std::snprintf(tmpstr, maxlength + 1, "%*d", maxlength, max);
-    (*container)[size - 1] = std::string(tmpstr);
-    free(tmpstr);
+    std::snprintf(tmpstr.data(), maxlength + 1, "%*d", maxlength, max);
+    (*container)[size - 1] = std::string(tmpstr.data());
   }
 }
 

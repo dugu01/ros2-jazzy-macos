@@ -85,6 +85,8 @@ public:
 
   void add(MessageUniquePtr msg)
   {
+    // Only the address is kept, and unique_msg keeps the message alive.
+    // cppcheck-suppress danglingLifetime
     message_ptr = reinterpret_cast<std::uintptr_t>(msg.get());
     unique_msg = std::move(msg);
     ++num_msgs;

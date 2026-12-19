@@ -13,6 +13,8 @@
 // limitations under the License.
 
 #include <chrono>
+#include <cstdio>
+#include <exception>
 #include <memory>
 #include <thread>
 #include <utility>
@@ -80,7 +82,7 @@ private:
   std::thread handle_defered_response_thread_;
 };
 
-int main(int argc, char ** argv)
+static int run(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
 
@@ -124,4 +126,14 @@ int main(int argc, char ** argv)
   rclcpp::spin(node);
   rclcpp::shutdown();
   return 0;
+}
+
+int main(int argc, char ** argv)
+{
+  try {
+    return run(argc, argv);
+  } catch (const std::exception & e) {
+    fprintf(stderr, "%s\n", e.what());
+    return 1;
+  }
 }

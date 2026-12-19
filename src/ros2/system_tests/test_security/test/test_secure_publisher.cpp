@@ -13,6 +13,8 @@
 // limitations under the License.
 
 #include <chrono>
+#include <cstdio>
+#include <exception>
 #include <memory>
 #include <string>
 #include <vector>
@@ -65,7 +67,7 @@ int8_t attempt_publish(
   return 0;
 }
 
-int main(int argc, char ** argv)
+static int run(int argc, char ** argv)
 {
   if (argc != 3) {
     fprintf(
@@ -131,4 +133,14 @@ int main(int argc, char ** argv)
   }
   rclcpp::shutdown();
   return ret;
+}
+
+int main(int argc, char ** argv)
+{
+  try {
+    return run(argc, argv);
+  } catch (const std::exception & e) {
+    fprintf(stderr, "%s\n", e.what());
+    return 1;
+  }
 }

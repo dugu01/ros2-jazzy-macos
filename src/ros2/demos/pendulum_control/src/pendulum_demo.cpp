@@ -16,6 +16,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <exception>
 #include <memory>
 
 #include "rttest/rttest.h"
@@ -40,7 +41,7 @@ using rclcpp::memory_strategies::allocator_memory_strategy::AllocatorMemoryStrat
 template<typename T = void>
 using TLSFAllocator = tlsf_heap_allocator<T>;
 
-int main(int argc, char * argv[])
+static int run(int argc, char * argv[])
 {
 #ifdef __APPLE__
   // The teleop launch test observes a message before interrupting the infinite loop.
@@ -270,4 +271,14 @@ int main(int argc, char * argv[])
   rclcpp::shutdown();
 
   return 0;
+}
+
+int main(int argc, char * argv[])
+{
+  try {
+    return run(argc, argv);
+  } catch (const std::exception & e) {
+    fprintf(stderr, "%s\n", e.what());
+    return 1;
+  }
 }
