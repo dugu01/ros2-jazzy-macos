@@ -1,0 +1,78 @@
+diff --git a/rosidl_typesupport_c/src/type_support_dispatch.hpp b/rosidl_typesupport_c/src/type_support_dispatch.hpp
+index c689f882..6c4c2c83 100644
+--- a/rosidl_typesupport_c/src/type_support_dispatch.hpp
++++ b/rosidl_typesupport_c/src/type_support_dispatch.hpp
+@@ -15,6 +15,10 @@
+ #ifndef TYPE_SUPPORT_DISPATCH_HPP_
+ #define TYPE_SUPPORT_DISPATCH_HPP_
+ 
++#if defined(__APPLE__)
++#include <dlfcn.h>
++#endif
++
+ #include <cstddef>
+ #include <cstdio>
+ #include <cstring>
+@@ -76,7 +80,23 @@ get_typesupport_handle_function(
+         }
+ 
+         try {
++#if defined(__APPLE__)
++          // macOS clears DYLD_LIBRARY_PATH when /bin/sh or /usr/bin/env starts the process.
++          // The library is installed beside the one that contains this map.
++          try {
++            lib = new rcpputils::SharedLibrary(library_name);
++          } catch (const std::runtime_error &) {
++            Dl_info info;
++            if (!dladdr(map, &info) || !info.dli_fname) {
++              throw;
++            }
++            const std::string path(info.dli_fname);
++            lib = new rcpputils::SharedLibrary(
++              path.substr(0, path.rfind('/') + 1) + library_name);
++          }
++#else
+           lib = new rcpputils::SharedLibrary(library_name);
++#endif
+         } catch (const std::runtime_error & e) {
+           RCUTILS_SET_ERROR_MSG_WITH_FORMAT_STRING(
+             "Could not load library %s: %s", library_name.c_str(), e.what());
+diff --git a/rosidl_typesupport_cpp/src/type_support_dispatch.hpp b/rosidl_typesupport_cpp/src/type_support_dispatch.hpp
+index 39c34014..fddd9b7e 100644
+--- a/rosidl_typesupport_cpp/src/type_support_dispatch.hpp
++++ b/rosidl_typesupport_cpp/src/type_support_dispatch.hpp
+@@ -15,6 +15,10 @@
+ #ifndef TYPE_SUPPORT_DISPATCH_HPP_
+ #define TYPE_SUPPORT_DISPATCH_HPP_
+ 
++#if defined(__APPLE__)
++#include <dlfcn.h>
++#endif
++
+ #include <cstddef>
+ #include <cstdio>
+ #include <cstring>
+@@ -74,7 +78,23 @@ get_typesupport_handle_function(
+         }
+ 
+         try {
++#if defined(__APPLE__)
++          // macOS clears DYLD_LIBRARY_PATH when /bin/sh or /usr/bin/env starts the process.
++          // The library is installed beside the one that contains this map.
++          try {
++            lib = new rcpputils::SharedLibrary(library_name);
++          } catch (const std::runtime_error &) {
++            Dl_info info;
++            if (!dladdr(map, &info) || !info.dli_fname) {
++              throw;
++            }
++            const std::string path(info.dli_fname);
++            lib = new rcpputils::SharedLibrary(
++              path.substr(0, path.rfind('/') + 1) + library_name);
++          }
++#else
+           lib = new rcpputils::SharedLibrary(library_name);
++#endif
+         } catch (const std::runtime_error & e) {
+           RCUTILS_SET_ERROR_MSG_WITH_FORMAT_STRING(
+             "Could not load library %s: %s", library_name.c_str(), e.what());
