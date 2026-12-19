@@ -97,6 +97,9 @@ void BasePageObject::setComboBox(
           "not exist!";
       }
       property_combo_box->setCurrentIndex(value_index);
+      // With a single option the index is already current and no change is signalled.
+      // Commit the choice as a user would.
+      QTest::keyClick(property_combo_box, Qt::Key_Enter);
     }
   );
 }

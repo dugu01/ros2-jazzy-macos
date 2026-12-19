@@ -55,7 +55,8 @@ TEST_F(VisualTestFixture, test_camera_display_with_published_image) {
   auto points = {nodes::createPoint(0, 0, 10)};
   std::vector<PublisherWithFrame> publishers = {
     PublisherWithFrame(std::make_shared<nodes::CameraInfoPublisher>(), "image"),
-    PublisherWithFrame(std::make_shared<nodes::ImagePublisher>(), "image_frame"),
+    // The display expects the camera info next to the image topic.
+    PublisherWithFrame(std::make_shared<nodes::ImagePublisher>("/image/image"), "image_frame"),
     PublisherWithFrame(std::make_shared<nodes::PointCloudPublisher>(points), "pointcloud_frame")
   };
   auto cam_publisher = std::make_unique<VisualTestPublisher>(publishers);
@@ -64,7 +65,7 @@ TEST_F(VisualTestFixture, test_camera_display_with_published_image) {
   setCamLookAt(Ogre::Vector3(0, 0, 0));
 
   auto camera_display = addDisplay<CameraDisplayPageObject>();
-  camera_display->setTopic("/image");
+  camera_display->setTopic("/image/image");
   camera_display->collapse();
 
   auto pointcloud_display = addDisplay<PointCloudDisplayPageObject>();

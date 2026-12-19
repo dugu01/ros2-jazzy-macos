@@ -68,6 +68,8 @@ void RvizTestScene::setUpCamera()
   cam_node_ = manager_->getRootSceneNode()->createChildSceneNode();
   cam_node_->attachObject(camera_);
   cam_node_->setPosition(cam_pose_);
+  // Ogre::Camera::lookAt(), used for the reference images, kept the camera upright.
+  cam_node_->setFixedYawAxis(true);
   cam_node_->lookAt(cam_look_at_vector_, Ogre::Node::TS_WORLD);
 }
 
