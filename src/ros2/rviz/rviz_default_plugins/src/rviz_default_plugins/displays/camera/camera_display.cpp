@@ -377,9 +377,10 @@ void CameraDisplay::createCameraInfoSubscription()
 
 void CameraDisplay::unsubscribe()
 {
+  // The filter is connected to the subscription and has to disconnect before it is destroyed.
+  tf_filter_.reset();
   ITDClass::unsubscribe();
   caminfo_sub_.reset();
-  tf_filter_.reset();
 }
 
 void CameraDisplay::updateAlpha()
