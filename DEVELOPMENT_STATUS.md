@@ -183,3 +183,19 @@ Limits: one box, one crossing direction, one speed and a short indoor route. The
 The first --laps run failed at leg 5 of 6 ([before](extended/navigation/evidence/endurance-before.json), logs/nav-laps1.log). Scout was 2.6 cm from B but kept turning between the goal heading and the path until Nav2 reported "Failed to make progress". AMCL was about 3 cm off, the position tolerance is 2.5 cm, and each replan cleared the arrived state. Two narrow patches keep that state for an unchanged goal. Tolerances and test limits are unchanged.
 
 After the fix nav2_controller passed 8/8 and nav2_regulated_pure_pursuit_controller 7/7 CTest entries, including new cases for this state (logs/nav-arrival-tests.log). A 20-leg run on Cyclone passed every leg in 16 to 17 s, worst final error 4.7 cm, worst AMCL error 3.7 cm ([after](extended/navigation/evidence/endurance.json), logs/nav-laps2.log). These two files list resident memory, which falls when macOS compresses memory and does not show leaks. Later runs record the physical footprint.
+
+## 2026-12-19 • Reliability after the arrival fix, and production review
+
+Ten more simulations ran one at a time with the patched controller and all passed (logs/nav-after-01 to 10). A 20-leg session on Fast DDS took 16 to 17 s per leg, worst final error 4.7 cm, worst AMCL error 3.9 cm, smallest obstacle margin 21.4 cm ([legs](extended/navigation/evidence/endurance-fastdds.json)). Between leg 4 and leg 20 no process grew by more than 0.1 MB of physical footprint. The controller log has six brief missed-rate warnings. Moving box, recovery, blocked goal and cancel passed on both middlewares, and the direct drive with live SLAM passed on Fast DDS.
+
+Ready in simulation: A to B driving, static and moving box avoidance, blocked goal, recovery, cancellation, saved-map localization and repeated drives.
+
+Not ready for release:
+
+- No clean rebuild of the whole workspace has been done on storage that iCloud does not offload. It needs far more than the 1.5 GiB now free.
+- The intermittent default-middleware map saver timeout is unexplained. The failures in nav-cli-repeat and nav-cli-domain91 happened with the Fast DDS macOS thread priority fix already installed, so that fix does not explain them.
+- No physical robot, lidar or second computer has been tested.
+- Sessions were about six simulated minutes. Nothing longer has run.
+- Only short routes in one small room have run.
+
+Lyrical fixes compared: the executor cancel fix, class_loader exit fix and Fast DDS thread priority fix are already in this tree. The Fast DDS 16 MiB shared memory segment and the Cyclone same-computer discovery backport (#2457) are not. Both middlewares pass here with localhost discovery, so neither was added. Large best-effort messages such as camera images on Fast DDS are the case to test first.
