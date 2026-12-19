@@ -1,3 +1,23 @@
+diff --git a/rclcpp/include/rclcpp/publisher_base.hpp b/rclcpp/include/rclcpp/publisher_base.hpp
+index 9a6c398e..71f0e0fb 100644
+--- a/rclcpp/include/rclcpp/publisher_base.hpp
++++ b/rclcpp/include/rclcpp/publisher_base.hpp
+@@ -263,13 +263,10 @@ public:
+     rcl_duration_value_t rcl_timeout = rcpputils::convert_to_nanoseconds(timeout).count();
+ 
+     rcl_ret_t ret = rcl_publisher_wait_for_all_acked(publisher_handle_.get(), rcl_timeout);
+-    if (ret == RCL_RET_OK) {
+-      return true;
+-    } else if (ret == RCL_RET_TIMEOUT) {
+-      return false;
+-    } else {
++    if (ret != RCL_RET_OK && ret != RCL_RET_TIMEOUT) {
+       rclcpp::exceptions::throw_from_rcl_error(ret);
+     }
++    return ret == RCL_RET_OK;
+   }
+ 
+   /// Set a callback to be called when each new qos event instance occurs.
 diff --git a/rclcpp/src/rclcpp/context.cpp b/rclcpp/src/rclcpp/context.cpp
 index cd7467df..88d61868 100644
 --- a/rclcpp/src/rclcpp/context.cpp
@@ -109,6 +129,38 @@ index c922be8a..7350b2bb 100644
  }
  
  template<typename Taker, typename Handler>
+diff --git a/rclcpp/src/rclcpp/node_options.cpp b/rclcpp/src/rclcpp/node_options.cpp
+index ca58154e..c6c4c022 100644
+--- a/rclcpp/src/rclcpp/node_options.cpp
++++ b/rclcpp/src/rclcpp/node_options.cpp
+@@ -112,7 +112,7 @@ NodeOptions::get_rcl_node_options() const
+       }
+ 
+       c_argc = static_cast<int>(this->arguments_.size());
+-      c_argv.reset(new const char *[c_argc]);
++      c_argv = std::make_unique<const char *[]>(c_argc);
+ 
+       for (std::size_t i = 0; i < this->arguments_.size(); ++i) {
+         c_argv[i] = this->arguments_[i].c_str();
+diff --git a/rclcpp/src/rclcpp/rate.cpp b/rclcpp/src/rclcpp/rate.cpp
+index 7c98d6d4..cf4cf5e9 100644
+--- a/rclcpp/src/rclcpp/rate.cpp
++++ b/rclcpp/src/rclcpp/rate.cpp
+@@ -67,7 +67,13 @@ Rate::sleep()
+   // Calculate the time to sleep
+   auto time_to_sleep = next_interval - now;
+   // Sleep (will get interrupted by ctrl-c, may not sleep full time)
+-  clock_->sleep_for(time_to_sleep);
++  try {
++    // If the context is invalid, an exception will be thrown.
++    clock_->sleep_for(time_to_sleep);
++  } catch (const std::runtime_error & e) {
++    // If it didn't sleep the full time, return false
++    return false;
++  }
+   return true;
+ }
+ 
 diff --git a/rclcpp/src/rclcpp/time_source.cpp b/rclcpp/src/rclcpp/time_source.cpp
 index c6e39ace..47e1bcdb 100644
 --- a/rclcpp/src/rclcpp/time_source.cpp
@@ -139,3 +191,33 @@ index c6e39ace..47e1bcdb 100644
        });
    }
  
+diff --git a/rclcpp/test/rclcpp/test_intra_process_manager.cpp b/rclcpp/test/rclcpp/test_intra_process_manager.cpp
+index fdaea169..190cd58b 100644
+--- a/rclcpp/test/rclcpp/test_intra_process_manager.cpp
++++ b/rclcpp/test/rclcpp/test_intra_process_manager.cpp
+@@ -85,6 +85,8 @@ public:
+ 
+   void add(MessageUniquePtr msg)
+   {
++    // Only the address is kept, and unique_msg keeps the message alive.
++    // cppcheck-suppress danglingLifetime
+     message_ptr = reinterpret_cast<std::uintptr_t>(msg.get());
+     unique_msg = std::move(msg);
+     ++num_msgs;
+diff --git a/rclcpp/test/rclcpp/test_rate.cpp b/rclcpp/test/rclcpp/test_rate.cpp
+index b80789c8..3ddffe83 100644
+--- a/rclcpp/test/rclcpp/test_rate.cpp
++++ b/rclcpp/test/rclcpp/test_rate.cpp
+@@ -368,3 +368,12 @@ TEST_F(TestRate, incorrect_constuctor) {
+     rclcpp::Rate rate(rclcpp::Duration(-1, 0)),
+     std::invalid_argument("period must be greater than 0"));
+ }
++
++TEST(TestRateBasic, invalid_context) {
++  rclcpp::init(0, nullptr);
++  rclcpp::Rate rate(1.0);
++  ASSERT_TRUE(rate.sleep());
++  rclcpp::shutdown();
++  EXPECT_NO_THROW(rate.sleep());
++  ASSERT_FALSE(rate.sleep());
++}

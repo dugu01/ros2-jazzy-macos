@@ -1,3 +1,15 @@
+diff --git a/rosbag2_cpp/src/rosbag2_cpp/message_definitions/local_message_definition_source.cpp b/rosbag2_cpp/src/rosbag2_cpp/message_definitions/local_message_definition_source.cpp
+index 722ffd64..0701f415 100644
+--- a/rosbag2_cpp/src/rosbag2_cpp/message_definitions/local_message_definition_source.cpp
++++ b/rosbag2_cpp/src/rosbag2_cpp/message_definitions/local_message_definition_source.cpp
+@@ -191,6 +191,7 @@ LocalMessageDefinitionSource::MessageSpec::MessageSpec(
+   const std::string & package_context)
+ : dependencies(parse_definition_dependencies(format, text, package_context))
+   , text(std::move(text))
++  // cppcheck-suppress selfInitialization  // initialized by the parameter
+   , format(format)
+ {
+ }
 diff --git a/rosbag2_test_msgdefs/package.xml b/rosbag2_test_msgdefs/package.xml
 index f0e1f380..666045fc 100644
 --- a/rosbag2_test_msgdefs/package.xml

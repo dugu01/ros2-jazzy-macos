@@ -243,3 +243,75 @@ index de4f1dab..97f48ed7 100644
 +    return 1;
 +  }
 +}
+diff --git a/test_rclcpp/test/test_services_server.cpp b/test_rclcpp/test/test_services_server.cpp
+index 8f661232..a5964e84 100644
+--- a/test_rclcpp/test/test_services_server.cpp
++++ b/test_rclcpp/test/test_services_server.cpp
+@@ -13,6 +13,8 @@
+ // limitations under the License.
+ 
+ #include <chrono>
++#include <cstdio>
++#include <exception>
+ #include <memory>
+ #include <thread>
+ #include <utility>
+@@ -80,7 +82,7 @@ private:
+   std::thread handle_defered_response_thread_;
+ };
+ 
+-int main(int argc, char ** argv)
++static int run(int argc, char ** argv)
+ {
+   rclcpp::init(argc, argv);
+ 
+@@ -125,3 +127,13 @@ int main(int argc, char ** argv)
+   rclcpp::shutdown();
+   return 0;
+ }
++
++int main(int argc, char ** argv)
++{
++  try {
++    return run(argc, argv);
++  } catch (const std::exception & e) {
++    fprintf(stderr, "%s\n", e.what());
++    return 1;
++  }
++}
+diff --git a/test_security/test/test_secure_publisher.cpp b/test_security/test/test_secure_publisher.cpp
+index f7084620..f1e8430d 100644
+--- a/test_security/test/test_secure_publisher.cpp
++++ b/test_security/test/test_secure_publisher.cpp
+@@ -13,6 +13,8 @@
+ // limitations under the License.
+ 
+ #include <chrono>
++#include <cstdio>
++#include <exception>
+ #include <memory>
+ #include <string>
+ #include <vector>
+@@ -65,7 +67,7 @@ int8_t attempt_publish(
+   return 0;
+ }
+ 
+-int main(int argc, char ** argv)
++static int run(int argc, char ** argv)
+ {
+   if (argc != 3) {
+     fprintf(
+@@ -132,3 +134,13 @@ int main(int argc, char ** argv)
+   rclcpp::shutdown();
+   return ret;
+ }
++
++int main(int argc, char ** argv)
++{
++  try {
++    return run(argc, argv);
++  } catch (const std::exception & e) {
++    fprintf(stderr, "%s\n", e.what());
++    return 1;
++  }
++}

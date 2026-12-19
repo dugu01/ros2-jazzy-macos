@@ -229,6 +229,19 @@ A fresh checkout outside cloud storage, at bb5b65ce, built all 370 packages in R
 | 1 image_tools showimage on Cyclone | showimage printed nothing before the deadline | 5 of 5 repeats passed |
 | 1 rosidl_generator_tests type hash | jsonschema is not in the locked Python requirements | Passes with jsonschema 4.26.0 added |
 
+All 46 have since been dealt with and pass when repeated on their own. The table shows the state after the full run. Only the failed tests and those touched by a fix were repeated, so there is no new full run.
+
+| Failures | What was done |
+| --- | --- |
+| RViz visual tests | See below |
+| 19 cppcheck reports | Two real weaknesses fixed: an unchecked malloc in a rosidl test helper and a destructor in the rclpy events executor that could throw. Three programs now catch exceptions in main. The others are equivalent spellings that cppcheck can parse. Three reports that do not hold are suppressed at the line with the reason (rclcpp test_intra_process_manager, rosbag2_cpp, tf2_py) |
+| 2 flake8 reports | Unused declarations removed |
+| 2 test_client_scope servers | ros2/rclcpp#2956 backported with its test. An interrupt between ok() and Rate::sleep() ended a C++ program with an uncaught exception. The new test fails with the old library and passes with the new one |
+| showimage on Cyclone | No change. It had not finished starting when the deadline passed. 6 of 6 repeats passed |
+| jsonschema | Locked as 4.26.0 with attrs, jsonschema-specifications, referencing and rpds-py |
+
+The rclcpp and rclpy libraries with these fixes are installed in the clean checkout only. test_secure_publisher is not built on this setup.
+
 The runtime checks passed 97 of 99. Both failures are the Apple leaks check, which stays inconclusive. The package audit still lists 23 items for review in results/review.txt.
 
 The rclpy events executor ran a due timer once per ROS time update instead of once. 50 updates gave 50 calls. ros2/rclpy#1800 is backported with its test, adapted for Jazzy. The whole rclpy suite then passed except the cppcheck report.

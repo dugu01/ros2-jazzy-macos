@@ -16,3 +16,16 @@ index 6060f5a1..d1f31b5d 100644
    <author>Tully Foote</author>
  
    <buildtool_depend>ament_cmake</buildtool_depend>
+diff --git a/tf2_py/src/tf2_py.cpp b/tf2_py/src/tf2_py.cpp
+index aa1e2cf2..91da52d2 100644
+--- a/tf2_py/src/tf2_py.cpp
++++ b/tf2_py/src/tf2_py.cpp
+@@ -1022,6 +1022,8 @@ static PyObject * clear(PyObject * self, PyObject * args)
+   (void)args;
+   tf2::BufferCore * bc = reinterpret_cast<buffer_core_t *>(self)->bc;
+   bc->clear();
++  // The macro returns.
++  // cppcheck-suppress missingReturn
+   Py_RETURN_NONE;
+ }
+ 

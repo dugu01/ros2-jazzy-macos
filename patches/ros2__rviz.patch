@@ -1,3 +1,29 @@
+diff --git a/rviz_common/src/rviz_common/render_panel.cpp b/rviz_common/src/rviz_common/render_panel.cpp
+index f8ca4fd6..c1e9b45d 100644
+--- a/rviz_common/src/rviz_common/render_panel.cpp
++++ b/rviz_common/src/rviz_common/render_panel.cpp
+@@ -241,7 +241,7 @@ void RenderPanel::wheelEvent(QWheelEvent * event)
+   int last_x = mouse_x_;
+   int last_y = mouse_y_;
+ 
+-#if (QT_VERSION >= QT_VERSION_CHECK(5, 14, 0))
++#if QT_VERSION >= 0x050E00  // 5.14.0
+   const QPoint rounded_position = event->position().toPoint();
+   mouse_x_ = rounded_position.x();
+   mouse_y_ = rounded_position.y();
+diff --git a/rviz_common/src/rviz_common/viewport_mouse_event.cpp b/rviz_common/src/rviz_common/viewport_mouse_event.cpp
+index 1924f242..a65c3e59 100644
+--- a/rviz_common/src/rviz_common/viewport_mouse_event.cpp
++++ b/rviz_common/src/rviz_common/viewport_mouse_event.cpp
+@@ -57,7 +57,7 @@ ViewportMouseEvent::ViewportMouseEvent(RenderPanel * p, QWheelEvent * e, int lx,
+ : panel(p),
+   type(e->type()),
+   device_pixel_ratio(static_cast<int>(panel->getRenderWindow()->devicePixelRatio())),
+-#if (QT_VERSION >= QT_VERSION_CHECK(5, 14, 0))
++#if QT_VERSION >= 0x050E00  // 5.14.0
+   x(e->position().x() * device_pixel_ratio),
+   y(e->position().y() * device_pixel_ratio),
+ #else
 diff --git a/rviz_default_plugins/CMakeLists.txt b/rviz_default_plugins/CMakeLists.txt
 index f5f0c0cd..48438dec 100644
 --- a/rviz_default_plugins/CMakeLists.txt
@@ -11011,6 +11037,46 @@ index c722935d..0ecf2abe 100644
    camera_display->collapse();
  
    auto pointcloud_display = addDisplay<PointCloudDisplayPageObject>();
+diff --git a/rviz_default_plugins/test/rviz_default_plugins/displays/image/ros_image_texture_test.cpp b/rviz_default_plugins/test/rviz_default_plugins/displays/image/ros_image_texture_test.cpp
+index ca52604d..bd46881e 100644
+--- a/rviz_default_plugins/test/rviz_default_plugins/displays/image/ros_image_texture_test.cpp
++++ b/rviz_default_plugins/test/rviz_default_plugins/displays/image/ros_image_texture_test.cpp
+@@ -68,7 +68,7 @@ TEST_F(RosImageTextureTestFixture, constructor_initializes_texture_with_default_
+   Ogre::Image expectedImage;
+   expectedImage.load("no_image.png", Ogre::ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME);
+ 
+-#if OGRE_MIN_VERSION(13, 4, 3)
++#if OGRE_VERSION >= ((13 << 16) | (4 << 8) | 3)
+   ASSERT_THAT(
+     std::vector<uint8_t>(textureImage.getData(), textureImage.getData() + textureImage.getSize()),
+     testing::ElementsAreArray(expectedImage.getData(), expectedImage.getSize()));
+@@ -78,7 +78,7 @@ TEST_F(RosImageTextureTestFixture, constructor_initializes_texture_with_default_
+   // See https://github.com/OGRECave/ogre/pull/2519
+   ASSERT_EQ(textureImage.getWidth(), expectedImage.getWidth());
+   ASSERT_EQ(textureImage.getHeight(), expectedImage.getHeight());
+-#endif  // OGRE_MIN_VERSION(13, 4, 3)
++#endif
+ }
+ 
+ TEST_F(RosImageTextureTestFixture, update_writes_new_image_to_the_texture) {
+@@ -100,7 +100,7 @@ TEST_F(RosImageTextureTestFixture, update_writes_new_image_to_the_texture) {
+   Ogre::Image textureImage;
+   ogreTexture->convertToImage(textureImage);
+ 
+-#if OGRE_MIN_VERSION(13, 4, 3)
++#if OGRE_VERSION >= ((13 << 16) | (4 << 8) | 3)
+   ASSERT_THAT(
+     std::vector<uint8_t>(textureImage.getData(), textureImage.getData() + textureImage.getSize()),
+     testing::ElementsAreArray(testImage.getData(), testImage.getSize()));
+@@ -110,7 +110,7 @@ TEST_F(RosImageTextureTestFixture, update_writes_new_image_to_the_texture) {
+   // See https://github.com/OGRECave/ogre/pull/2519
+   ASSERT_EQ(textureImage.getWidth(), testImage.getWidth());
+   ASSERT_EQ(textureImage.getHeight(), testImage.getHeight());
+-#endif  // OGRE_MIN_VERSION(13, 4, 3)
++#endif
+ }
+ 
+ TEST_F(RosImageTextureTestFixture, update_rejects_passthrough_image_smaller_than_its_dimensions) {
 diff --git a/rviz_default_plugins/test/rviz_default_plugins/displays/marker/marker_display_visual_test.cpp b/rviz_default_plugins/test/rviz_default_plugins/displays/marker/marker_display_visual_test.cpp
 index 87239997..2d6abbce 100644
 --- a/rviz_default_plugins/test/rviz_default_plugins/displays/marker/marker_display_visual_test.cpp
@@ -11053,6 +11119,19 @@ index 613f4470..598503b5 100644
    void setNamespaceVisibility(QString name_space, bool visible);
  };
  
+diff --git a/rviz_default_plugins/test/rviz_default_plugins/view_controllers/view_controller_test_fixture.hpp b/rviz_default_plugins/test/rviz_default_plugins/view_controllers/view_controller_test_fixture.hpp
+index be5ba807..4178288e 100644
+--- a/rviz_default_plugins/test/rviz_default_plugins/view_controllers/view_controller_test_fixture.hpp
++++ b/rviz_default_plugins/test/rviz_default_plugins/view_controllers/view_controller_test_fixture.hpp
+@@ -98,7 +98,7 @@ public:
+   rviz_common::ViewportMouseEvent generateMouseWheelEvent(int delta)
+   {
+     auto point = QPointF();
+-#if (QT_VERSION >= QT_VERSION_CHECK(5, 14, 0))
++#if QT_VERSION >= 0x050E00  // 5.14.0
+     auto global_point = QPointF();
+     auto pixel_delta = QPoint();
+     auto angle_delta = QPoint(0, delta);
 diff --git a/rviz_ogre_vendor/CMakeLists.txt b/rviz_ogre_vendor/CMakeLists.txt
 index 7f60ad56..85e15283 100644
 --- a/rviz_ogre_vendor/CMakeLists.txt

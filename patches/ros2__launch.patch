@@ -11,6 +11,26 @@ index a078c69d..5566cb5f 100644
  
      __set_wakeup_fd = signal.set_wakeup_fd  # type: Callable[[int], int]
  
+diff --git a/launch_pytest/launch_pytest/plugin.py b/launch_pytest/launch_pytest/plugin.py
+index 794f9c9c..0b443c7f 100644
+--- a/launch_pytest/launch_pytest/plugin.py
++++ b/launch_pytest/launch_pytest/plugin.py
+@@ -418,7 +418,6 @@ def wrap_generator(func, event_loop, on_shutdown):
+     gen = None
+ 
+     def shutdown(**kwargs):
+-        nonlocal gen
+         if gen is None:
+             skip('shutdown test skipped because the test failed before')
+         on_shutdown()
+@@ -469,7 +468,6 @@ def wrap_asyncgen(func, event_loop, on_shutdown):
+     agen = None
+ 
+     def shutdown(**kwargs):
+-        nonlocal agen
+         if agen is None:
+             skip('shutdown test skipped because the test failed before')
+         on_shutdown()
 diff --git a/launch_testing/launch_testing/legacy/__init__.py b/launch_testing/launch_testing/legacy/__init__.py
 index bfe094a8..ccc3ebb2 100644
 --- a/launch_testing/launch_testing/legacy/__init__.py

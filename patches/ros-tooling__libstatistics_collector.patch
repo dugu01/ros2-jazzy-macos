@@ -1,0 +1,64 @@
+diff --git a/include/libstatistics_collector/topic_statistics_collector/received_message_age.hpp b/include/libstatistics_collector/topic_statistics_collector/received_message_age.hpp
+index 138abb19..75bb8aab 100644
+--- a/include/libstatistics_collector/topic_statistics_collector/received_message_age.hpp
++++ b/include/libstatistics_collector/topic_statistics_collector/received_message_age.hpp
+@@ -93,7 +93,8 @@ struct TimeStamp<M, typename std::enable_if<HasHeader<M>::value>::type>
+  * parameter in the OnMessageReceived callback
+  */
+ template<typename T = rmw_message_info_t, typename Enable = void>
+-class ReceivedMessageAgeCollector : public TopicStatisticsCollector<T>
++class ReceivedMessageAgeCollector
++  : public topic_statistics_collector::TopicStatisticsCollector<T>
+ {};
+ 
+ /**
+@@ -107,7 +108,7 @@ class
+   [[deprecated("Don't use templated version of the ReceivedMessageAgeCollector, use"
+   "libstatistics_collector::ReceivedMessageAgeCollector alias instead")]]
+   ReceivedMessageAgeCollector<T, std::enable_if_t<!std::is_same<T, rmw_message_info_t>::value>>
+-  : public TopicStatisticsCollector<T>
++  : public topic_statistics_collector::TopicStatisticsCollector<T>
+ {
+ public:
+   /**
+@@ -180,7 +181,7 @@ protected:
+ using message_info_same = std::is_same<rmw_message_info_t, rmw_message_info_t>;
+ template<>
+ class ReceivedMessageAgeCollector<rmw_message_info_t, std::enable_if_t<message_info_same::value>>
+-  : public TopicStatisticsCollector<>
++  : public topic_statistics_collector::TopicStatisticsCollector<>
+ {
+ public:
+   ReceivedMessageAgeCollector() = default;
+diff --git a/include/libstatistics_collector/topic_statistics_collector/received_message_period.hpp b/include/libstatistics_collector/topic_statistics_collector/received_message_period.hpp
+index 0a872cd5..ba6c0656 100644
+--- a/include/libstatistics_collector/topic_statistics_collector/received_message_period.hpp
++++ b/include/libstatistics_collector/topic_statistics_collector/received_message_period.hpp
+@@ -40,7 +40,8 @@ constexpr const int64_t kUninitializedTime{0};
+  * parameter in the OnMessageReceived callback
+  */
+ template<typename T = rmw_message_info_t, typename Enable = void>
+-class ReceivedMessagePeriodCollector : public TopicStatisticsCollector<T>
++class ReceivedMessagePeriodCollector
++  : public topic_statistics_collector::TopicStatisticsCollector<T>
+ {};
+ 
+ /**
+@@ -55,7 +56,7 @@ class
+   [[deprecated("Don't use templated version of the ReceivedMessagePeriodCollector, use"
+   "libstatistics_collector::ReceivedMessagePeriodCollector alias instead")]]
+   ReceivedMessagePeriodCollector<T, std::enable_if_t<!std::is_same<T, rmw_message_info_t>::value>>
+-  : public TopicStatisticsCollector<T>
++  : public topic_statistics_collector::TopicStatisticsCollector<T>
+ {
+ public:
+   /**
+@@ -150,7 +151,7 @@ private:
+ using message_info_same = std::is_same<rmw_message_info_t, rmw_message_info_t>;
+ template<>
+ class ReceivedMessagePeriodCollector<rmw_message_info_t, std::enable_if_t<message_info_same::value>>
+-  : public TopicStatisticsCollector<>
++  : public topic_statistics_collector::TopicStatisticsCollector<>
+ {
+ public:
+   /**

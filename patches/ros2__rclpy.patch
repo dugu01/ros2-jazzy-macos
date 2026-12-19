@@ -153,10 +153,28 @@ index dca3446b..cffb7040 100644
      if context is None:
          # Replace the default context with a new one if shutdown was successful
 diff --git a/rclpy/src/rclpy/events_executor/timers_manager.cpp b/rclpy/src/rclpy/events_executor/timers_manager.cpp
-index 72528708..af79e9ae 100644
+index 72528708..2648ab58 100644
 --- a/rclpy/src/rclpy/events_executor/timers_manager.cpp
 +++ b/rclpy/src/rclpy/events_executor/timers_manager.cpp
-@@ -214,8 +214,12 @@ private:
+@@ -133,9 +133,15 @@ public:
+       py::print(
+         std::string("Failed to remove RCL clock jump callback: ") + rcl_get_error_string().str);
+     }
+-    while (!timers_.empty()) {
+-      RemoveTimer(timers_.begin()->first);
++    // RemoveTimer() throws on failure, which would terminate the process here.
++    for (const auto & timer : timers_) {
++      if (RCL_RET_OK != rcl_timer_set_on_reset_callback(timer.first, nullptr, nullptr)) {
++        py::gil_scoped_acquire gil_acquire;
++        py::print(
++          std::string("Failed to clear timer reset callback: ") + rcl_get_error_string().str);
++      }
+     }
++    timers_.clear();
+   }
+ 
+   bool empty() const {return timers_.empty();}
+@@ -214,8 +220,12 @@ private:
        auto this_next_time_ns = GetNextCallTimeNanoseconds(timer_cb_pair.first);
        if (this_next_time_ns) {
          if (*this_next_time_ns <= rcl_now) {
