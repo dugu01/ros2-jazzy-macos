@@ -309,3 +309,22 @@ TEST(TestContext, check_context_destroyed) {
 
   ASSERT_EQ(ctx.use_count(), 1u);
 }
+
+// A node can outlive the rcl context that it was created with when the context is initialized again.
+TEST(TestContext, destroy_node_after_context_was_initialized_again) {
+  auto context = std::make_shared<rclcpp::Context>();
+  context->init(0, nullptr);
+  std::weak_ptr<rcl_context_t> first_rcl_context = context->get_rcl_context();
+  auto node = std::make_shared<rclcpp::Node>(
+    "node", rclcpp::NodeOptions().context(context));
+  auto node_handle = node->get_node_base_interface()->get_shared_rcl_node_handle();
+  context->shutdown("first");
+  context->init(0, nullptr);
+
+  // Only the node handle is left, as while the type description service is destroyed
+  node.reset();
+  EXPECT_FALSE(first_rcl_context.expired());
+  node_handle.reset();
+  EXPECT_TRUE(first_rcl_context.expired());
+  context->shutdown("second");
+}

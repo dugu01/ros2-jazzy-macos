@@ -123,7 +123,9 @@ NodeBase::NodeBase(
 
   node_handle_.reset(
     rcl_node.release(),
-    [logging_mutex, rcl_node_options](rcl_node_t * node) -> void {
+    // The node handle uses the rcl context until the end, also after the context was initialized again
+    [logging_mutex, rcl_node_options, rcl_context = context_->get_rcl_context()](
+      rcl_node_t * node) -> void {
       {
         std::lock_guard<std::recursive_mutex> guard(*logging_mutex);
         if (rcl_logging_rosout_enabled() && rcl_node_options.enable_rosout) {
