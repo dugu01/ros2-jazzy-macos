@@ -1,3 +1,54 @@
+diff --git a/include/fastdds/rtps/builtin/BuiltinProtocols.h b/include/fastdds/rtps/builtin/BuiltinProtocols.h
+index 12e1dd1d..891bc563 100644
+--- a/include/fastdds/rtps/builtin/BuiltinProtocols.h
++++ b/include/fastdds/rtps/builtin/BuiltinProtocols.h
+@@ -92,6 +92,12 @@ public:
+      */
+     void enable();
+ 
++    /**
++     * Send the first participant announcement and start the periodic ones.
++     * Must be called after enable(), once the participant is able to receive the replies to the announcement.
++     */
++    void start_participant_announcement();
++
+     /**
+      * Update the metatraffic locatorlist after it was created. Because when you create
+      * the EDP readers you are not sure the selected endpoints can be used.
+diff --git a/src/cpp/rtps/builtin/BuiltinProtocols.cpp b/src/cpp/rtps/builtin/BuiltinProtocols.cpp
+index 2fe8bce5..459637e0 100644
+--- a/src/cpp/rtps/builtin/BuiltinProtocols.cpp
++++ b/src/cpp/rtps/builtin/BuiltinProtocols.cpp
+@@ -160,6 +160,13 @@ void BuiltinProtocols::enable()
+     if (nullptr != mp_PDP)
+     {
+         mp_PDP->enable();
++    }
++}
++
++void BuiltinProtocols::start_participant_announcement()
++{
++    if (nullptr != mp_PDP)
++    {
+         mp_PDP->announceParticipantState(true);
+         mp_PDP->resetParticipantAnnouncement();
+     }
+diff --git a/src/cpp/rtps/participant/RTPSParticipantImpl.cpp b/src/cpp/rtps/participant/RTPSParticipantImpl.cpp
+index ded2e8b9..6f18dd3e 100644
+--- a/src/cpp/rtps/participant/RTPSParticipantImpl.cpp
++++ b/src/cpp/rtps/participant/RTPSParticipantImpl.cpp
+@@ -870,6 +870,11 @@ void RTPSParticipantImpl::enable()
+     {
+         receiver.Receiver->RegisterReceiver(receiver.mp_receiver);
+     }
++
++    // Remote participants reply to the first announcement only once, so it must not be sent before reception starts.
++    // Otherwise, replies arriving before the receivers are registered are discarded, and the remote participants
++    // are not discovered until their next periodic announcement.
++    mp_builtinProtocols->start_participant_announcement();
+ }
+ 
+ void RTPSParticipantImpl::disable()
 diff --git a/src/cpp/rtps/transport/shared_mem/SharedMemTransport.cpp b/src/cpp/rtps/transport/shared_mem/SharedMemTransport.cpp
 index 5037526a..d8eb4a0c 100644
 --- a/src/cpp/rtps/transport/shared_mem/SharedMemTransport.cpp
@@ -329,54 +380,3 @@ index 30cb0243..e679fa11 100644
  
              # append to the list of cases
              list(APPEND test_cases_setup performance.throughput.${throughput_test_name}.data_loans_and_sharing)
-diff --git a/src/cpp/rtps/builtin/BuiltinProtocols.cpp b/src/cpp/rtps/builtin/BuiltinProtocols.cpp
-index 23b6aa4bfd1..4f30d08885b 100644
---- a/src/cpp/rtps/builtin/BuiltinProtocols.cpp
-+++ b/src/cpp/rtps/builtin/BuiltinProtocols.cpp
-@@ -159,6 +159,13 @@ void BuiltinProtocols::enable()
-     if (nullptr != mp_PDP)
-     {
-         mp_PDP->enable();
-+    }
-+}
-+
-+void BuiltinProtocols::start_participant_announcement()
-+{
-+    if (nullptr != mp_PDP)
-+    {
-         mp_PDP->announceParticipantState(true);
-         mp_PDP->resetParticipantAnnouncement();
-     }
-diff --git a/include/fastdds/rtps/builtin/BuiltinProtocols.h b/include/fastdds/rtps/builtin/BuiltinProtocols.h
-index d2123c67fef..934a086bcf8 100644
---- a/include/fastdds/rtps/builtin/BuiltinProtocols.h
-+++ b/include/fastdds/rtps/builtin/BuiltinProtocols.h
-@@ -94,6 +94,12 @@ class BuiltinProtocols
-      */
-     void enable();
- 
-+    /**
-+     * Send the first participant announcement and start the periodic ones.
-+     * Must be called after enable(), once the participant is able to receive the replies to the announcement.
-+     */
-+    void start_participant_announcement();
-+
-     /**
-      * Update the metatraffic locatorlist after it was created. Because when you create
-      * the EDP readers you are not sure the selected endpoints can be used.
-diff --git a/src/cpp/rtps/participant/RTPSParticipantImpl.cpp b/src/cpp/rtps/participant/RTPSParticipantImpl.cpp
-index ea7a212d6e2..05eb82865f6 100644
---- a/src/cpp/rtps/participant/RTPSParticipantImpl.cpp
-+++ b/src/cpp/rtps/participant/RTPSParticipantImpl.cpp
-@@ -796,6 +796,11 @@ void RTPSParticipantImpl::enable()
-     {
-         receiver.Receiver->RegisterReceiver(receiver.mp_receiver);
-     }
-+
-+    // Remote participants reply to the first announcement only once, so it must not be sent before reception starts.
-+    // Otherwise, replies arriving before the receivers are registered are discarded, and the remote participants
-+    // are not discovered until their next periodic announcement.
-+    mp_builtinProtocols->start_participant_announcement();
- }
- 
- void RTPSParticipantImpl::disable()

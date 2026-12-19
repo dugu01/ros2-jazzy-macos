@@ -152,6 +152,25 @@ index dca3446b..cffb7040 100644
      global g_default_context
      if context is None:
          # Replace the default context with a new one if shutdown was successful
+diff --git a/rclpy/src/rclpy/events_executor/timers_manager.cpp b/rclpy/src/rclpy/events_executor/timers_manager.cpp
+index 72528708..af79e9ae 100644
+--- a/rclpy/src/rclpy/events_executor/timers_manager.cpp
++++ b/rclpy/src/rclpy/events_executor/timers_manager.cpp
+@@ -214,8 +214,12 @@ private:
+       auto this_next_time_ns = GetNextCallTimeNanoseconds(timer_cb_pair.first);
+       if (this_next_time_ns) {
+         if (*this_next_time_ns <= rcl_now) {
+-          ready_timers_.insert(timer_cb_pair.first);
+-          events_queue_->Enqueue(CallIfAlive(&ClockManager::DispatchTimer, timer_cb_pair.first));
++          // We may get here many times before a dispatch posted earlier gets to run (e.g. a burst
++          // of ROS time updates while the executor is busy).  Only post one dispatch per timer;
++          // otherwise every extra one would call the timer again before it is due.
++          if (ready_timers_.insert(timer_cb_pair.first).second) {
++            events_queue_->Enqueue(CallIfAlive(&ClockManager::DispatchTimer, timer_cb_pair.first));
++          }
+         } else if (!next_ready_time_ns || (*this_next_time_ns < *next_ready_time_ns)) {
+           next_ready_time_ns = this_next_time_ns;
+         }
 diff --git a/rclpy/test/test_action_server.py b/rclpy/test/test_action_server.py
 index b0aa5acd..d0f29ffc 100644
 --- a/rclpy/test/test_action_server.py
@@ -214,10 +233,18 @@ index a950333a..1efce38a 100644
                  pass
  
 diff --git a/rclpy/test/test_events_executor.py b/rclpy/test/test_events_executor.py
-index ae4bfb8b..f3514a5f 100644
+index ae4bfb8b..79963efb 100644
 --- a/rclpy/test/test_events_executor.py
 +++ b/rclpy/test/test_events_executor.py
-@@ -689,7 +689,7 @@ class TestEventsExecutor(unittest.TestCase):
+@@ -18,6 +18,7 @@ import unittest
+ 
+ import action_msgs.msg
+ import rclpy.action
++import rclpy.clock
+ import rclpy.clock_type
+ import rclpy.duration
+ import rclpy.event_handler
+@@ -689,7 +690,7 @@ class TestEventsExecutor(unittest.TestCase):
          # Only one of the callbacks should be delivered, though we can't necessarily predict which
          # one.
          def handler():
@@ -226,6 +253,50 @@ index ae4bfb8b..f3514a5f 100644
              count += 1
              timer1.cancel()
              timer2.cancel()
+@@ -706,6 +707,43 @@ class TestEventsExecutor(unittest.TestCase):
+         self._spin_for(0.0)
+         self.assertEqual(count, 1)
+ 
++    def test_rostime_timer_behind_clock_updates(self) -> None:
++        # Several ROS time updates can arrive while a timer that just became ready is still waiting
++        # in the queue, e.g. /clock messages while the executor is busy.  The timer must still only
++        # be dispatched once (https://github.com/ros2/rclpy/issues/1799).
++        node = rclpy.node.Node('test_timer_behind_clock')
++        self.executor.add_node(node)
++        clock = rclpy.clock.Clock(clock_type=rclpy.clock_type.ClockType.ROS_TIME)
++        clock._set_ros_time_is_active(True)
++        start = rclpy.time.Time(seconds=1, clock_type=rclpy.clock_type.ClockType.ROS_TIME)
++        clock.set_ros_time_override(start)
++
++        # Unlike the upstream version of this test, record the clock instead of a TimerInfo, since
++        # this executor does not pass one to timer callbacks in Jazzy.
++        ticks: typing.List[int] = []
++
++        def handler() -> None:
++            ticks.append(clock.now().nanoseconds)
++
++        timer = node.create_timer(0.1, handler, clock=clock)
++        self._spin_for(0.0)
++        self.assertEqual(ticks, [])
++
++        # Step the clock past the timer's expiration 50 times without letting the executor run.
++        for millisec in range(100, 150):
++            clock.set_ros_time_override(
++                start + rclpy.duration.Duration(nanoseconds=millisec * 1000000))
++        self._spin_for(0.0)
++        self.assertEqual(ticks, [1149000000])
++        # Extra dispatches would also have pushed the next call further out.
++        self.assertEqual(timer.time_until_next_call(), 51000000)
++
++        # The next period should tick exactly once more, right on time.
++        clock.set_ros_time_override(
++            start + rclpy.duration.Duration(nanoseconds=200 * 1000000))
++        self._spin_for(0.0)
++        self.assertEqual(ticks, [1149000000, 1200000000])
++
+     def test_action(self) -> None:
+         clock_node = ClockPublisherNode()
+         self.executor.add_node(clock_node)
 diff --git a/rclpy/test/test_executor.py b/rclpy/test/test_executor.py
 index aabd6d5e..692024f6 100644
 --- a/rclpy/test/test_executor.py
