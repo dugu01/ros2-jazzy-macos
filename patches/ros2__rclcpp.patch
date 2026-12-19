@@ -130,7 +130,7 @@ index c922be8a..7350b2bb 100644
  
  template<typename Taker, typename Handler>
 diff --git a/rclcpp/src/rclcpp/node_interfaces/node_base.cpp b/rclcpp/src/rclcpp/node_interfaces/node_base.cpp
-index 56482906..c4c9ffe9 100644
+index 56482906..18f5d033 100644
 --- a/rclcpp/src/rclcpp/node_interfaces/node_base.cpp
 +++ b/rclcpp/src/rclcpp/node_interfaces/node_base.cpp
 @@ -123,7 +123,9 @@ NodeBase::NodeBase(
@@ -138,7 +138,7 @@ index 56482906..c4c9ffe9 100644
    node_handle_.reset(
      rcl_node.release(),
 -    [logging_mutex, rcl_node_options](rcl_node_t * node) -> void {
-+    // The node handle uses the rcl context until the end, also after the context was initialized again
++    // The node handle uses the rcl context until the end, also if the context is initialized again
 +    [logging_mutex, rcl_node_options, rcl_context = context_->get_rcl_context()](
 +      rcl_node_t * node) -> void {
        {
@@ -207,7 +207,7 @@ index c6e39ace..47e1bcdb 100644
    }
  
 diff --git a/rclcpp/test/rclcpp/test_context.cpp b/rclcpp/test/rclcpp/test_context.cpp
-index 0374a2d1..29f947fc 100644
+index 0374a2d1..7d4888f8 100644
 --- a/rclcpp/test/rclcpp/test_context.cpp
 +++ b/rclcpp/test/rclcpp/test_context.cpp
 @@ -309,3 +309,22 @@ TEST(TestContext, check_context_destroyed) {
@@ -215,7 +215,7 @@ index 0374a2d1..29f947fc 100644
    ASSERT_EQ(ctx.use_count(), 1u);
  }
 +
-+// A node can outlive the rcl context that it was created with when the context is initialized again.
++// A node can outlive the rcl context it was created with if the context is initialized again.
 +TEST(TestContext, destroy_node_after_context_was_initialized_again) {
 +  auto context = std::make_shared<rclcpp::Context>();
 +  context->init(0, nullptr);
