@@ -42,6 +42,22 @@ index d6b8e431..20003226 100644
      subscription_.reset();
    }
  
+diff --git a/rviz_default_plugins/src/rviz_default_plugins/displays/camera/camera_display.cpp b/rviz_default_plugins/src/rviz_default_plugins/displays/camera/camera_display.cpp
+index f075a7a5..fd363637 100644
+--- a/rviz_default_plugins/src/rviz_default_plugins/displays/camera/camera_display.cpp
++++ b/rviz_default_plugins/src/rviz_default_plugins/displays/camera/camera_display.cpp
+@@ -377,9 +377,10 @@ void CameraDisplay::createCameraInfoSubscription()
+ 
+ void CameraDisplay::unsubscribe()
+ {
++  // The filter is connected to the subscription and has to disconnect before it is destroyed.
++  tf_filter_.reset();
+   ITDClass::unsubscribe();
+   caminfo_sub_.reset();
+-  tf_filter_.reset();
+ }
+ 
+ void CameraDisplay::updateAlpha()
 diff --git a/rviz_ogre_vendor/CMakeLists.txt b/rviz_ogre_vendor/CMakeLists.txt
 index 7f60ad56..85e15283 100644
 --- a/rviz_ogre_vendor/CMakeLists.txt

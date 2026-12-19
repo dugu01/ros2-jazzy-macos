@@ -222,7 +222,7 @@ A fresh checkout outside cloud storage, at bb5b65ce, built all 370 packages in R
 
 | Failures | Cause | State |
 | --- | --- | --- |
-| 21 RViz visual tests | The screen was locked. 16 aborted because no window was active, 5 differed from the reference images | Repeat with the screen unlocked. An earlier run had 11 failures in this package |
+| 21 RViz visual tests | The screen was locked. 16 aborted because no window was active, 5 differed from the reference images | Repeated with the screen unlocked: 22 of 30 passed, see below |
 | 19 cppcheck reports | Macros and C++ syntax that cppcheck 2.23 cannot parse, and warnings that do not hold in the code. Uncaught exceptions in demo and test programs would only end those programs | No source change. Left red |
 | 2 flake8 reports | Unused nonlocal declarations in launch_pytest and rosidl_runtime_py | Style only. Left red |
 | 2 test_client_scope servers on Cyclone | Interrupt arrived between rclcpp::ok() and WallRate::sleep() in the test program | 5 of 5 repeats passed |
@@ -232,3 +232,17 @@ A fresh checkout outside cloud storage, at bb5b65ce, built all 370 packages in R
 The runtime checks passed 97 of 99. Both failures are the Apple leaks check, which stays inconclusive. The package audit still lists 23 items for review in results/review.txt.
 
 The rclpy events executor ran a due timer once per ROS time update instead of once. 50 updates gave 50 calls. ros2/rclpy#1800 is backported with its test, adapted for Jazzy. The whole rclpy suite then passed except the cppcheck report.
+
+### RViz visual tests with the screen unlocked
+
+22 of 30 passed and none aborted at the start for lack of an active window. The 8 failures were camera_info, camera, image, marker, marker_array, pose, pose_array and tf.
+
+| Tests | Cause |
+| --- | --- |
+| camera, image, marker, marker_array | The test selects the only topic in the list. Its index is already current, so RViz gets no change signal and never subscribes. An outside observer confirmed for image and marker_array that data was published without a subscriber |
+| pose, pose_array, tf | ros2/rviz#878 (2022) moved lookAt from the camera to its node, which does not stay upright. The reference images are older |
+| camera_info, camera, image | The test window is 1 to 2 percent too narrow for the reference images on macOS |
+
+Changes to the test framework for these are not committed, because the screen was locked again before they could be tested.
+
+The camera test also showed that RViz aborted on exit with a subscribed Camera display (mutex lock failed). The display destroyed its subscription before the message filter connected to it. Upstream rolling has the same order. In the clean checkout rviz2 aborted on 3 of 3 exits before the fix and exited normally on 3 of 3 after it. The other 36 tests of rviz_default_plugins still pass except the known cppcheck report.
