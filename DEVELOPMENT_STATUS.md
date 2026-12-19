@@ -278,7 +278,7 @@ The camera test also showed that RViz aborted on exit with a subscribed Camera d
 
 ros2_control 4.50.0, ros2_controllers 4.43.1 and their dependencies are built in the overlay, 60 packages, plus the three sdformat_urdf packages. Details, patches and limits are in [extended/control](extended/control/README.md).
 
-The upstream tests ran once in full: 159 of 176 passed. The other 17 pass after fixes. Only those and the tests touched by a fix were repeated. Six cases for thread pinning and robust mutexes are skipped because macOS has neither.
+The upstream tests ran once in full: 159 of 176 passed. The other 17 pass after fixes. Only those and the tests touched by a fix were repeated. Six cases for thread pinning and robust mutexes were skipped at first, two remain, see below.
 
 | Failures | Cause |
 | --- | --- |
@@ -292,4 +292,12 @@ The upstream tests ran once in full: 159 of 176 passed. The other 17 pass after 
 
 The simulated robot check passed on Fast DDS and Cyclone DDS at 100 Hz. The longest gap between joint states was 16.3 and 11.8 ms in one short run each. The core rclcpp, rclpy and type support libraries in this folder now come from the clean checkout.
 
-Not built or tested: gz_ros2_control (motors in Gazebo physics), physical motors.
+### Missing Linux features and Gazebo motors
+
+realtime_tools now has robust mutexes and memory locking on macOS. Selecting one core stays impossible, the kernel refuses it, so those two upstream cases are skipped and the call reports failure. A new test checks the purpose instead: a control thread stays on time while all cores are busy. The upstream reset tests passed {}, which C++ reads as core 0, and now pass an empty list.
+
+gz_ros2_control runs the same controllers inside Gazebo with DART. On Fast DDS and Cyclone DDS the robot drove about 0.69 m by ground truth, within 1 cm of its odometry, the joint torques matched the weight of the arm, and a wall stopped the robot. Runs are headless.
+
+After the change of the mutex all 60 packages were rebuilt. These test programs were repeated and pass: all of realtime_tools, hardware_interface, hardware_interface_testing, joint_trajectory_controller and diff_drive_controller, and 7 of controller_manager. The other controller tests were not repeated with the new mutex.
+
+Not tested: physical motors, the gz_ros2_control demos, effort control in Gazebo.

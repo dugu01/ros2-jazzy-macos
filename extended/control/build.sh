@@ -18,13 +18,20 @@ case "${1:-all}" in
     export PATH="$harmonic/bin:$PATH:$PWD/support/.pixi/envs/default/bin"
     export CMAKE_PREFIX_PATH="$harmonic:$CMAKE_PREFIX_PATH:$PWD/support/.pixi/envs/default"
     set -- sdformat_vendor sdformat_test_files sdformat_urdf ;;
+  gazebo)
+    # ros2_control inside Gazebo, linked to the same installation
+    harmonic="$PWD/harmonic/install"
+    export PATH="$harmonic/bin:$PATH:$PWD/support/.pixi/envs/default/bin"
+    export CMAKE_PREFIX_PATH="$harmonic:$CMAKE_PREFIX_PATH:$PWD/support/.pixi/envs/default"
+    export PKG_CONFIG_PATH="$harmonic/lib/pkgconfig:$CONDA_PREFIX/lib/pkgconfig:$PWD/support/.pixi/envs/default/lib/pkgconfig"
+    set -- gz_ros2_control ;;
   controllers) set -- $(cd src/ros2_controllers && colcon list -n) ;;
 esac
 free=$(df -k . | awk 'NR==2 {print $4}')
 (( free > ${MIN_FREE_KB:-2000000} )) || { echo "Less than 2 GB free. Stopping." >&2; exit 3; }
 sources=()
 for repo in ros2_control_cmake control_msgs pal_statistics backward_ros cpp_polyfills rsl generate_parameter_library \
-  realtime_tools filters control_toolbox ackermann_msgs kinematics_interface ros2_control ros2_controllers sdformat_vendor sdformat_urdf; do
+  realtime_tools filters control_toolbox ackermann_msgs kinematics_interface ros2_control ros2_controllers sdformat_vendor sdformat_urdf gz_ros2_control; do
   source_path=$(bash control/prepare.sh "$repo")
   sources+=("$source_path")
 done

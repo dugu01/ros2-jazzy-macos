@@ -1,0 +1,120 @@
+--- a/gz_ros2_control/CMakeLists.txt
++++ b/gz_ros2_control/CMakeLists.txt
+@@ -19,12 +19,28 @@
+ find_package(rclcpp_lifecycle REQUIRED)
+ find_package(yaml_cpp_vendor REQUIRED)
+ 
+-find_package(gz_sim_vendor REQUIRED)
+-find_package(gz-sim REQUIRED)
++if(APPLE)
++  # Use the installed Gazebo Harmonic. The vendor packages would build a second one.
++  # File names ignore case, so CMake takes FindTinyXML2 of ROS for FindTINYXML2 of Gazebo
++  find_package(TinyXML2 REQUIRED)
++  if(NOT TARGET TINYXML2::TINYXML2)
++    add_library(TINYXML2::TINYXML2 INTERFACE IMPORTED)
++    set_target_properties(TINYXML2::TINYXML2 PROPERTIES
++      INTERFACE_LINK_LIBRARIES tinyxml2::tinyxml2)
++  endif()
++  find_package(gz-sim8 REQUIRED)
++  find_package(gz-plugin2 REQUIRED COMPONENTS register)
++  set(GZ_SIM_TARGET gz-sim8::gz-sim8)
++  set(GZ_PLUGIN_TARGET gz-plugin2::register)
++else()
++  find_package(gz_sim_vendor REQUIRED)
++  find_package(gz-sim REQUIRED)
++  find_package(gz_plugin_vendor REQUIRED)
++  find_package(gz-plugin REQUIRED)
++  set(GZ_SIM_TARGET gz-sim::gz-sim)
++  set(GZ_PLUGIN_TARGET gz-plugin::register)
++endif()
+ 
+-find_package(gz_plugin_vendor REQUIRED)
+-find_package(gz-plugin REQUIRED)
+-
+ include_directories(include)
+ 
+ #########
+@@ -35,8 +51,8 @@
+ add_library(${PROJECT_NAME}-system::${PROJECT_NAME}-system ALIAS ${PROJECT_NAME}-system)
+ 
+ target_link_libraries(${PROJECT_NAME}-system
+-  gz-sim::gz-sim
+-  gz-plugin::register
++  ${GZ_SIM_TARGET}
++  ${GZ_PLUGIN_TARGET}
+ )
+ ament_target_dependencies(${PROJECT_NAME}-system
+   controller_manager
+@@ -62,7 +78,7 @@
+   rclcpp
+ )
+ target_link_libraries(gz_hardware_plugins
+-  gz-sim::gz-sim
++  ${GZ_SIM_TARGET}
+ )
+ 
+ # Install headers
+@@ -92,8 +108,8 @@
+ )
+ 
+ target_link_libraries(ign_ros2_control-system
+-  gz-sim::gz-sim
+-  gz-plugin::register
++  ${GZ_SIM_TARGET}
++  ${GZ_PLUGIN_TARGET}
+ )
+ ament_target_dependencies(ign_ros2_control-system
+   controller_manager
+--- a/gz_ros2_control/src/gz_ros2_control_plugin.cpp
++++ b/gz_ros2_control/src/gz_ros2_control_plugin.cpp
+@@ -132,6 +132,10 @@
+ class GazeboSimROS2ControlPluginPrivate
+ {
+ public:
++  /// \brief Shut down the ROS context started by this library with its last plugin. At process exit
++  /// the context would outlive objects that it needs. First member, so it is destroyed last.
++  std::shared_ptr<void> context_guard_;
++
+   /// \brief Get a list of enabled, unique, 1-axis joints of the model. If no
+   /// joint names are specified in the plugin configuration, all valid 1-axis
+   /// joints are returned
+@@ -230,8 +234,8 @@
+         {
+           RCLCPP_WARN(
+             node_->get_logger(),
+-            "[gz_ros2_control] Joint [%s] (Entity=%lu)] is of unknown type",
+-            jointName.c_str(), jointEntity);
++            "[gz_ros2_control] Joint [%s] (Entity=%llu)] is of unknown type",
++            jointName.c_str(), static_cast<unsigned long long>(jointEntity));  // NOLINT(runtime/int)
+           continue;
+         }
+     }
+@@ -267,9 +271,9 @@
+   if (!model.Valid(_ecm)) {
+     RCLCPP_ERROR(
+       logger,
+-      "[Gazebo ROS 2 Control] Failed to initialize because [%s] (Entity=%lu)] is not a model."
++      "[Gazebo ROS 2 Control] Failed to initialize because [%s] (Entity=%llu)] is not a model."
+       "Please make sure that Gazebo ROS 2 Control is attached to a valid model.",
+-      model.Name(_ecm).c_str(), _entity);
++      model.Name(_ecm).c_str(), static_cast<unsigned long long>(_entity));  // NOLINT(runtime/int)
+     return;
+   }
+ 
+@@ -348,10 +352,16 @@
+     argv.push_back(reinterpret_cast<const char *>(arg.data()));
+   }
+   // Create a default context, if not already
++  static std::weak_ptr<void> started_context;
+   if (!rclcpp::ok()) {
+     rclcpp::init(
+       static_cast<int>(argv.size()), argv.data(), rclcpp::InitOptions(),
+       rclcpp::SignalHandlerOptions::None);
++    this->dataPtr->context_guard_ = std::shared_ptr<void>(
++      nullptr, [](void *) {rclcpp::shutdown();});
++    started_context = this->dataPtr->context_guard_;
++  } else {
++    this->dataPtr->context_guard_ = started_context.lock();
+   }
+ 
+   std::string node_name = "gz_ros_control";

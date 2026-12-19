@@ -1,11 +1,235 @@
+--- a/realtime_tools/include/realtime_tools/mutex.hpp
++++ b/realtime_tools/include/realtime_tools/mutex.hpp
+@@ -22,12 +22,14 @@
+ #endif
+ 
+ #include <pthread.h>
++#include <atomic>
+ #include <cerrno>
+ #include <cstring>
+ #include <iostream>
+ #include <memory>
+ #include <stdexcept>
+ #include <string>
++#include <system_error>
+ 
+ /**
+  * @brief A pthread mutex wrapper that provides a mutex with the priority inheritance
+@@ -64,10 +66,135 @@
+ #if defined(__linux__)
+   static constexpr int value = PTHREAD_MUTEX_ROBUST;
+ #else
+-  static constexpr int value = 0;  // macOS, Windows, or other platforms fallback
++  static constexpr int value = 1;  // macOS, see mutex_owner
+ #endif
+ };
++
++#if defined(__APPLE__)
+ /**
++ * @brief Robust mutexes for macOS, which has no PTHREAD_MUTEX_ROBUST.
++ * Every thread keeps a list of the mutexes it holds. If it exits without unlocking them, a pthread
++ * key destructor, which still runs on that thread, unlocks them and records that the owner died.
++ * The kernel keeps handling the priority inheritance. The first lock of a thread allocates the head
++ * of its list, later locks do not allocate.
++ * @note Do not pass the native handle to functions that unlock it, like pthread_cond_wait. Use
++ * std::condition_variable_any.
++ */
++class mutex_owner
++{
++public:
++  explicit mutex_owner(pthread_mutex_t * mutex) : mutex_(mutex) {}
++
++  bool is_this_thread() const noexcept
++  {
++    return owner_.load(std::memory_order_relaxed) == pthread_self();
++  }
++
++  /// Call with the mutex locked. Returns true if the previous owner died while holding it.
++  bool acquired(bool robust)
++  {
++    if (depth_++ == 0) {
++      owner_.store(pthread_self(), std::memory_order_relaxed);
++      if (robust) {
++        link();
++      }
++    }
++    const bool died = died_;
++    died_ = false;
++    return died;
++  }
++
++  /// Call before the mutex is unlocked by its owner.
++  void releasing() noexcept
++  {
++    if (--depth_ == 0) {
++      unlink();
++      owner_.store(nullptr, std::memory_order_relaxed);
++    }
++  }
++
++  void forget() noexcept
++  {
++    if (is_this_thread()) {
++      unlink();
++    }
++  }
++
++private:
++  struct list
++  {
++    mutex_owner * first = nullptr;
++  };
++
++  static void thread_exit(void * value)
++  {
++    auto * held = static_cast<list *>(value);
++    while (held->first) {
++      mutex_owner * owner = held->first;
++      pthread_mutex_t * mutex = owner->mutex_;
++      int depth = owner->depth_;
++      owner->died_ = true;
++      owner->depth_ = 0;
++      owner->unlink();
++      owner->owner_.store(nullptr, std::memory_order_relaxed);
++      while (depth-- > 0) {
++        pthread_mutex_unlock(mutex);
++      }
++    }
++    delete held;
++  }
++
++  static pthread_key_t key()
++  {
++    static const pthread_key_t value = []() {
++      pthread_key_t created;
++      const auto res = pthread_key_create(&created, &mutex_owner::thread_exit);
++      if (res != 0) {
++        throw std::system_error(res, std::system_category(), "Failed to create mutex owner key");
++      }
++      return created;
++    }();
++    return value;
++  }
++
++  void link()
++  {
++    auto * held = static_cast<list *>(pthread_getspecific(key()));
++    if (!held) {
++      held = new list;
++      pthread_setspecific(key(), held);
++    }
++    next_ = held->first;
++    if (next_) {
++      next_->link_ = &next_;
++    }
++    link_ = &held->first;
++    held->first = this;
++  }
++
++  void unlink() noexcept
++  {
++    if (link_) {
++      *link_ = next_;
++      if (next_) {
++        next_->link_ = link_;
++      }
++      link_ = nullptr;
++      next_ = nullptr;
++    }
++  }
++
++  pthread_mutex_t * mutex_;
++  std::atomic<pthread_t> owner_{nullptr};
++  // The members below are protected by the mutex
++  int depth_ = 0;
++  bool died_ = false;
++  mutex_owner * next_ = nullptr;
++  mutex_owner ** link_ = nullptr;
++};
++#endif
++
++/**
+  * @brief A class template that provides a pthread mutex with the priority inheritance protocol
+  *
+  * @tparam MutexType The type of the mutex. It can be one of the following: PTHREAD_MUTEX_NORMAL, PTHREAD_MUTEX_RECURSIVE, PTHREAD_MUTEX_ERRORCHECK, PTHREAD_MUTEX_DEFAULT
+@@ -135,6 +262,9 @@
+ 
+   ~mutex()
+   {
++#if defined(__APPLE__)
++    owner_.forget();
++#endif
+     const auto res = pthread_mutex_destroy(&mutex_);
+     if (res != 0) {
+       std::cerr << "Failed to destroy mutex : " << std::strerror(res) << std::endl;
+@@ -151,6 +281,9 @@
+   {
+     const auto res = pthread_mutex_lock(&mutex_);
+     if (res == 0) {
++#if defined(__APPLE__)
++      acquired();
++#endif
+       return;
+     }
+     if (res == EOWNERDEAD) {
+@@ -178,6 +311,11 @@
+   void unlock() noexcept
+   {
+     // As per the requirements of BasicLockable concept, unlock should not throw
++#if defined(__APPLE__)
++    if (owner_.is_this_thread()) {
++      owner_.releasing();
++    }
++#endif
+     const auto res = pthread_mutex_unlock(&mutex_);
+     if (res != 0) {
+       std::cerr << "Failed to unlock mutex : " << std::strerror(res) << std::endl;
+@@ -188,8 +326,17 @@
+   {
+     const auto res = pthread_mutex_trylock(&mutex_);
+     if (res == 0) {
++#if defined(__APPLE__)
++      acquired();
++#endif
+       return true;
+     }
++#if defined(__APPLE__)
++    // macOS reports a mutex held by the calling thread as busy
++    if (res == EBUSY && owner_.is_this_thread()) {
++      throw std::system_error(EDEADLK, std::system_category(), "Deadlock detected");
++    }
++#endif
+     if (res == EBUSY) {
+       return false;
+     } else if (res == EOWNERDEAD) {
+@@ -216,6 +363,17 @@
+ 
+ private:
+   pthread_mutex_t mutex_;
++#if defined(__APPLE__)
++  void acquired()
++  {
++    if (owner_.acquired(MutexRobustness::value == robust_robustness_t::value)) {
++      std::cerr << "Mutex owner died, but the mutex is consistent now. This shouldn't happen!"
++                << std::endl;
++    }
++  }
++
++  mutex_owner owner_{&mutex_};
++#endif
+ };
+ }  // namespace detail
+ using prio_inherit_mutex = detail::mutex<detail::error_mutex_type_t, detail::robust_robustness_t>;
 --- a/realtime_tools/src/realtime_helpers.cpp
 +++ b/realtime_tools/src/realtime_helpers.cpp
-@@ -35,6 +35,12 @@
+@@ -35,17 +35,129 @@
  #if defined(__unix__)
  #include <sys/capability.h>
  #endif
 +#if defined(__APPLE__)
++#include <mach/mach.h>
 +#include <mach/mach_time.h>
++#include <mach/mach_vm.h>
 +#include <mach/thread_act.h>
 +#include <mach/thread_policy.h>
 +#include <pthread.h>
@@ -13,7 +237,122 @@
  #include <sys/mman.h>
  #include <sys/utsname.h>
  #include <unistd.h>
-@@ -83,13 +89,36 @@
+ #endif
+ 
++#include <algorithm>
++#include <atomic>
++#include <cerrno>
++#include <chrono>
+ #include <cstring>
+ #include <fstream>
+ #include <iostream>
++#include <mutex>
++#include <set>
++#include <thread>
+ 
+ namespace realtime_tools
+ {
++#if defined(__APPLE__)
++namespace
++{
++struct locked_memory
++{
++  uint64_t bytes = 0;         // locked by this call
++  uint64_t failed_bytes = 0;  // refused by the kernel
++  int error = 0;
++};
++
++/// Lock the pages that the process uses now. macOS has mlock, but mlockall is not implemented.
++/// Reserved pages that were never touched stay unlocked, like MCL_ONFAULT on Linux.
++/// The kernel refuses to lock signed program code. Code is read instead, so that it counts as
++/// recently used and other memory is evicted first.
++locked_memory lock_used_pages()
++{
++  static std::mutex one_at_a_time;
++  const std::lock_guard<std::mutex> guard(one_at_a_time);
++  static int pages[4096];  // not on the stack, which is locked too
++  constexpr uint64_t chunk = sizeof(pages) / sizeof(pages[0]);
++  // Small gaps are locked as well, because every separate range costs the kernel a map entry
++  constexpr uint64_t gap = 16;
++  const uint64_t page = vm_page_size;
++
++  locked_memory result;
++  mach_vm_address_t address = 0;
++  while (true) {
++    mach_vm_size_t size = 0;
++    natural_t depth = 0;
++    vm_region_submap_info_data_64_t info;
++    mach_msg_type_number_t count = VM_REGION_SUBMAP_INFO_COUNT_64;
++    if (
++      mach_vm_region_recurse(
++        mach_task_self(), &address, &size, &depth, reinterpret_cast<vm_region_recurse_info_t>(&info),
++        &count) != KERN_SUCCESS)
++    {
++      return result;
++    }
++    const uint64_t end = address + size;
++    // Submaps are the system libraries, which all processes share. Device memory is always present.
++    const bool skip = info.is_submap || !(info.protection & VM_PROT_READ) ||
++                      info.user_wired_count > 0 || info.user_tag == VM_MEMORY_IOKIT ||
++                      info.user_tag == VM_MEMORY_IOSURFACE ||
++                      info.user_tag == VM_MEMORY_IOACCELERATOR;
++    uint64_t first = 0, last = 0;  // range of used pages found so far, empty if equal
++    const auto lock_range = [&]() {
++      if (first == last) {
++        return;
++      }
++      if (info.protection & VM_PROT_EXECUTE) {
++        // Unlike a pointer access this is safe if another thread unloads the library
++        for (uint64_t here = first; here < last; here += page) {
++          char byte;
++          mach_vm_size_t copied = 0;
++          mach_vm_read_overwrite(
++            mach_task_self(), here, 1, reinterpret_cast<mach_vm_address_t>(&byte), &copied);
++        }
++        first = last = 0;
++        return;
++      }
++      if (mlock(reinterpret_cast<const void *>(first), last - first) == 0) {
++        result.bytes += last - first;
++      } else if (errno != ENOMEM) {  // unmapped by another thread
++        result.failed_bytes += last - first;
++        result.error = errno;
++      }
++      first = last = 0;
++    };
++    for (uint64_t start = address; !skip && start < end; start += chunk * page) {
++      mach_vm_size_t pages_in_chunk = std::min(chunk, (end - start) / page);
++      if (
++        mach_vm_page_range_query(
++          mach_task_self(), start, pages_in_chunk * page,
++          reinterpret_cast<mach_vm_address_t>(pages), &pages_in_chunk) != KERN_SUCCESS)
++      {
++        break;  // unmapped by another thread
++      }
++      for (uint64_t i = 0; i < pages_in_chunk; ++i) {
++        if (pages[i] & (VM_PAGE_QUERY_PAGE_PRESENT | VM_PAGE_QUERY_PAGE_PAGED_OUT)) {
++          const uint64_t here = start + i * page;
++          if (first != last && here - last > gap * page) {
++            lock_range();
++          }
++          if (first == last) {
++            first = here;
++          }
++          last = here + page;
++        }
++      }
++    }
++    lock_range();
++    address = end;
++  }
++}
++}  // namespace
++#endif
++
+ bool has_realtime_kernel()
+ {
+ #ifdef _WIN32
+@@ -83,13 +195,36 @@
    memset(&schedp, 0, sizeof(schedp));
    schedp.sched_priority = priority;
  
@@ -53,68 +392,136 @@
  #else
    struct sched_param schedp;
    memset(&schedp, 0, sizeof(schedp));
+@@ -132,8 +267,31 @@
+ 
+ std::pair<bool, std::string> lock_memory()
+ {
+-#if defined(_WIN32) || defined(__APPLE__)
+-  return {false, "Memory locking is not supported on Windows or macOS."};
++#if defined(_WIN32)
++  return {false, "Memory locking is not supported on Windows."};
++#elif defined(__APPLE__)
++  const auto locked = lock_used_pages();
++  if (locked.failed_bytes > 0) {
++    return {
++      false, "Could not lock " + std::to_string(locked.failed_bytes >> 10) +
++               " KiB of memory: " + std::strerror(locked.error)};
++  }
++  // mlockall(MCL_FUTURE) does not exist. A thread with low priority locks new memory instead.
++  static std::once_flag once;
++  std::call_once(once, []() {
++    std::thread([]() {
++      pthread_setname_np("lock_memory");
++      pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
++      while (true) {
++        std::this_thread::sleep_for(std::chrono::milliseconds(500));
++        lock_used_pages();
++      }
++    }).detach();
++  });
++  return {
++    true,
++    "Memory locked successfully! New memory is locked within about a second. macOS does not lock "
++    "program code, which is kept in use instead."};
+ #else
+   auto is_capable = [](cap_value_t v) -> bool {
+     bool rc = false;
+@@ -183,8 +341,30 @@
+   NATIVE_THREAD_HANDLE thread, const std::vector<int> & cores)
+ {
+   std::string message;
+-#if defined(_WIN32) || defined(__APPLE__)
+-  message = "Thread affinity is not supported on Windows or macOS.";
++#if defined(_WIN32)
++  message = "Thread affinity is not supported on Windows.";
++  return std::make_pair(false, message);
++#elif defined(__APPLE__)
++  (void)thread;
++  const auto number_of_cores = get_number_of_available_processors();
++  for (const auto core : cores) {
++    if (core < 0 || core >= number_of_cores) {
++      message = "Invalid core number " + std::to_string(core) + "! The system has " +
++                std::to_string(number_of_cores) + " cores.";
++      return std::make_pair(false, message);
++    }
++  }
++  const auto selected = static_cast<int64_t>(std::set<int>(cores.begin(), cores.end()).size());
++  if (cores.empty() || selected == number_of_cores) {
++    // Threads always may use every core, there is nothing to reset
++    return std::make_pair(true, std::string("The thread can use all cores."));
++  }
++  // No call of macOS can keep a thread on selected cores, so do not report success. The realtime
++  // class set by configure_sched_fifo does what affinity is used for: the thread wakes up on time
++  // while other threads keep all cores busy.
++  message =
++    "macOS does not let a program choose processor cores. Use configure_sched_fifo, which keeps "
++    "the thread on time when the other cores are busy.";
+   return std::make_pair(false, message);
+ #else
+   auto set_affinity_result_message = [](int result, std::string & msg) -> bool {
 --- a/realtime_tools/test/realtime_mutex_tests.cpp
 +++ b/realtime_tools/test/realtime_mutex_tests.cpp
-@@ -155,6 +155,9 @@
+@@ -18,6 +18,7 @@
  
- TEST(PriorityInheritanceMutexTests, lock_unlock_multithreaded_mutex_one_thread_dies)
- {
-+#if !defined(__linux__)
-+  GTEST_SKIP() << "Robust mutexes are not available on this platform";
-+#endif
-   realtime_tools::prio_inherit_mutex mutex;
-   std::thread t1([&mutex]() {
-     mutex.lock();
-@@ -174,6 +177,9 @@
+ #include <mutex>
+ #include <thread>
++#include <vector>
  
- TEST(PriorityInheritanceMutexTests, lock_unlock_multithreaded_recursive_mutex_one_thread_dies)
- {
-+#if !defined(__linux__)
-+  GTEST_SKIP() << "Robust mutexes are not available on this platform";
-+#endif
-   realtime_tools::prio_inherit_recursive_mutex mutex;
-   std::thread t1([&mutex]() {
-     mutex.lock();
-@@ -222,8 +228,13 @@
-   {
-     realtime_tools::prio_inherit_mutex mutex;
-     ASSERT_TRUE(mutex.try_lock());
-+#if defined(__APPLE__)
-+    // macOS reports a mutex held by the caller as busy
-+    ASSERT_FALSE(mutex.try_lock());
-+#else
-     ASSERT_THROW(mutex.try_lock(), std::system_error)
-       << "Mutex is already locked in the same thread";
-+#endif
-     std::thread t([&mutex]() {
-       ASSERT_FALSE(mutex.try_lock())
-         << "try_lock should pass when checking from a different thread";
-@@ -287,7 +298,12 @@
-   ASSERT_THROW(mutex.lock(), std::system_error);
-   mutex.unlock();
-   ASSERT_NO_THROW(mutex.lock());
-+#if defined(__APPLE__)
-+  // macOS reports a mutex held by the caller as busy
-+  ASSERT_FALSE(mutex.try_lock());
-+#else
-   ASSERT_THROW(mutex.try_lock(), std::system_error);
-+#endif
-   mutex.unlock();
-   ASSERT_NO_THROW(mutex.try_lock());
-   mutex.unlock();
-@@ -314,7 +330,12 @@
-   realtime_tools::prio_inherit_mutex mutex;
+ #include <realtime_tools/mutex.hpp>
+ 
+@@ -188,6 +189,52 @@
+   t1.join();
+   t2.join();
    mutex.lock();
-   std::this_thread::sleep_for(std::chrono::milliseconds(100));
-+#if defined(__APPLE__)
-+  // macOS reports a mutex held by the caller as busy
-+  ASSERT_FALSE(mutex.try_lock());
-+#else
-   ASSERT_THROW(mutex.try_lock(), std::system_error);
-+#endif
-   ASSERT_THROW(mutex.lock(), std::system_error);
-   // In a different thread, try to lock the mutex should not throw an exception
-   std::thread t([&mutex]() { ASSERT_FALSE(mutex.try_lock()); });
++  mutex.unlock();
++}
++
++TEST(PriorityInheritanceMutexTests, waiter_gets_every_mutex_of_a_dead_thread)
++{
++  realtime_tools::prio_inherit_mutex first, second, third;
++  realtime_tools::prio_inherit_recursive_mutex recursive;
++  std::thread([&]() {
++    first.lock();
++    second.lock();
++    third.lock();
++    recursive.lock();
++    recursive.lock();
++    second.unlock();  // out of order
++  }).join();
++  std::thread([&]() {
++    ASSERT_TRUE(first.try_lock());
++    ASSERT_TRUE(second.try_lock());
++    ASSERT_TRUE(third.try_lock());
++    ASSERT_TRUE(recursive.try_lock());
++    first.unlock();
++    second.unlock();
++    third.unlock();
++    recursive.unlock();
++  }).join();
++}
++
++TEST(PriorityInheritanceMutexTests, many_threads_die_while_holding)
++{
++  realtime_tools::prio_inherit_mutex mutex;
++  int count = 0;
++  std::vector<std::thread> threads;
++  for (int i = 0; i < 64; ++i) {
++    threads.emplace_back([&, i]() {
++      mutex.lock();
++      ++count;
++      if (i % 2 == 0) {
++        mutex.unlock();
++      }
++    });
++  }
++  for (auto & thread : threads) {
++    thread.join();
++  }
++  mutex.lock();
++  EXPECT_EQ(count, 64);
+   mutex.unlock();
+ }
+ 
 --- a/realtime_tools/test/test_async_function_handler.cpp
 +++ b/realtime_tools/test/test_async_function_handler.cpp
 @@ -137,9 +137,11 @@
@@ -141,15 +548,25 @@
    ASSERT_TRUE(trigger_status.first);
 --- a/realtime_tools/test/thread_priority_tests.cpp
 +++ b/realtime_tools/test/thread_priority_tests.cpp
-@@ -29,6 +29,7 @@
+@@ -29,7 +29,17 @@
  // Author: Lennart Nachtigall
  
  #include <gmock/gmock.h>
++#if defined(__APPLE__)
++#include <mach/mach.h>
++#include <mach/mach_vm.h>
++#include <sys/mman.h>
++#endif
++#include <algorithm>
++#include <atomic>
 +#include <chrono>
++#include <iostream>
  #include <thread>
++#include <vector>
  
  #include <realtime_tools/realtime_helpers.hpp>
-@@ -40,8 +41,32 @@
+ 
+@@ -40,8 +50,96 @@
    EXPECT_EQ(count, std::thread::hardware_concurrency());
  }
  
@@ -172,42 +589,105 @@
 +  });
 +  t.join();
 +}
++
++// What core affinity is used for on Linux: other work must not delay the control thread
++TEST(thread_priority, sched_fifo_on_time_when_busy)
++{
++  std::atomic<bool> stop{false};
++  std::vector<std::thread> busy;
++  for (unsigned i = 0; i < 2 * std::thread::hardware_concurrency(); ++i) {
++    busy.emplace_back([&stop]() {
++      while (!stop) {
++      }
++    });
++  }
++  std::thread([]() {
++    ASSERT_TRUE(realtime_tools::configure_sched_fifo(50));
++    std::chrono::nanoseconds late{0}, latest{0};
++    constexpr int kCycles = 200;
++    for (int i = 0; i < kCycles; ++i) {
++      const auto wake_up = std::chrono::steady_clock::now() + std::chrono::milliseconds(10);
++      std::this_thread::sleep_until(wake_up);
++      const std::chrono::nanoseconds delay = std::chrono::steady_clock::now() - wake_up;
++      late += delay;
++      latest = std::max(latest, delay);
++    }
++    std::cout << "mean " << (late / kCycles).count() / 1000 << " us, latest "
++              << latest.count() / 1000 << " us" << std::endl;
++    EXPECT_LT(late / kCycles, std::chrono::microseconds(500));
++  }).join();
++  stop = true;
++  for (auto & thread : busy) {
++    thread.join();
++  }
++}
++
++bool is_locked(const void * pointer)
++{
++  auto address = reinterpret_cast<mach_vm_address_t>(pointer);
++  mach_vm_size_t size = 0;
++  natural_t depth = 0;
++  vm_region_submap_info_data_64_t info;
++  mach_msg_type_number_t count = VM_REGION_SUBMAP_INFO_COUNT_64;
++  return mach_vm_region_recurse(
++           mach_task_self(), &address, &size, &depth,
++           reinterpret_cast<vm_region_recurse_info_t>(&info), &count) == KERN_SUCCESS &&
++         info.user_wired_count > 0;
++}
++
++TEST(thread_priority, lock_memory_covers_present_and_new_memory)
++{
++  static int global = 1;
++  std::vector<char> before(8 << 20, 1);
++  EXPECT_FALSE(is_locked(before.data() + (4 << 20)));
++  const auto result = realtime_tools::lock_memory();
++  ASSERT_TRUE(result.first) << result.second;
++  EXPECT_TRUE(is_locked(before.data() + (4 << 20)));
++  EXPECT_TRUE(is_locked(&global));
++  EXPECT_TRUE(is_locked(&result));  // this stack
++
++  std::vector<char> after(8 << 20, 1);
++  for (int i = 0; i < 50 && !is_locked(after.data() + (4 << 20)); ++i) {
++    std::this_thread::sleep_for(std::chrono::milliseconds(100));
++  }
++  EXPECT_TRUE(is_locked(after.data() + (4 << 20)));
++  EXPECT_TRUE(realtime_tools::lock_memory().first);
++}
 +#endif
 +
  TEST(thread_priority, set_thread_affinity_valid)
  {
 +#if defined(__APPLE__)
-+  GTEST_SKIP() << "macOS cannot bind a thread to a processor core";
++  GTEST_SKIP() << "macOS cannot select a core, see sched_fifo_on_time_when_busy";
 +#endif
    // create a basic thread for the test
    std::thread t([]() { std::this_thread::sleep_for(std::chrono::milliseconds(100)); });
    // We should always have at least one core
-@@ -77,6 +102,9 @@
- 
- TEST(thread_priority, set_thread_affinity_valid_reset)
+@@ -79,21 +177,24 @@
  {
-+#if defined(__APPLE__)
-+  GTEST_SKIP() << "macOS cannot bind a thread to a processor core";
-+#endif
    // create a basic thread for the test
    std::thread t([]() { std::this_thread::sleep_for(std::chrono::milliseconds(100)); });
-   // Reset core affinity
-@@ -87,6 +115,9 @@
+-  // Reset core affinity
++  // Reset core affinity. A plain {} would select core 0
+   EXPECT_TRUE(realtime_tools::set_thread_affinity(t.native_handle(), -1).first);
+-  EXPECT_TRUE(realtime_tools::set_thread_affinity(t.native_handle(), {}).first);
++  EXPECT_TRUE(realtime_tools::set_thread_affinity(t.native_handle(), std::vector<int>()).first);
+   t.join();
+ }
  
  TEST(thread_priority, set_current_thread_affinity_valid_reset)
  {
-+#if defined(__APPLE__)
-+  GTEST_SKIP() << "macOS cannot bind a thread to a processor core";
-+#endif
-   // Reset core affinity
+-  // Reset core affinity
++  // Reset core affinity. A plain {} would select core 0
    EXPECT_TRUE(realtime_tools::set_current_thread_affinity(-1).first);
-   EXPECT_TRUE(realtime_tools::set_current_thread_affinity({}).first);
-@@ -94,6 +125,9 @@
+-  EXPECT_TRUE(realtime_tools::set_current_thread_affinity({}).first);
++  EXPECT_TRUE(realtime_tools::set_current_thread_affinity(std::vector<int>()).first);
+ }
  
  TEST(thread_priority, set_current_thread_affinity_valid)
  {
 +#if defined(__APPLE__)
-+  GTEST_SKIP() << "macOS cannot bind a thread to a processor core";
++  GTEST_SKIP() << "macOS cannot select a core, see sched_fifo_on_time_when_busy";
 +#endif
    // We should always have at least one core
    EXPECT_TRUE(realtime_tools::set_current_thread_affinity(0).first);

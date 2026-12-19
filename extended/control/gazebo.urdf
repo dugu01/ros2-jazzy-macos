@@ -1,0 +1,73 @@
+<?xml version="1.0"?>
+<!-- The robot of robot.urdf with masses, shapes and friction, driven inside Gazebo.
+     drive.py replaces CONTROLLERS with the path of robot.yaml. The origin is on the wheel axis. -->
+<robot name="bench">
+  <link name="base_link">
+    <inertial><origin xyz="-0.06 0 0.04"/><mass value="4"/>
+      <inertia ixx="0.033333" iyy="0.062133" izz="0.0888" ixy="0" ixz="0" iyz="0"/></inertial>
+    <collision><origin xyz="-0.06 0 0.04"/><geometry><box size="0.42 0.30 0.1"/></geometry></collision>
+    <visual><origin xyz="-0.06 0 0.04"/><geometry><box size="0.42 0.30 0.1"/></geometry>
+      <material name="blue"><color rgba="0.04 0.36 0.8 1"/></material></visual>
+  </link>
+  <link name="left_wheel">
+    <inertial><mass value="0.4"/><inertia ixx="0.00105333" iyy="0.002" izz="0.00105333" ixy="0" ixz="0" iyz="0"/></inertial>
+    <collision><origin rpy="1.570796 0 0"/><geometry><cylinder radius="0.1" length="0.04"/></geometry></collision>
+    <visual><origin rpy="1.570796 0 0"/><geometry><cylinder radius="0.1" length="0.04"/></geometry>
+      <material name="black"><color rgba="0.07 0.08 0.09 1"/></material></visual>
+  </link>
+  <link name="right_wheel">
+    <inertial><mass value="0.4"/><inertia ixx="0.00105333" iyy="0.002" izz="0.00105333" ixy="0" ixz="0" iyz="0"/></inertial>
+    <collision><origin rpy="1.570796 0 0"/><geometry><cylinder radius="0.1" length="0.04"/></geometry></collision>
+    <visual><origin rpy="1.570796 0 0"/><geometry><cylinder radius="0.1" length="0.04"/></geometry>
+      <material name="black"/></visual>
+  </link>
+  <link name="caster">
+    <inertial><mass value="0.1"/><inertia ixx="6.4e-05" iyy="6.4e-05" izz="6.4e-05" ixy="0" ixz="0" iyz="0"/></inertial>
+    <collision><geometry><sphere radius="0.04"/></geometry></collision>
+    <visual><geometry><sphere radius="0.04"/></geometry><material name="black"/></visual>
+  </link>
+  <link name="upper_arm">
+    <inertial><origin xyz="0 0 0.15"/><mass value="0.5"/><inertia ixx="0.00382" iyy="0.00382" izz="0.000133" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><origin xyz="0 0 0.15"/><geometry><box size="0.04 0.04 0.3"/></geometry>
+      <material name="orange"><color rgba="0.95 0.45 0.1 1"/></material></visual>
+  </link>
+  <link name="forearm">
+    <inertial><origin xyz="0 0 0.15"/><mass value="0.3"/><inertia ixx="0.00229" iyy="0.00229" izz="0.00008" ixy="0" ixz="0" iyz="0"/></inertial>
+    <visual><origin xyz="0 0 0.15"/><geometry><box size="0.03 0.03 0.3"/></geometry><material name="orange"/></visual>
+  </link>
+  <joint name="left_wheel_joint" type="continuous">
+    <parent link="base_link"/><child link="left_wheel"/><origin xyz="0 0.2 0"/><axis xyz="0 1 0"/>
+  </joint>
+  <joint name="right_wheel_joint" type="continuous">
+    <parent link="base_link"/><child link="right_wheel"/><origin xyz="0 -0.2 0"/><axis xyz="0 1 0"/>
+  </joint>
+  <joint name="caster_joint" type="fixed">
+    <parent link="base_link"/><child link="caster"/><origin xyz="-0.22 0 -0.06"/>
+  </joint>
+  <joint name="shoulder" type="revolute">
+    <parent link="base_link"/><child link="upper_arm"/><origin xyz="-0.12 0 0.1"/><axis xyz="0 1 0"/>
+    <limit lower="-1.6" upper="1.6" effort="10" velocity="2"/>
+  </joint>
+  <joint name="elbow" type="revolute">
+    <parent link="upper_arm"/><child link="forearm"/><origin xyz="0 0 0.3"/><axis xyz="0 1 0"/>
+    <limit lower="-1.6" upper="1.6" effort="10" velocity="2"/>
+  </joint>
+  <ros2_control name="gazebo" type="system">
+    <hardware><plugin>gz_ros2_control/GazeboSimSystem</plugin></hardware>
+    <joint name="left_wheel_joint"><command_interface name="velocity"/><state_interface name="position"/><state_interface name="velocity"/></joint>
+    <joint name="right_wheel_joint"><command_interface name="velocity"/><state_interface name="position"/><state_interface name="velocity"/></joint>
+    <joint name="shoulder"><command_interface name="position"/><state_interface name="position"/><state_interface name="velocity"/><state_interface name="effort"/></joint>
+    <joint name="elbow"><command_interface name="position"/><state_interface name="position"/><state_interface name="velocity"/><state_interface name="effort"/></joint>
+  </ros2_control>
+  <gazebo reference="caster_joint"><preserveFixedJoint>true</preserveFixedJoint></gazebo>
+  <gazebo reference="caster"><mu1>0.001</mu1><mu2>0.001</mu2></gazebo>
+  <gazebo>
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>CONTROLLERS</parameters>
+    </plugin>
+    <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
+      <odom_topic>/bench/ground_truth</odom_topic><odom_frame>world</odom_frame>
+      <robot_base_frame>base_link</robot_base_frame><dimensions>3</dimensions>
+    </plugin>
+  </gazebo>
+</robot>
