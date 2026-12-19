@@ -3,6 +3,7 @@ import argparse
 from contextlib import ExitStack
 import json
 import math
+import os
 from pathlib import Path
 import time
 import xml.etree.ElementTree as ET
@@ -22,6 +23,8 @@ from sensor_msgs.msg import LaserScan
 from check_map import mapper_args
 from frames import Frames
 import lidar
+import maps
+import live
 from run_sim import child
 
 HERE = Path(__file__).resolve().parent
@@ -78,6 +81,8 @@ class Scout:
         self.last_scan = None
         self.maps = {}
         self.mapping = False
+        self.params = HERE / 'scout.yaml'
+        self.goal_frame = 'odom'
         self.next_report = 0
         for kind, topic, callback in [
                 (Clock, '/clock', self.tick),
@@ -114,7 +119,7 @@ class Scout:
         self.obstacles = msg.data.count(100)
 
     def plan(self, msg):
-        if msg.header.frame_id == 'odom' and len(msg.poses) >= 2:
+        if msg.header.frame_id == self.goal_frame and len(msg.poses) >= 2:
             self.plans += 1
             if not self.path:
                 self.path = [[p.pose.position.x, p.pose.position.y] for p in msg.poses]
@@ -148,12 +153,19 @@ class Scout:
     def simulate(self, detour):
         world = self.log / 'scout.sdf'
         lidar.world(world)
+        if self.room:
+            maps.room(world)
         self.detour = detour
         if detour:
             add_obstacle(world)
             print('Direct path blocked. Nav2 must find a detour.')
+        if self.gui:
+            live.decorate(world, GOAL)
         self.start('gazebo', 'gz', 'sim', '-s', '-r', '--physics-engine',
                    'gz-physics-dartsim-plugin', world)
+        if self.gui:
+            print('Launching the live Gazebo window. Orange is A, green is B.')
+            self.children['gui'] = self.stack.enter_context(live.window(self.log))
         self.start('bridge', LIB / 'ros_gz_bridge/parameter_bridge',
                    '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
                    '/scout/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
@@ -168,10 +180,12 @@ class Scout:
         self.wait(lambda: self.clock > 0 and self.actual and self.wheel and self.scans > 4 and
                   self.frames.buffer.can_transform('odom', 'scout_laser', rclpy.time.Time()),
                   50, 'Checking simulated clock, wheel odometry, ground truth, TF and live lidar')
-        front = lidar.sample(self.last_scan)[0]
+        if self.room and len(self.last_scan.ranges) != 361:
+            raise ValueError('Expected a 360 degree room scan')
+        front = self.last_scan.ranges[180] if self.room else lidar.sample(self.last_scan)[0]
         if abs(front - 1.95) > 0.05 or distance(self.actual[-1], (0, 0)) > 0.03:
             raise RuntimeError('Unexpected start pose or wall distance')
-        if detour and abs(self.last_scan.ranges[106] - 0.56 / math.cos(math.radians(16))) > 0.04:
+        if detour and abs(self.last_scan.ranges[196 if self.room else 106] - 0.56 / math.cos(math.radians(16))) > 0.04:
             raise RuntimeError('Barrier missing from initial scan')
         print(f'Point A verified. Wall at {front:.3f} m')
 
@@ -194,6 +208,7 @@ class Scout:
 
         def on_map(msg):
             if msg.header.frame_id == 'map' and 0 in msg.data:
+                self.live_grid = msg
                 self.maps[stamp(msg.header.stamp)] = msg.data.count(100)
 
         self.node.create_subscription(OccupancyGrid, '/map', on_map, 5)
@@ -211,14 +226,17 @@ class Scout:
                 ('nav2_bt_navigator', 'bt_navigator',
                  ['-p', 'default_nav_to_pose_bt_xml:=' + str(HERE / 'scout.xml')])]:
             self.start(name, LIB / pkg / name, '--ros-args', '--params-file',
-                       HERE / 'scout.yaml', *extra)
+                       self.params, *extra)
             self.transition(name, Transition.TRANSITION_CONFIGURE)
             self.transition(name, Transition.TRANSITION_ACTIVATE)
         self.wait(lambda: self.obstacles > 0, 15, 'Checking live lidar obstacles on global costmap')
         self.wait(client.server_is_ready, 12, 'Waiting for NavigateToPose')
+        if self.gui:
+            self.wait(lambda: (self.log / 'gui-ready').exists(), 40, 'Waiting for Gazebo GUI')
+            live.capture(self, 'start')
         x, y, yaw = GOAL
         req = NavigateToPose.Goal()
-        req.pose.header.frame_id = 'odom'
+        req.pose.header.frame_id = self.goal_frame
         req.pose.header.stamp.sec = int(self.clock)
         req.pose.header.stamp.nanosec = int((self.clock - int(self.clock)) * 1e9)
         req.pose.pose.position.x, req.pose.pose.position.y = x, y
@@ -233,6 +251,10 @@ class Scout:
         if not handle.accepted:
             raise RuntimeError('Goal rejected')
         result = handle.get_result_async()
+        if self.gui and not cancel:
+            self.wait(lambda: distance(self.actual[-1], (0, 0)) > 0.57 or result.done(),
+                      35, 'Following the live robot toward B')
+            live.capture(self, 'moving')
         if cancel:
             self.wait(lambda: distance(self.actual[-1], (0, 0)) >= 0.25 or result.done(),
                       25, 'Waiting for movement before cancellation')
@@ -247,7 +269,13 @@ class Scout:
             raise RuntimeError(f'Action status {response.status}: {response.result}')
         finished = self.actual[-1][3]
         self.wait(lambda: self.actual[-1][3] >= finished + 1.5, 10, 'Verifying a stationary stop')
+        if self.gui:
+            live.capture(self, 'finish')
         self.assess(cancel, response.status)
+        if self.gui:
+            stop = time.monotonic() + 5
+            self.wait(lambda: time.monotonic() >= stop or self.children['gui'].poll() is not None,
+                      7, 'Showing the final Gazebo position for five seconds')
 
     def on_feedback(self, msg):
         self.feedback += 1
@@ -295,6 +323,10 @@ class Scout:
                 raise RuntimeError(f'Insufficient box clearance: actual {minimum}, plan {planned}')
             result.update(box=BOX, radius_m=radius, closest_center_m=minimum,
                           min_margin_m=minimum - radius, plan_center_m=planned)
+        if self.save_map:
+            result['saved_map'] = maps.save(self)
+        if self.goal_frame == 'map':
+            result['amcl'] = maps.measure(self, end)
         (self.log / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
         label = 'Canceled and stopped' if cancel else 'Goal reached and stopped'
         print(f'PASS  {label}  |  {error * 100:.1f} cm from B  |  {self.plans} plans  |  '
@@ -314,9 +346,15 @@ def main():
     mode = args.add_mutually_exclusive_group()
     mode.add_argument('--sensors', action='store_true')
     mode.add_argument('--cancel', action='store_true')
-    args.add_argument('--mapping', action='store_true', help='Also run live SLAM Toolbox')
+    mapping = args.add_mutually_exclusive_group()
+    mapping.add_argument('--save-map', action='store_true', help='Save the live SLAM room map')
+    mapping.add_argument('--localize', type=Path, help='Load a saved Scout lab.yaml with AMCL')
+    mapping.add_argument('--mapping', action='store_true', help='Also run live SLAM Toolbox')
     args.add_argument('--detour', action='store_true', help='Block the direct route with a box')
+    args.add_argument('--gui', action='store_true', help='Open Gazebo Sim live')
     opts = args.parse_args()
+    if opts.sensors and (opts.save_map or opts.localize):
+        args.error('Map persistence checks require a drive')
     rclpy.init(args=[])
     node = rclpy.create_node('scout_route_observer')
     try:
@@ -325,8 +363,13 @@ def main():
             try:
                 if not opts.sensors:
                     scout.client = ActionClient(node, NavigateToPose, '/navigate_to_pose')
+                scout.gui = opts.gui
+                scout.save_map = opts.save_map
+                scout.room = bool(opts.save_map or opts.localize)
                 scout.simulate(opts.detour)
-                if opts.mapping:
+                if opts.localize:
+                    maps.localize(scout, (Path(os.environ['SCOUT_START_DIR']) / opts.localize).resolve())
+                if opts.mapping or opts.save_map:
                     scout.start_mapping()
                 if not opts.sensors:
                     scout.launch_nav(opts.cancel)

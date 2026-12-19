@@ -14,9 +14,31 @@ bash extended/navigation/map.sh
 
 The build selects the currently integrated packages only. Pass package names to rebuild individual targets after dependencies have been installed. The test script accepts package names too. It runs the integrated suites serially and propagates failures. The interface-only nav_2d_msgs package has no CTest entries. CTest includes style and static analysis checks. Keep domains 75 (tests) and 76 (mapping) free, or specify NAV_TEST_DOMAIN and SCOUT_DOMAIN respectively. Use a dedicated domain so unrelated transforms and maps cannot satisfy the checks.
 
+## Live Gazebo and saved-map navigation
+
+Use the existing installation in a clean shell. The following command opens Gazebo Sim with an independent server and client sharing one transport partition. Orange marks A, green marks B, and the red box blocks the direct route. Wait for the planner and controller to activate. Watch the terminal for progress. Leave the simulation running during the test. The client closes five seconds after the stop check.
+
+```bash
+bash extended/navigation/route.sh --gui --detour --localize extended/navigation/evidence/lab/lab.yaml
+```
+
+To build the optional GUI on another prepared Mac, first provision the core, RViz OGRE vendor, support Pixi environment, Gazebo Harmonic sources and installed overlay, then run `bash extended/navigation/build-gui.sh`. It builds private libraries under `extended/.cache/ogre`. It needs the installed Gazebo plugins and the same core Qt ABI. It uses the pinned gz-gui and gz-rendering Git archives. The GUI change honors an explicit OpenGL request on Apple platforms. The renderer uses RViz OGRE 1.12.10, its shadow programs and matching GLSL, with legacy font declarations converted during installation. This combination requires Gazebo's unofficial OGRE version option. Metal and GPU sensors remain unqualified. The optional helper uses Gazebo's createGui API and captures only the simulation window at start, in motion and after arrival.
+
+### Make a new map
+
+```bash
+bash extended/navigation/route.sh --save-map --detour
+# Substitute the exact printed report directory below.
+bash extended/navigation/route.sh --localize extended/reports/route.XXXXXX/lab.yaml --detour
+```
+
+Use matching detour settings in both commands. Either accepts `--gui`. Saving uses a bounded room, 360 degree CPU lidar and live SLAM Toolbox. After arrival, a reliable transient-local publisher freezes one measured grid for the Nav2 map saver service. This keeps the source alive and stable through discovery and disk writes. The saver gets eight seconds to receive it. The runner preserves the PGM, YAML, metadata and signed cell bytes together. Keep all four lab files in the same folder. The CLI's own timeout and upstream tests are unchanged.
+
+A fresh process reloads the YAML with Nav2 map server, checks the grid dimensions, resolution, all cells and origin within 1 mm, then starts AMCL at the known origin. SLAM is off during localization. The global costmap uses the saved map and live lidar in the map frame. The controller uses a rolling odometry-frame costmap. The goal is in map coordinates. An additional check requires multiple AMCL estimates, measured movement and a final pose within 12 cm and 0.20 radians of Gazebo ground truth. This verifies short-route tracking from a known start. It does not verify global relocalization or kidnapped-robot recovery.
+
 ## Run Scout from A to B
 
-Use a clean terminal with the native core, Harmonic, DART, bridge, Scout and navigation overlay installed. Run one simulation at a time. The server runs headless. Each command starts a new simulation, traces progress in the terminal and shuts down its own processes on exit.
+Use a clean terminal with the native core, Harmonic, DART, bridge, Scout and navigation overlay installed. Run one simulation at a time. The default mode runs without a GUI. Each command starts a new simulation, traces progress in the terminal and shuts down its own processes on exit.
 
 ```bash
 bash extended/navigation/route.sh --mapping
@@ -28,7 +50,7 @@ Set `SCOUT_PLOT=1` to plot the measured track after a successful drive and open 
 
 The runner starts the [Gazebo lab](../workflow/lab.sdf), CPU lidar, ROS bridge and transforms. It verifies the start pose and wall range, activates Nav2 through its lifecycle services, and checks the lidar costmap before sending a single `NavigateToPose` goal. A is the origin and B is (1.20, 0.40) m with heading 0.322 rad. The [behavior tree](scout.xml) replans with NavFn A* at 1 Hz, and [Regulated Pure Pursuit](scout.yaml) controls the wheels. Only the controller publishes movement commands. The ground truth observer measures performance independently.
 
-Both rolling costmaps use lidar in the odometry frame. Unobserved space starts free. The optional mapper supplies a live grid and map-to-odom transform in parallel. Odometry still accumulates error on turns. This experiment makes no claim about saved-map localization, recovery behaviors or navigation through unknown environments.
+In the original open-lab mode both rolling costmaps use lidar in the odometry frame. Unobserved space starts free. The optional mapper supplies a live grid and map-to-odom transform in parallel. Odometry still accumulates error on turns. This experiment makes no claim about saved-map localization, recovery behaviors or navigation through unknown environments.
 
 Each session prints its directory under `extended/reports/route.*`. Look at `events.log` for the sequence of operations and the individual process logs for diagnostics. `trajectory.json` contains the first plan and the simulated chassis and wheel tracks. The runner writes `result.json` after all applicable checks pass.
 
@@ -57,4 +79,4 @@ Run tests serially or give independent packages distinct NAV_TEST_DOMAIN values.
 
 ## Remaining validation
 
-The [AMCL allocation patch](amcl-alloc.patch) checks every allocation in the map and particle-filter C sources and the node's map conversion and reconfiguration paths, keeping the C API. Two added fault-injection gtests exercise each failure point, and cppcheck is clean with no suppressions. Functional localization on a real map remains untested. Larger map validation, pose graph save and reload, loop closure, relocalization, moving obstacles, blocked goals, recovery and extended-duration tests remain open. Repeat the intermittent command-line map saver test on the default middleware before release.
+The [AMCL allocation patch](amcl-alloc.patch) checks every allocation in the map and particle-filter C sources and the node's map conversion and reconfiguration paths, keeping the C API. Two added fault-injection gtests exercise each failure point, and cppcheck is clean with no suppressions. A saved indoor simulation map now supports short-route AMCL tracking. Physical hardware remains untested. Larger map validation, pose graph save and reload, loop closure, relocalization, moving obstacles, blocked goals, recovery and extended-duration tests remain open. Repeat the intermittent command-line map saver test on the default middleware before release.

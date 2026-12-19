@@ -145,3 +145,15 @@ The [native navigation workflow](extended/navigation/README.md#run-scout-from-a-
 | [Map replay](extended/navigation/evidence/mapping.json) | 30 grid and transform updates, all 62 occupied cells at the wall |
 
 The repeated install covered three packages in logs/nav-route9.log and seven more in logs/nav-route10.log after restoring an offloaded header and resuming the interrupted build. Both had zero install_name_tool errors. CMake emitted deprecation warnings. The final checks repeated 8/8 targeted entries in logs/nav-fixture3.log and 40/40 across the six navigation suites in logs/nav-route-final-tests.log. Repeated checks are excluded from the total above.
+
+## 2026-12-19 • Saved-map localization and the Gazebo Sim window
+
+Use the [live command](extended/navigation/README.md#live-gazebo-and-saved-map-navigation). The [lab fixture](extended/navigation/evidence/lab) includes an actual map and measurements. Headless save and independent reload passed on both DDS implementations. The room uses a 360 degree CPU scan. Both grids retained all 4,485 trinary cells and their origins within 1 mm. The application uses a frozen transient-local grid and an eight-second saver timeout. Default CLI tests passed on fresh domains 93 and 95 (Fast DDS) and 94 and 96 (Cyclone). The previous intermittent timeout remains unexplained. One Cyclone test logged a context shutdown warning.
+
+| Route | AMCL poses | Final localization error | Goal error |
+| --- | ---: | ---: | ---: |
+| Cyclone headless | 182 | 3.1 cm | 3.1 cm |
+| Cyclone live GUI | 152 | 3.8 cm | 3.6 cm |
+| Fast DDS headless, second map | 198 | 3.0 cm | 3.7 cm |
+
+Logs nav-drive12 through nav-drive16 capture the runs. The Gazebo client rendered the blue chassis moving around the red box and exited zero. Window captures in extended/reports/route.VlewnN show start, motion and arrival. Qt logged a WorldStats layout warning, OpenGL logged a startup texture warning and SDF preserved the gz_frame_id extension with a warning. The packaged build script was syntax checked. The private libraries and launcher were built and exercised stepwise on this Mac. A clean-machine build and global relocalization remain outstanding.

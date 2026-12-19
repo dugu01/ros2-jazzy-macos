@@ -1,0 +1,59 @@
+{
+  "mode": "arrive",
+  "goal": [
+    1.2,
+    0.4,
+    0.32175055439664224
+  ],
+  "start": [
+    -1.543833008306461e-05,
+    2.03943821516395e-06,
+    -5.232991398340538e-07
+  ],
+  "final_truth": [
+    1.1739360147934674,
+    0.46408702430465915,
+    0.2637231135955384
+  ],
+  "final_odometry": [
+    1.19790638561673,
+    0.4211168627717366,
+    0.2262094464492353
+  ],
+  "final_error_m": 0.06918437691467862,
+  "yaw_error_rad": 0.058027440801103836,
+  "stop_drift_m": 0.0,
+  "stop_turn_rad": 0.0,
+  "elapsed_sim_s": 17.0,
+  "plans": 15,
+  "feedback": 773,
+  "nonzero_commands": 231,
+  "map_stamps": 170,
+  "peak_occupied_cells": 276,
+  "action_status": 4,
+  "lidar_scans": 169,
+  "box": [
+    0.63,
+    0.16,
+    0.14,
+    0.2
+  ],
+  "radius_m": 0.31,
+  "closest_center_m": 0.5160105227685229,
+  "min_margin_m": 0.20601052276852289,
+  "plan_center_m": 0.47177455041261296,
+  "saved_map": {
+    "width": 69,
+    "height": 65,
+    "resolution": 0.05000000074505806,
+    "origin": [
+      -1.453286336465693,
+      -1.5042946844856246,
+      0.0
+    ],
+    "occupied": 276,
+    "free": 4203,
+    "unknown": 6,
+    "detour": true
+  }
+}

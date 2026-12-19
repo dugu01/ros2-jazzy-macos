@@ -1,6 +1,7 @@
 #!/bin/bash
 # Run a local, isolated Scout simulation from a clean shell.
 set -eo pipefail
+export SCOUT_START_DIR="$PWD"
 cd "$(dirname "$0")/../workflow"
 if [[ -n ${ROS_DISTRO:-} || -n ${AMENT_PREFIX_PATH:-} ]]; then
   echo 'Use a new terminal without a sourced ROS workspace.' >&2
