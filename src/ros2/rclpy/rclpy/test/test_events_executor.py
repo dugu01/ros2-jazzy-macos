@@ -18,6 +18,7 @@ import unittest
 
 import action_msgs.msg
 import rclpy.action
+import rclpy.clock
 import rclpy.clock_type
 import rclpy.duration
 import rclpy.event_handler
@@ -705,6 +706,43 @@ class TestEventsExecutor(unittest.TestCase):
         clock_node.advance_time(10)
         self._spin_for(0.0)
         self.assertEqual(count, 1)
+
+    def test_rostime_timer_behind_clock_updates(self) -> None:
+        # Several ROS time updates can arrive while a timer that just became ready is still waiting
+        # in the queue, e.g. /clock messages while the executor is busy.  The timer must still only
+        # be dispatched once (https://github.com/ros2/rclpy/issues/1799).
+        node = rclpy.node.Node('test_timer_behind_clock')
+        self.executor.add_node(node)
+        clock = rclpy.clock.Clock(clock_type=rclpy.clock_type.ClockType.ROS_TIME)
+        clock._set_ros_time_is_active(True)
+        start = rclpy.time.Time(seconds=1, clock_type=rclpy.clock_type.ClockType.ROS_TIME)
+        clock.set_ros_time_override(start)
+
+        # Unlike the upstream version of this test, record the clock instead of a TimerInfo, since
+        # this executor does not pass one to timer callbacks in Jazzy.
+        ticks: typing.List[int] = []
+
+        def handler() -> None:
+            ticks.append(clock.now().nanoseconds)
+
+        timer = node.create_timer(0.1, handler, clock=clock)
+        self._spin_for(0.0)
+        self.assertEqual(ticks, [])
+
+        # Step the clock past the timer's expiration 50 times without letting the executor run.
+        for millisec in range(100, 150):
+            clock.set_ros_time_override(
+                start + rclpy.duration.Duration(nanoseconds=millisec * 1000000))
+        self._spin_for(0.0)
+        self.assertEqual(ticks, [1149000000])
+        # Extra dispatches would also have pushed the next call further out.
+        self.assertEqual(timer.time_until_next_call(), 51000000)
+
+        # The next period should tick exactly once more, right on time.
+        clock.set_ros_time_override(
+            start + rclpy.duration.Duration(nanoseconds=200 * 1000000))
+        self._spin_for(0.0)
+        self.assertEqual(ticks, [1149000000, 1200000000])
 
     def test_action(self) -> None:
         clock_node = ClockPublisherNode()
