@@ -8,6 +8,7 @@ argcomplete
 cryptography
 defusedxml
 importlib-metadata
+jsonschema
 lxml
 netifaces
 psutil
