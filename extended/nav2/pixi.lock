@@ -1,0 +1,96 @@
+version: 7
+platforms:
+- name: osx-arm64-macos-14-0
+  subdir: osx-arm64
+  virtual-packages:
+  - __osx=14.0
+  - __unix=0=0
+  - __archspec=0=m1
+environments:
+  default:
+    channels:
+    - url: https://conda.anaconda.org/conda-forge/
+    packages:
+      osx-arm64-macos-14-0:
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/eigen-3.4.0-h784d473_2.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/geographiclib-cpp-2.7-ha7d2532_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/libcxx-23.1.7-hc645fd0_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/nanoflann-1.5.5-h2ffa867_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/xsimd-10.0.0-hffc8910_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/xtensor-0.24.7-h1995070_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/xtl-0.7.7-h2ffa867_0.conda
+packages:
+- conda: https://conda.anaconda.org/conda-forge/osx-arm64/eigen-3.4.0-h784d473_2.conda
+  sha256: 26ada0ea43bb4415b192a424d67118066c6e2b050aa2e7aceba67d28a09ba180
+  md5: c31a869144b29f9b30d64e0265f78770
+  depends:
+  - __osx >=11.0
+  - libcxx >=19
+  license: MPL-2.0
+  license_family: MOZILLA
+  run_exports: {}
+  size: 1174811
+  timestamp: 1771922356511
+- conda: https://conda.anaconda.org/conda-forge/osx-arm64/geographiclib-cpp-2.7-ha7d2532_0.conda
+  sha256: 181ea73c064de5860aa0458129858f06ca90e3fb239ae027e1b720e8b628255b
+  md5: 71b7d1185957efc8aed1a2b35fa29c78
+  depends:
+  - __osx >=11.0
+  - libcxx >=19
+  license: MIT
+  license_family: MIT
+  run_exports:
+    weak:
+    - geographiclib-cpp >=2.7,<2.8.0a0
+  size: 605963
+  timestamp: 1762551777794
+- conda: https://conda.anaconda.org/conda-forge/osx-arm64/libcxx-23.1.7-hc645fd0_0.conda
+  sha256: 16f8f5fff8f2c67b46309dff79388bcb0967790dca51204cf4e862bad80e0964
+  md5: 029d26f5a8cf8145023fd2cdb4336726
+  depends:
+  - __osx >=11.0
+  license: Apache-2.0 WITH LLVM-exception
+  license_family: Apache
+  run_exports: {}
+  size: 567415
+  timestamp: 1796191050425
+- conda: https://conda.anaconda.org/conda-forge/osx-arm64/nanoflann-1.5.5-h2ffa867_0.conda
+  sha256: 7fd88df7d842fb5087233ed8f7d39deebdb6bfb02a27158d5e4967fbd6609729
+  md5: 4ccf48d5c17c5482b5de2cfb1be77391
+  license: BSD
+  run_exports: {}
+  size: 26153
+  timestamp: 1717754237137
+- conda: https://conda.anaconda.org/conda-forge/osx-arm64/xsimd-10.0.0-hffc8910_0.conda
+  sha256: 76af4f2b1857d445c9dce32c47531368349080b7c02ddec71b7254b6ba0ea855
+  md5: 0f66a20af2ef38f07185e1ac1b6e6ca2
+  depends:
+  - libcxx >=14.0.6
+  license: BSD-3-Clause
+  license_family: BSD
+  run_exports: {}
+  size: 107687
+  timestamp: 1669823918137
+- conda: https://conda.anaconda.org/conda-forge/osx-arm64/xtensor-0.24.7-h1995070_0.conda
+  sha256: 7cf7ab086c5b7a97bbb58df2f3ab05cf8a8f7644290a0d69a99662670fd45a51
+  md5: 3443c534f30ad439117927eda96a7a4c
+  depends:
+  - libcxx >=15.0.7
+  - xtl >=0.7,<0.8
+  constrains:
+  - xsimd >=10.0.0,<11
+  license: BSD-3-Clause
+  license_family: BSD
+  run_exports: {}
+  size: 202906
+  timestamp: 1695065504665
+- conda: https://conda.anaconda.org/conda-forge/osx-arm64/xtl-0.7.7-h2ffa867_0.conda
+  sha256: 04d4e8504a4111d0974c41e9cd086bf740f1c02912537ca8675758ec4a565445
+  md5: 8543bdf75b850ac5b7e3c70c5656f18c
+  depends:
+  - libcxx >=15
+  license: BSD-3-Clause
+  license_family: BSD
+  run_exports: {}
+  size: 98442
+  timestamp: 1703254783135

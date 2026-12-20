@@ -1,0 +1,4 @@
+pyzmq==26.4.0 \
+    --hash=sha256:bfcf82644c9b45ddd7cd2a041f3ff8dce4a0904429b74d73a439e8cab1bd9e54
+transforms3d==0.4.2 \
+    --hash=sha256:1c70399d9e9473ecc23311fd947f727f7c69ed0b063244828c383aa1aefa5941

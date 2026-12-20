@@ -1,0 +1,85 @@
+--- a/include/nav2_util/lifecycle_service_client.hpp
++++ b/include/nav2_util/lifecycle_service_client.hpp
+@@ -19,2 +19,3 @@
+ #include <memory>
++#include <functional>
+ #include <string>
+@@ -55,2 +56,5 @@ public:
+ 
++  /// Trigger a state change, returning result. Gives up once keep_waiting returns false
++  bool change_state(std::uint8_t transition, const std::function<bool()> & keep_waiting);
++
+   /// Get the current state as a lifecycle_msgs::msg::State id value
+--- a/include/nav2_util/service_client.hpp
++++ b/include/nav2_util/service_client.hpp
+@@ -17,2 +17,3 @@
+ 
++#include <functional>
+ #include <string>
+@@ -95,2 +96,3 @@ public:
+   * @param Response A pointer to the service response from the request
++  * @param keep_waiting Called every 100 ms if given. The call fails once it returns false
+   * @return bool Whether it was successfully called
+@@ -99,3 +101,4 @@ public:
+     typename RequestType::SharedPtr & request,
+-    typename ResponseType::SharedPtr & response)
++    typename ResponseType::SharedPtr & response,
++    const std::function<bool()> & keep_waiting = nullptr)
+   {
+@@ -116,5 +119,9 @@ public:
+ 
+-    if (callback_group_executor_.spin_until_future_complete(future_result) !=
+-      rclcpp::FutureReturnCode::SUCCESS)
+-    {
++    const auto slice =
++      keep_waiting ? std::chrono::milliseconds(100) : std::chrono::milliseconds(-1);
++    auto status = rclcpp::FutureReturnCode::TIMEOUT;
++    do {
++      status = callback_group_executor_.spin_until_future_complete(future_result, slice);
++    } while (status == rclcpp::FutureReturnCode::TIMEOUT && keep_waiting && keep_waiting());
++    if (status != rclcpp::FutureReturnCode::SUCCESS) {
+       // Pending request must be manually cleaned up if execution is interrupted or timed out
+--- a/src/lifecycle_service_client.cpp
++++ b/src/lifecycle_service_client.cpp
+@@ -89,2 +89,20 @@ bool LifecycleServiceClient::change_state(
+ 
++bool LifecycleServiceClient::change_state(
++  std::uint8_t transition, const std::function<bool()> & keep_waiting)
++{
++  for (int slices = 50; !change_state_.wait_for_service(100ms); --slices) {
++    if (!keep_waiting()) {
++      return false;
++    }
++    if (slices == 1) {
++      throw std::runtime_error("change_state service is not available!");
++    }
++  }
++
++  auto request = std::make_shared<lifecycle_msgs::srv::ChangeState::Request>();
++  auto response = std::make_shared<lifecycle_msgs::srv::ChangeState::Response>();
++  request->transition.id = transition;
++  return change_state_.invoke(request, response, keep_waiting);
++}
++
+ uint8_t LifecycleServiceClient::get_state(
+--- a/test/test_service_client.cpp
++++ b/test/test_service_client.cpp
+@@ -99 +99,18 @@ TEST(ServiceClient, can_ServiceClient_timeout)
+ }
++
++TEST(ServiceClient, invoke_gives_up_without_an_answer)
++{
++  rclcpp::init(0, nullptr);
++  // The service exists but nothing spins its node
++  auto service_node = rclcpp::Node::make_shared("silent_service_node");
++  auto service = service_node->create_service<std_srvs::srv::Empty>(
++    "silent_srv",
++    [](std_srvs::srv::Empty::Request::SharedPtr, std_srvs::srv::Empty::Response::SharedPtr) {});
++  TestServiceClient t("silent_srv", rclcpp::Node::make_shared("silent_client_node"));
++  auto request = std::make_shared<std_srvs::srv::Empty::Request>();
++  auto response = std::make_shared<std_srvs::srv::Empty::Response>();
++  int polls = 0;
++  EXPECT_FALSE(t.invoke(request, response, [&polls] {return ++polls < 3;}));
++  EXPECT_EQ(polls, 3);
++  rclcpp::shutdown();
++}

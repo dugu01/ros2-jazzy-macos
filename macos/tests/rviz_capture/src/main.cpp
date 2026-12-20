@@ -7,7 +7,9 @@
 #include <cstdlib>
 #include <memory>
 #include <string>
+#include <vector>
 
+#include "rclcpp/utilities.hpp"
 #include "rviz_common/render_panel.hpp"
 #include "rviz_common/ros_integration/ros_client_abstraction.hpp"
 #include "rviz_common/visualizer_app.hpp"
@@ -21,7 +23,13 @@ int main(int argc, char ** argv)
   argv[2] = argv[0];
   argv += 2;
   argc -= 2;
-  QApplication qapp(argc, argv);
+  // Qt does not know the ROS arguments. The vector has to outlive the application.
+  std::vector<std::string> arguments = rclcpp::remove_ros_arguments(argc, argv);
+  std::vector<char *> qt_argv;
+  for (auto & argument : arguments) {qt_argv.push_back(argument.data());}
+  int qt_argc = static_cast<int>(qt_argv.size());
+  qt_argv.push_back(nullptr);
+  QApplication qapp(qt_argc, qt_argv.data());
   rviz_common::VisualizerApp app(
     std::make_unique<rviz_common::ros_integration::RosClientAbstraction>());
   app.setApp(&qapp);

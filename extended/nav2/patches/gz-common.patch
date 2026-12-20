@@ -1,0 +1,307 @@
+diff --git a/include/gz/common/Console.hh b/include/gz/common/Console.hh
+index dd794da..e05c10f 100644
+--- a/include/gz/common/Console.hh
++++ b/include/gz/common/Console.hh
+@@ -131,6 +131,13 @@ namespace gz
+                    public: std::streamsize xsputn(
+                         const char *_char, std::streamsize _count) override;
+ 
++                   /// \brief Writes one character to the string buffer. The
++                   /// buffer has no put area, so that every character that
++                   /// doesn't go through xsputn comes here.
++                   /// \param[in] _char Character to write.
++                   /// \return Anything but eof on success.
++                   public: int_type overflow(int_type _char) override;
++
+                    /// \brief Sync the stream (output the string buffer
+                    /// contents).
+                    /// \return Return 0 on success.
+@@ -142,6 +149,9 @@ namespace gz
+                    /// \brief Mutex to synchronize writes to the string buffer
+                    /// and the output stream.
+                    public: std::mutex syncMutex;
++
++                   /// \brief Characters that were not written yet.
++                   public: std::string text;
+                  };
+ 
+       GZ_UTILS_WARN_IGNORE__DLL_INTERFACE_MISSING
+@@ -212,6 +222,13 @@ namespace gz
+                    public: std::streamsize xsputn(
+                         const char *_char, std::streamsize _count) override;
+ 
++                   /// \brief Writes one character to the string buffer. The
++                   /// buffer has no put area, so that every character that
++                   /// doesn't go through xsputn comes here.
++                   /// \param[in] _char Character to write.
++                   /// \return Anything but eof on success.
++                   public: int_type overflow(int_type _char) override;
++
+                    /// \brief Sync the stream (output the string buffer
+                    /// contents).
+                    /// \return Return 0 on success.
+@@ -231,6 +248,9 @@ namespace gz
+                    /// \brief Mutex to synchronize writes to the string buffer
+                    /// and the output stream.
+                    public: std::mutex syncMutex;
++
++                   /// \brief Characters that were not written yet.
++                   public: std::string text;
+                  };
+ 
+       GZ_UTILS_WARN_IGNORE__DLL_INTERFACE_MISSING
+diff --git a/src/Console.cc b/src/Console.cc
+index 238e37e..a84bfde 100644
+--- a/src/Console.cc
++++ b/src/Console.cc
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  *
+  */
++#include <mutex>
+ #include <string>
+ #include <sstream>
+ 
+@@ -29,6 +30,9 @@ using namespace gz;
+ using namespace common;
+ 
+ 
++// Guards the first use of the log file. Any thread can be the first to log.
++static std::recursive_mutex logInitMutex;
++
+ FileLogger common::Console::log("");
+ 
+ // On UNIX, these are ANSI-based color codes. On Windows, these are colors from
+@@ -111,7 +115,7 @@ Logger &Logger::operator()(const std::string &_file, int _line)
+ 
+ /////////////////////////////////////////////////
+ Logger::Buffer::Buffer(LogType _type, const int _color, const int _verbosity)
+-  :  type(_type), color(_color), verbosity(_verbosity)
++  : std::stringbuf(std::ios_base::in), type(_type), color(_color), verbosity(_verbosity)
+ {
+ }
+ 
+@@ -126,7 +130,19 @@ std::streamsize Logger::Buffer::xsputn(const char *_char,
+                                        std::streamsize _count)
+ {
+   std::lock_guard<std::mutex> lk(this->syncMutex);
+-  return std::stringbuf::xsputn(_char, _count);
++  this->text.append(_char, _count);
++  return _count;
++}
++
++/////////////////////////////////////////////////
++Logger::Buffer::int_type Logger::Buffer::overflow(int_type _char)
++{
++  if (!traits_type::eq_int_type(_char, traits_type::eof()))
++  {
++    std::lock_guard<std::mutex> lk(this->syncMutex);
++    this->text.push_back(traits_type::to_char_type(_char));
++  }
++  return traits_type::not_eof(_char);
+ }
+ 
+ /////////////////////////////////////////////////
+@@ -135,7 +151,8 @@ int Logger::Buffer::sync()
+   std::string outstr;
+   {
+     std::lock_guard<std::mutex> lk(this->syncMutex);
+-    outstr = this->str();
++    // Take the text at once, so that another thread can't write it again.
++    outstr.swap(this->text);
+   }
+ 
+   // Log messages to disk
+@@ -198,10 +215,6 @@ int Logger::Buffer::sync()
+ #endif
+   }
+ 
+-  {
+-    std::lock_guard<std::mutex> lk(this->syncMutex);
+-    this->str("");
+-  }
+   return 0;
+ }
+ 
+@@ -232,6 +245,7 @@ FileLogger::~FileLogger()
+ void FileLogger::Init(const std::string &_directory,
+                       const std::string &_filename)
+ {
++  std::lock_guard<std::recursive_mutex> initLock(logInitMutex);
+   std::string logPath;
+ 
+   if (_directory.empty() ||
+@@ -266,15 +280,18 @@ void FileLogger::Init(const std::string &_directory,
+ 
+   // Check if the Init method has been already called, and if so
+   // remove current buffer.
+-  if (buf->stream)
+   {
+-    delete buf->stream;
+-    buf->stream = nullptr;
+-  }
++    std::lock_guard<std::mutex> lk(buf->syncMutex);
++    if (buf->stream)
++    {
++      delete buf->stream;
++      buf->stream = nullptr;
++    }
+ 
+-  buf->stream = new std::ofstream(logPath.c_str(), std::ios::out);
+-  if (!buf->stream->is_open())
+-    std::cerr << "Error opening log file: " << logPath << std::endl;
++    buf->stream = new std::ofstream(logPath.c_str(), std::ios::out);
++    if (!buf->stream->is_open())
++      std::cerr << "Error opening log file: " << logPath << std::endl;
++  }
+ 
+   // Update the log directory name.
+   if (isDirectory(logPath))
+@@ -293,7 +310,11 @@ void FileLogger::Init(const std::string &_directory,
+ void FileLogger::Close()
+ {
+   auto* buf = dynamic_cast<FileLogger::Buffer*>(this->rdbuf());
+-  if (buf && buf->stream && buf->stream->is_open())
++  if (!buf)
++    return;
++
++  std::lock_guard<std::mutex> lk(buf->syncMutex);
++  if (buf->stream && buf->stream->is_open())
+   {
+     buf->stream->close();
+     delete buf->stream;
+@@ -304,8 +325,11 @@ void FileLogger::Close()
+ /////////////////////////////////////////////////
+ FileLogger &FileLogger::operator()()
+ {
+-  if (!this->initialized)
+-    this->Init(".gz", "auto_default.log");
++  {
++    std::lock_guard<std::recursive_mutex> lk(logInitMutex);
++    if (!this->initialized)
++      this->Init(".gz", "auto_default.log");
++  }
+ 
+   (*this) << "(" << common::systemTimeIso() << ") ";
+   return (*this);
+@@ -314,8 +338,11 @@ FileLogger &FileLogger::operator()()
+ /////////////////////////////////////////////////
+ FileLogger &FileLogger::operator()(const std::string &_file, int _line)
+ {
+-  if (!this->initialized)
+-    this->Init(".gz", "auto_default.log");
++  {
++    std::lock_guard<std::recursive_mutex> lk(logInitMutex);
++    if (!this->initialized)
++      this->Init(".gz", "auto_default.log");
++  }
+ 
+   int index = _file.find_last_of("/") + 1;
+   (*this) << "(" << common::systemTimeIso() << ") ["
+@@ -332,7 +359,7 @@ std::string FileLogger::LogDirectory() const
+ 
+ /////////////////////////////////////////////////
+ FileLogger::Buffer::Buffer(const std::string &_filename)
+-  : stream(NULL)
++  : std::stringbuf(std::ios_base::in), stream(NULL)
+ {
+   if (!_filename.empty())
+   {
+@@ -352,27 +379,30 @@ std::streamsize FileLogger::Buffer::xsputn(const char *_char,
+                                            std::streamsize _count)
+ {
+   std::lock_guard<std::mutex> lk(this->syncMutex);
+-  return std::stringbuf::xsputn(_char, _count);
++  this->text.append(_char, _count);
++  return _count;
+ }
+ 
+ /////////////////////////////////////////////////
+-int FileLogger::Buffer::sync()
++FileLogger::Buffer::int_type FileLogger::Buffer::overflow(int_type _char)
+ {
+-  if (!this->stream)
+-    return -1;
+-
++  if (!traits_type::eq_int_type(_char, traits_type::eof()))
+   {
+     std::lock_guard<std::mutex> lk(this->syncMutex);
+-    *this->stream << this->str();
++    this->text.push_back(traits_type::to_char_type(_char));
+   }
++  return traits_type::not_eof(_char);
++}
+ 
+-  {
+-    std::lock_guard<std::mutex> lk(this->syncMutex);
+-    this->stream->flush();
+-  }
+-  {
+-    std::lock_guard<std::mutex> lk(this->syncMutex);
+-    this->str("");
+-  }
++/////////////////////////////////////////////////
++int FileLogger::Buffer::sync()
++{
++  std::lock_guard<std::mutex> lk(this->syncMutex);
++  if (!this->stream)
++    return -1;
++
++  *this->stream << this->text;
++  this->stream->flush();
++  this->text.clear();
+   return !(*this->stream);
+ }
+diff --git a/src/Console_TEST.cc b/src/Console_TEST.cc
+index 8e8c954..2f7c464 100644
+--- a/src/Console_TEST.cc
++++ b/src/Console_TEST.cc
+@@ -18,6 +18,11 @@
+ #include <gtest/gtest.h>
+ #include <stdlib.h>
+ 
++#include <algorithm>
++#include <iterator>
++#include <thread>
++#include <vector>
++
+ #include "gz/common/Console.hh"
+ #include "gz/common/Filesystem.hh"
+ #include "gz/common/TempDirectory.hh"
+@@ -539,6 +544,36 @@ TEST_F(Console_TEST, LogDirectory)
+   EXPECT_EQ(logDir, absPath);
+ }
+ 
++/////////////////////////////////////////////////
++/// \brief Threads that share a logger must not lose or repeat characters
++TEST_F(Console_TEST, ConcurrentThreads)
++{
++  auto path = common::uuid();
++  gzLogInit(path, "test.log");
++
++  const int threadCount = 4;
++  const int lineCount = 2000;
++  std::vector<std::thread> threads;
++  for (int t = 0; t < threadCount; ++t)
++  {
++    threads.emplace_back([&]
++    {
++      for (int i = 0; i < lineCount; ++i)
++        gzdbg << std::string(i / 4, 'x') << '#' << std::endl;
++    });
++  }
++  for (auto &thread : threads)
++    thread.join();
++
++  std::ifstream ifs(common::joinPaths(gzLogDirectory(), "test.log"));
++  const std::string text((std::istreambuf_iterator<char>(ifs)),
++                         std::istreambuf_iterator<char>());
++  EXPECT_EQ(threadCount * lineCount,
++            std::count(text.begin(), text.end(), '#'));
++  EXPECT_EQ(threadCount * lineCount,
++            std::count(text.begin(), text.end(), '\n'));
++}
++
+ /////////////////////////////////////////////////
+ /// \brief Test Console::Init and Console::Log
+ /// This specifically tests with an unset HOME variable

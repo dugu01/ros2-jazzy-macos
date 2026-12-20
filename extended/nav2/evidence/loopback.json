@@ -1,0 +1,33 @@
+{
+ "passed": true,
+ "problems": [],
+ "steps": [
+  {
+   "name": "loopback bringup",
+   "passed": true
+  },
+  {
+   "name": "loopback drive",
+   "passed": true,
+   "off_m": 0.085,
+   "seconds": 18.7
+  },
+  {
+   "name": "loopback drive",
+   "passed": true,
+   "off_m": 0.182,
+   "seconds": 8.7
+  },
+  {
+   "name": "loopback drive",
+   "passed": true,
+   "off_m": 0.185,
+   "seconds": 7.6
+  },
+  {
+   "name": "RViz view",
+   "passed": true,
+   "errors": []
+  }
+ ]
+}

@@ -1,0 +1,75 @@
+diff --git a/src/systems/scene_broadcaster/SceneBroadcaster.cc b/src/systems/scene_broadcaster/SceneBroadcaster.cc
+index 7e163eb..854c73f 100644
+--- a/src/systems/scene_broadcaster/SceneBroadcaster.cc
++++ b/src/systems/scene_broadcaster/SceneBroadcaster.cc
+@@ -496,6 +496,11 @@ void SceneBroadcaster::PostUpdate(const UpdateInfo &_info,
+ void SceneBroadcaster::Reset(const UpdateInfo &_info,
+                              EntityComponentManager &_manager)
+ {
++  // Components that were added after the start are gone after a reset. Looking
++  // them up for the periodic state would damage the index of their entity, and
++  // physics would write into another component.
++  this->dataPtr->changedComponents.clear();
++
+   // Run Post Update so that GUI will be refreshed if reset is called while
+   // simulation is paused.
+   this->PostUpdate(_info, _manager);
+diff --git a/src/systems/user_commands/UserCommands.cc b/src/systems/user_commands/UserCommands.cc
+index 620a0b4..0031f02 100644
+--- a/src/systems/user_commands/UserCommands.cc
++++ b/src/systems/user_commands/UserCommands.cc
+@@ -700,6 +700,13 @@ void UserCommands::PreUpdate(const UpdateInfo &/*_info*/,
+   // TODO(louise) Clear redo list
+ }
+ 
++//////////////////////////////////////////////////
++void UserCommands::Reset(const UpdateInfo &/*_info*/,
++    EntityComponentManager &)
++{
++  // The entity component manager and the world entity stay the same.
++}
++
+ //////////////////////////////////////////////////
+ void UserCommandsPrivate::OnCmdLight(const msgs::Light &_msg)
+ {
+@@ -1799,7 +1806,8 @@ bool WheelSlipCommand::Execute()
+ 
+ GZ_ADD_PLUGIN(UserCommands, System,
+   UserCommands::ISystemConfigure,
+-  UserCommands::ISystemPreUpdate
++  UserCommands::ISystemPreUpdate,
++  UserCommands::ISystemReset
+ )
+ 
+ GZ_ADD_PLUGIN_ALIAS(UserCommands,
+diff --git a/src/systems/user_commands/UserCommands.hh b/src/systems/user_commands/UserCommands.hh
+index 0aa396b..981b064 100644
+--- a/src/systems/user_commands/UserCommands.hh
++++ b/src/systems/user_commands/UserCommands.hh
+@@ -73,7 +73,8 @@ namespace systems
+   class UserCommands final:
+     public System,
+     public ISystemConfigure,
+-    public ISystemPreUpdate
++    public ISystemPreUpdate,
++    public ISystemReset
+   {
+     /// \brief Constructor
+     public: explicit UserCommands();
+@@ -95,6 +96,16 @@ namespace systems
+     public: void PreUpdate(const UpdateInfo &_info,
+                            EntityComponentManager &_ecm) final;
+ 
++    /// \brief Nothing to reset. Systems without this function are destroyed
++    /// and loaded again when the simulation is reset, also while one of the
++    /// services is still running in another thread. Commands that arrive
++    /// during a reset are executed after it.
++    /// \param[in] _info Contains information about the current simulation
++    /// iteration.
++    /// \param[in] _ecm The entity component manager.
++    public: void Reset(const UpdateInfo &_info,
++                       EntityComponentManager &_ecm) final;
++
+     /// \brief Private data pointer.
+     private: std::unique_ptr<UserCommandsPrivate> dataPtr;
+   };

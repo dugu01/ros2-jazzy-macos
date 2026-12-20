@@ -1,0 +1,32 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 617ec43..6f79a33 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -32,7 +32,9 @@ find_package(ament_cmake_vendor_package REQUIRED)
+ find_package(ament_cmake_export_dependencies REQUIRED)
+ 
+ find_package(gz_cmake_vendor REQUIRED)
+-find_package(gz_dartsim_vendor REQUIRED)
++if(NOT APPLE)
++  find_package(gz_dartsim_vendor REQUIRED)
++endif()
+ find_package(gz_common_vendor REQUIRED)
+ find_package(gz_math_vendor REQUIRED)
+ find_package(gz_plugin_vendor REQUIRED)
+@@ -76,13 +78,15 @@ endif()
+ 
+ ament_export_dependencies(
+   gz_cmake_vendor
+-  gz_dartsim_vendor
+   gz_common_vendor
+   gz_math_vendor
+   gz_plugin_vendor
+   gz_utils_vendor
+   sdformat_vendor
+ )
++if(NOT APPLE)
++  ament_export_dependencies(gz_dartsim_vendor)
++endif()
+ 
+ if(NOT ${${LIB_NAME_FULL}_FOUND})
+   ament_environment_hooks("${CMAKE_CURRENT_SOURCE_DIR}/${PROJECT_NAME}.dsv.in")

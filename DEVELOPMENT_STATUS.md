@@ -353,3 +353,26 @@ All modes pass. Two patrols of an hour, one per middleware, made 144 drives over
 Earlier lidar drives in this file used Bullet contacts. The saved-map detour, map saving, cancellation, blocked goal, moving obstacle and recovery drives were repeated once each with ODE and pass, like the office runs. The 20-leg sessions were not repeated.
 
 Not tested: physical robots and maps of real buildings.
+
+## 2026-12-20 The other Nav2 packages
+
+All packages of Nav2 at the pinned commits are built, with the TurtleBot simulation and the upstream system tests. Commands, results and settings are in [extended/nav2](extended/nav2/README.md).
+
+A simulated TurtleBot 3 drives with every planner, smoother and controller, follows a route graph, docks and is stopped by the collision monitor. Four runs in a row pass all 34 steps, two with all servers in one process on Cyclone DDS and two with separate processes on Fast DDS. Nav2's own simulator and its RViz view pass too. Four Gazebo servers survive 300 resets each.
+
+| Failure | Cause |
+| --- | --- |
+| MPPI failed with bad_alloc | xtensor did not recognize its small vector type with Clang |
+| Lattice planner ignored the headings | Each Smac planner had its own copy of the heading table on macOS |
+| Servers did not start in one process | The linker kept unused plugin libraries |
+| DWB control loop fell to 3 Hz | Exceptions are slow with many libraries loaded |
+| Crash when one process stopped | Closing a library removed code that was still in use. rcutils now keeps libraries loaded, as Linux does |
+| Hang when the servers stopped | The lifecycle manager waited forever for a server that had stopped |
+| Crash in the collision monitor, in RViz and in the bridge at the end | Threads still ran while their objects were destroyed |
+| Gazebo crashed on reset | Stale changes in the scene broadcaster, user commands reloaded while in use, and a log stream shared by threads |
+| Graceful controller left the path in some runs | Setting of the check: the constrained smoother turned the headings around |
+| Pure pursuit stopped beside a pillar | Setting of the check: paths closer to the pillars than the estimated position allows |
+
+The change in rcutils and the one in rclcpp_lifecycle affect all of ROS. The tests of rcutils, class_loader, pluginlib and rclcpp_components pass. One test of rcpputils compares the name of the working directory and failed in the temporary folder it ran in, because macOS reports /tmp as /private/tmp.
+
+Not tested: physical robots, sensors rendered by the graphics card, and the TurtleBot 4 worlds that need a download. The slow stop seen once on Fast DDS is described in the guide.

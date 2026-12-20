@@ -1,0 +1,13 @@
+# Source in Bash from a clean shell. Core, overlay, Gazebo with DART and the libraries for the other Nav2 packages.
+nav2_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$nav2_dir/../moveit/env.sh"
+source "$nav2_dir/../dart/env.sh"
+nav2="$nav2_dir/.pixi/envs/default"
+navigation="$root/extended/navigation/.pixi/envs/default"
+support="$root/extended/support/.pixi/envs/default"
+gz_prefix="$root/extended/harmonic/install"
+export PYTHONPATH="$PYTHONPATH:$nav2_dir/.python"
+export PATH="$gz_prefix/bin:$PATH:$support/bin"
+export GZ_CONFIG_PATH="$gz_prefix/share/gz" GZ_SIM_SYSTEM_PLUGIN_PATH="$gz_prefix/lib/gz-sim-8/plugins"
+export GZ_IP="${GZ_IP:-127.0.0.1}" GZ_PARTITION="${GZ_PARTITION:-nav2_$$}"
+export ROS_AUTOMATIC_DISCOVERY_RANGE="${ROS_AUTOMATIC_DISCOVERY_RANGE:-LOCALHOST}"

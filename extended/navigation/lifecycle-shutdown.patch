@@ -1,0 +1,23 @@
+--- a/include/nav2_lifecycle_manager/lifecycle_manager.hpp
++++ b/include/nav2_lifecycle_manager/lifecycle_manager.hpp
+@@ -18,2 +18,3 @@
+ 
++#include <atomic>
+ #include <map>
+@@ -251,2 +252,3 @@ protected:
+   bool autostart_;
++  std::atomic<bool> shutting_down_{false};
+   bool attempt_respawn_reconnection_;
+--- a/src/lifecycle_manager.cpp
++++ b/src/lifecycle_manager.cpp
+@@ -247,3 +247,5 @@ LifecycleManager::changeStateForNode(const std::string & node_name, std::uint8_t
+ 
+-  if (!node_map_[node_name]->change_state(transition) ||
++  // Servers in the same process may already be shut down and never answer.
++  const auto keep_waiting = [this] {return !shutting_down_;};
++  if (!keep_waiting() || !node_map_[node_name]->change_state(transition, keep_waiting) ||
+     !(node_map_[node_name]->get_state() == transition_state_map_[transition]))
+@@ -453,2 +455,3 @@ LifecycleManager::onRclPreshutdown()
+ 
++  shutting_down_ = true;
+   destroyBondTimer();

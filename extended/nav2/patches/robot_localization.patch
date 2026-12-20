@@ -1,0 +1,21 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5666432..5e5f5c8 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -63,7 +63,6 @@ include_directories(SYSTEM ${Eigen_INCLUDE_DIRS})
+ include_directories(
+   include
+   ${EIGEN3_INCLUDE_DIRS}
+-  ${Boost_INCLUDE_DIRS}
+ )
+ 
+ add_library(
+@@ -80,6 +79,8 @@ add_library(
+ 
+ rosidl_get_typesupport_target(cpp_typesupport_target "${PROJECT_NAME}" "rosidl_typesupport_cpp")
+ target_link_libraries(${library_name} "${cpp_typesupport_target}")
++# As a global include directory this can hide the headers of the GoogleTest that the tests build.
++target_include_directories(${library_name} SYSTEM PUBLIC $<BUILD_INTERFACE:${Boost_INCLUDE_DIRS}>)
+ 
+ add_executable(
+   ekf_node

@@ -18,7 +18,8 @@ for name in "$@"; do
     nav2_regulated_pure_pursuit_controller) fix=rpp-arrival ;;
     nav2_behavior_tree) fix=bt-result ;;
     nav2_core|nav2_planner|nav2_bt_navigator|nav2_behaviors) ;;
-    nav2_util) repo=navigation2; suffix=:nav2_util; fix=nav2-util-darwin ;;
+    nav2_util) repo=navigation2; suffix=:nav2_util; fix="nav2-util-darwin service-wait" ;;
+    nav2_lifecycle_manager) fix=lifecycle-shutdown ;;
     nav2_costmap_2d) repo=navigation2; suffix=:nav2_costmap_2d; fix=costmap-overrides ;;
     nav2_map_server) repo=navigation2; suffix=:nav2_map_server; fix=map-png ;;
     nav2_navfn_planner) fix=navfn-progress ;;

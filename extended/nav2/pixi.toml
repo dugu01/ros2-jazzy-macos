@@ -1,0 +1,11 @@
+[workspace]
+name = "jazzy-nav2"
+channels = ["conda-forge"]
+platforms = [{ name = "osx-arm64-macos-14-0", subdir = "osx-arm64", macos = "14.0" }]
+
+[dependencies]
+xtensor = "0.24.*"
+xsimd = "10.*"
+nanoflann = "1.5.*"
+geographiclib-cpp = "2.*"
+eigen = "3.4.0.*"

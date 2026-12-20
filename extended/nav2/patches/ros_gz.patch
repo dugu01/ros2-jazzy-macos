@@ -1,0 +1,379 @@
+diff --git a/ros_gz_bridge/src/parameter_bridge.cpp b/ros_gz_bridge/src/parameter_bridge.cpp
+index 2acddf4..af8480e 100644
+--- a/ros_gz_bridge/src/parameter_bridge.cpp
++++ b/ros_gz_bridge/src/parameter_bridge.cpp
+@@ -171,6 +171,8 @@ int main(int argc, char * argv[])
+ 
+   // ROS 2 spinner
+   rclcpp::spin(bridge_node);
++  // Also waits for the thread that handles signals. It must not run during exit.
++  rclcpp::shutdown();
+ 
+   return 0;
+ }
+diff --git a/ros_gz_bridge/src/static_bridge.cpp b/ros_gz_bridge/src/static_bridge.cpp
+index 7692866..2f8d8b0 100644
+--- a/ros_gz_bridge/src/static_bridge.cpp
++++ b/ros_gz_bridge/src/static_bridge.cpp
+@@ -43,6 +43,8 @@ int main(int argc, char * argv[])
+   bridge_node->add_bridge(config);
+ 
+   rclcpp::spin(bridge_node);
++  // Also waits for the thread that handles signals. It must not run during exit.
++  rclcpp::shutdown();
+ 
+   return 0;
+ }
+diff --git a/ros_gz_image/CMakeLists.txt b/ros_gz_image/CMakeLists.txt
+index e6e8de2..dac62ed 100644
+--- a/ros_gz_image/CMakeLists.txt
++++ b/ros_gz_image/CMakeLists.txt
+@@ -12,6 +12,11 @@ endif()
+ 
+ find_package(ament_cmake REQUIRED)
+ find_package(image_transport REQUIRED)
++# Where file names ignore case, Gazebo's search for TINYXML2 finds the TinyXML2 module of ROS.
++if(TARGET tinyxml2::tinyxml2 AND NOT TARGET TINYXML2::TINYXML2)
++  add_library(TINYXML2::TINYXML2 INTERFACE IMPORTED)
++  set_target_properties(TINYXML2::TINYXML2 PROPERTIES INTERFACE_LINK_LIBRARIES tinyxml2::tinyxml2)
++endif()
+ find_package(ros_gz_bridge REQUIRED)
+ find_package(rclcpp REQUIRED)
+ find_package(sensor_msgs REQUIRED)
+diff --git a/ros_gz_image/src/image_bridge.cpp b/ros_gz_image/src/image_bridge.cpp
+index 5cb9131..507acf6 100644
+--- a/ros_gz_image/src/image_bridge.cpp
++++ b/ros_gz_image/src/image_bridge.cpp
+@@ -114,6 +114,8 @@ int main(int argc, char * argv[])
+ 
+   // Spin ROS and Gz until shutdown
+   rclcpp::spin(node_);
++  // Also waits for the thread that handles signals. It must not run during exit.
++  rclcpp::shutdown();
+ 
+   return 0;
+ }
+diff --git a/ros_gz_sim/CMakeLists.txt b/ros_gz_sim/CMakeLists.txt
+index bd750e8..1f84469 100644
+--- a/ros_gz_sim/CMakeLists.txt
++++ b/ros_gz_sim/CMakeLists.txt
+@@ -191,6 +191,14 @@ target_link_libraries(spawn_entity ${PROJECT_NAME}_spawn_entity
+                       tf2::tf2
+                       tf2_ros::tf2_ros)
+ 
++# As system directory, after the headers of the GoogleTest that the tests build
++foreach(target delete_entity set_entity_pose spawn_entity)
++  foreach(name ${target} ${PROJECT_NAME}_${target})
++    target_include_directories(${name} SYSTEM PUBLIC
++      $<BUILD_INTERFACE:$<TARGET_PROPERTY:CLI11::CLI11,INTERFACE_INCLUDE_DIRECTORIES>>)
++  endforeach()
++endforeach()
++
+ # Headers
+ install(DIRECTORY include/${PROJECT_NAME}/ DESTINATION include/${PROJECT_NAME})
+ 
+diff --git a/ros_gz_sim/src/gz_simulation_interfaces/gazebo_proxy.cpp b/ros_gz_sim/src/gz_simulation_interfaces/gazebo_proxy.cpp
+index 54cc452..8b4b3cb 100644
+--- a/ros_gz_sim/src/gz_simulation_interfaces/gazebo_proxy.cpp
++++ b/ros_gz_sim/src/gz_simulation_interfaces/gazebo_proxy.cpp
+@@ -78,7 +78,8 @@ GazeboProxy::GazeboProxy(const std::string world_name, std::shared_ptr<rclcpp::N
+       this->state_intialized_ = true;
+ 
+       // Listen to the "state" topic to get periodic updates.
+-      this->SubscribeToGzTopic(this->PrefixTopic("state"), &GazeboProxy::UpdateStateFromMsg, this);
++      this->SubscribeToGzTopic<gz::msgs::SerializedStepMap>(
++        this->PrefixTopic("state"), [this](const auto & msg) {this->UpdateStateFromMsg(msg);});
+       // Listen to the "scene/info" to detect a reset
+       // TODO(azeey): This is a hack. We currently don't have a nice way of determining when
+       // simulation has been reset if it's currently paused. Checking if time has been rewound or
+@@ -94,8 +95,12 @@ GazeboProxy::GazeboProxy(const std::string world_name, std::shared_ptr<rclcpp::N
+           }
+           // Use std::async since InitializeAllCanonicalLinks eventually makes a service call, which
+           // we don't want to do from this callback thread.
+-          this->initialize_canonical_links_ =
+-            std::async(std::launch::async, [this] {this->InitializeAllCanonicalLinks();});
++          std::shared_future<void> links =
++            std::async(std::launch::async, [this] {this->InitializeAllCanonicalLinks();}).share();
++          {
++            std::lock_guard<std::mutex> lk(this->initialize_canonical_links_mutex_);
++            std::swap(this->initialize_canonical_links_, links);
++          }
+         };
+ 
+       this->SubscribeToGzTopic(this->PrefixTopic("scene/info"), resetHandler);
+@@ -122,6 +127,12 @@ GazeboProxy::GazeboProxy(const std::string world_name, std::shared_ptr<rclcpp::N
+   this->InitializeAllCanonicalLinks();
+ }
+ 
++GazeboProxy::~GazeboProxy()
++{
++  std::unique_lock<std::shared_mutex> lk(this->callback_guard_->mutex);
++  this->callback_guard_->active = false;
++}
++
+ std::string GazeboProxy::PrefixTopic(const char * topic) const
+ {
+   return "world/" + this->world_name_ + "/" + topic;
+@@ -181,9 +192,14 @@ bool GazeboProxy::WaitForUpdatedState(const std::chrono::milliseconds & timeout)
+   if (!state_intialized_) {
+     return false;
+   }
+-  if (this->initialize_canonical_links_.valid()) {
++  std::shared_future<void> links;
++  {
++    std::lock_guard<std::mutex> lk(this->initialize_canonical_links_mutex_);
++    links = this->initialize_canonical_links_;
++  }
++  if (links.valid()) {
+     // Wait if canonical links need to be initialized. This should only happen on reset.
+-    this->initialize_canonical_links_.wait_for(timeout);
++    links.wait_for(timeout);
+   }
+   // TODO(azeey): Technically we should subtract the amount of time the `wait_for` above used up
+   // from the timeout when we use it for the second `wait_for` below.
+@@ -314,16 +330,24 @@ void GazeboProxy::HandleNewEntities()
+ void GazeboProxy::InitializeAllCanonicalLinks()
+ {
+   RCLCPP_INFO(this->ros_node_->get_logger(), "InitializeCanonicalLinks");
+-  std::vector<gz::sim::Entity> c_links;
++  gz::msgs::WorldControlState control_msg;
+   {
+     std::lock_guard<std::mutex> lk(this->state_sync_mutex_);
+-    c_links = this->ecm_.EntitiesByComponents(components::CanonicalLink());
++    const auto c_links = this->ecm_.EntitiesByComponents(components::CanonicalLink());
++    control_msg = this->AddVelocityComponents({c_links.begin(), c_links.end()});
+   }
+-  this->InitializeCanonicalLinks({c_links.begin(), c_links.end()});
++  // Without the lock, the callback that updates the state can need it meanwhile
++  this->RequestVelocityComponents(control_msg);
+ }
+ 
+ void GazeboProxy::InitializeCanonicalLinks(
+   const std::unordered_set<gz::sim::Entity> & canonicalLinkEntities)
++{
++  this->RequestVelocityComponents(this->AddVelocityComponents(canonicalLinkEntities));
++}
++
++gz::msgs::WorldControlState GazeboProxy::AddVelocityComponents(
++  const std::unordered_set<gz::sim::Entity> & canonicalLinkEntities)
+ {
+   // TODO(azeey) Computing velocities at every timestep might have a performance impact
+   for (const auto & link : canonicalLinkEntities) {
+@@ -336,7 +360,11 @@ void GazeboProxy::InitializeCanonicalLinks(
+   control_msg.mutable_state()->CopyFrom(this->ecm_.State(
+     canonicalLinkEntities, {components::WorldPose::typeId, components::WorldLinearVelocity::typeId,
+         components::WorldAngularVelocity::typeId}));
++  return control_msg;
++}
+ 
++void GazeboProxy::RequestVelocityComponents(const gz::msgs::WorldControlState & control_msg)
++{
+   bool result{false};
+   gz::msgs::Boolean controlReply;
+   this->gz_node_->Request(
+diff --git a/ros_gz_sim/src/gz_simulation_interfaces/gazebo_proxy.hpp b/ros_gz_sim/src/gz_simulation_interfaces/gazebo_proxy.hpp
+index 6cb64f4..4151114 100644
+--- a/ros_gz_sim/src/gz_simulation_interfaces/gazebo_proxy.hpp
++++ b/ros_gz_sim/src/gz_simulation_interfaces/gazebo_proxy.hpp
+@@ -15,15 +15,19 @@
+ #ifndef GZ_SIMULATION_INTERFACES__GAZEBO_PROXY_HPP_
+ #define GZ_SIMULATION_INTERFACES__GAZEBO_PROXY_HPP_
+ 
++#include <gz/msgs/world_control_state.pb.h>
+ #include <gz/msgs/world_stats.pb.h>
+ #include <gz/msgs/serialized_map.pb.h>
+ #include <gz/msgs/stringmsg_v.pb.h>
+ 
+ #include <chrono>
+ #include <condition_variable>
++#include <functional>
++#include <future>
+ #include <map>
+ #include <memory>
+ #include <mutex>
++#include <shared_mutex>
+ #include <string>
+ #include <unordered_set>
+ #include <utility>
+@@ -56,6 +60,9 @@ public:
+   /// \param[in] ros_node ROS node.
+   GazeboProxy(const std::string world_name, std::shared_ptr<rclcpp::Node> ros_node);
+ 
++  /// \brief Destructor. Waits for callbacks from Gazebo that are still running.
++  ~GazeboProxy();
++
+   /// \brief Prefixes a given topic with the world name.
+   /// \param[in] topic The topic to be prefixed.
+   /// \return The prefixed topic. e.g. Given "create" as the topic and the world name is "shapes",
+@@ -174,14 +181,33 @@ private:
+   /// \param[in] canonicalLinkEntities A set of canonical links to initialize.
+   void InitializeCanonicalLinks(const std::unordered_set<gz::sim::Entity> & canonicalLinkEntities);
+ 
++  /// \brief Add velocity components to links in the local ECM.
++  /// The caller has to hold state_sync_mutex_.
++  /// \return Message that adds the same components on the Gazebo server.
++  gz::msgs::WorldControlState AddVelocityComponents(
++    const std::unordered_set<gz::sim::Entity> & canonicalLinkEntities);
++
++  /// \brief Send the new components to the Gazebo server.
++  void RequestVelocityComponents(const gz::msgs::WorldControlState & control_msg);
++
+   /// \brief Subscribe to a Gazebo topic and store the subscription handler so that topics are
+   /// automatically unsubscribed during destruction.
+   /// \tparam[in] Args Arguments to be passed to gz::transport::Node::CreateSubscriber
+   /// \param[in] topic Subscription topic
+-  template<typename ... Args>
+-  void SubscribeToGzTopic(const std::string & topic, Args &&... args)
++  template<typename MsgT>
++  void SubscribeToGzTopic(
++    const std::string & topic, std::function<void(const MsgT &)> callback)
+   {
+-    auto subscription = this->gz_node_->CreateSubscriber(topic, std::forward<Args>(args)...);
++    // Unsubscribing doesn't wait for a callback that is already running in a thread of Gazebo
++    // Transport. The guard outlives this object, so that such a callback can't use it afterwards.
++    std::function<void(const MsgT &)> guarded =
++      [guard = this->callback_guard_, callback](const MsgT & msg) {
++        std::shared_lock<std::shared_mutex> lk(guard->mutex);
++        if (guard->active) {
++          callback(msg);
++        }
++      };
++    auto subscription = this->gz_node_->CreateSubscriber(topic, guarded);
+     if (!subscription) {
+       RCLCPP_ERROR_STREAM(
+         this->ros_node_->get_logger(), "Subscribing to the topic [" << topic << "] failed");
+@@ -228,7 +254,10 @@ private:
+   bool state_intialized_{false};
+ 
+   /// \brief Holds the future returned by a std::async call made when a sim reset occurs.
+-  std::future<void> initialize_canonical_links_;
++  std::shared_future<void> initialize_canonical_links_;
++
++  /// \brief Mutex to synchronize access to initialize_canonical_links_
++  std::mutex initialize_canonical_links_mutex_;
+ 
+   /// \brief Whether simulation reset was detected
+   bool reset_detected_{false};
+@@ -243,6 +272,14 @@ private:
+   /// \TODO(azeey): Using a std::map here instead of a std::vector due to a bug in gz-transport
+   /// See https://github.com/gazebosim/gz-transport/issues/717
+   std::map<std::string, gz::transport::Node::Subscriber> gz_subscribers;
++
++  /// \brief State shared with the callbacks of all subscriptions
++  struct CallbackGuard
++  {
++    std::shared_mutex mutex;
++    bool active{true};
++  };
++  std::shared_ptr<CallbackGuard> callback_guard_{std::make_shared<CallbackGuard>()};
+ };
+ }  // namespace gz_simulation_interfaces
+ }  // namespace ros_gz_sim
+diff --git a/ros_gz_sim/src/gz_simulation_interfaces/gz_entity_filters.cpp b/ros_gz_sim/src/gz_simulation_interfaces/gz_entity_filters.cpp
+index dbdc3d6..63ad389 100644
+--- a/ros_gz_sim/src/gz_simulation_interfaces/gz_entity_filters.cpp
++++ b/ros_gz_sim/src/gz_simulation_interfaces/gz_entity_filters.cpp
+@@ -43,7 +43,10 @@ using simulation_interfaces::msg::TagsFilter;
+ GzEntityFilters::GzEntityFilters(
+   const simulation_interfaces::msg::EntityFilters & filters,
+   const gz::sim::EntityComponentManager & ecm)
+-: filters_(filters), ecm_(ecm), regex_filter_(filters.filter, std::regex::extended)
++: filters_(filters), ecm_(ecm),
++  // Some standard libraries reject an empty pattern in this grammar
++  regex_filter_(filters.filter.empty() ?
++    std::regex() : std::regex(filters.filter, std::regex::extended))
+ {
+   const auto & tags_filter_mode = filters_.tags.filter_mode;
+   if (tags_filter_mode != TagsFilter::FILTER_MODE_ANY &&
+diff --git a/ros_gz_sim/src/gz_simulation_interfaces/gz_simulation_interfaces.cpp b/ros_gz_sim/src/gz_simulation_interfaces/gz_simulation_interfaces.cpp
+index dd35ba1..942582d 100644
+--- a/ros_gz_sim/src/gz_simulation_interfaces/gz_simulation_interfaces.cpp
++++ b/ros_gz_sim/src/gz_simulation_interfaces/gz_simulation_interfaces.cpp
+@@ -62,6 +62,7 @@ class GzSimulationInterfaces::Implementation
+ {
+ public:
+   explicit Implementation(std::shared_ptr<rclcpp::Node> node);
++  ~Implementation();
+ 
+   void Run();
+   void UpdateStateFromMsg(const gz::msgs::SerializedStepMap & msg);
+@@ -77,6 +78,7 @@ private:
+   std::string world_name_;
+   std::shared_ptr<GazeboProxy> gz_proxy_;
+   std::vector<std::unique_ptr<HandlerBase>> sim_interface_handles_;
++  std::thread thread_;
+ };
+ 
+ GzSimulationInterfaces::Implementation::Implementation(std::shared_ptr<rclcpp::Node> node)
+@@ -84,9 +86,17 @@ GzSimulationInterfaces::Implementation::Implementation(std::shared_ptr<rclcpp::N
+ {
+ }
+ 
++GzSimulationInterfaces::Implementation::~Implementation()
++{
++  // The library must not be unloaded while the thread still runs
++  if (this->thread_.joinable()) {
++    this->thread_.join();
++  }
++}
++
+ void GzSimulationInterfaces::Implementation::Run()
+ {
+-  auto thread = std::thread([&] {
++  this->thread_ = std::thread([&] {
+         try {
+           this->gz_proxy_ = std::make_shared<GazeboProxy>(this->world_name_, this->ros_node_);
+           this->CreateInterfaces();
+@@ -94,8 +104,6 @@ void GzSimulationInterfaces::Implementation::Run()
+           RCLCPP_ERROR_STREAM(this->ros_node_->get_logger(), e.what());
+         }
+   });
+-
+-  thread.detach();
+ }
+ 
+ void GzSimulationInterfaces::Implementation::CreateInterfaces()
+diff --git a/ros_gz_sim/src/gzserver.cpp b/ros_gz_sim/src/gzserver.cpp
+index 7c6b3aa..bea0185 100644
+--- a/ros_gz_sim/src/gzserver.cpp
++++ b/ros_gz_sim/src/gzserver.cpp
+@@ -14,6 +14,10 @@
+ 
+ #include "ros_gz_sim/gzserver.hpp"
+ 
++#ifdef __APPLE__
++#include <dlfcn.h>
++#endif
++
+ #include <functional>
+ #include <memory>
+ #include <string>
+@@ -44,6 +48,15 @@ public:
+ GzServer::GzServer(const rclcpp::NodeOptions & options)
+ : Node("gzserver", options), dataPtr(gz::utils::MakeUniqueImpl<Implementation>())
+ {
++#ifdef __APPLE__
++  // Threads of Gazebo Transport run until the process ends, but the component
++  // loader unloads this library and its dependencies before. Keep them loaded.
++  static const char anchor = 0;
++  Dl_info info;
++  if (dladdr(&anchor, &info) != 0) {
++    dlopen(info.dli_fname, RTLD_LAZY | RTLD_NODELETE);
++  }
++#endif
+   rclcpp::uninstall_signal_handlers();
+   this->dataPtr->thread = std::thread(std::bind(&GzServer::OnStart, this));
+ }
+diff --git a/ros_gz_sim/test/test_stopwatch.cpp b/ros_gz_sim/test/test_stopwatch.cpp
+index 9781d4f..a29c299 100644
+--- a/ros_gz_sim/test/test_stopwatch.cpp
++++ b/ros_gz_sim/test/test_stopwatch.cpp
+@@ -350,6 +350,8 @@ TEST_F(Stopwatch, StartStopReset)
+   watch.Start(true);
+   EXPECT_TRUE(watch.Running());
+   EXPECT_LT(watch.StopTime(), watch.StartTime());
++  // The system clock can have a resolution of 1 us
++  std::this_thread::sleep_for(1ms);
+   EXPECT_NE(rclcpp::Duration(0, 0U), watch.ElapsedRunTime());
+   EXPECT_EQ(rclcpp::Duration(0, 0U), watch.ElapsedStopTime());
+ }

@@ -1,0 +1,27 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index ffdfcf2..57ed864 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -36,7 +36,9 @@ find_package(gz_common_vendor REQUIRED)
+ find_package(gz_math_vendor REQUIRED)
+ find_package(gz_plugin_vendor REQUIRED)
+ find_package(gz_utils_vendor REQUIRED)
+-find_package(gz_ogre_next_vendor REQUIRED)
++if(NOT APPLE)
++  find_package(gz_ogre_next_vendor REQUIRED)
++endif()
+ 
+ # Set the VERSION_MATCH to "EXACT" by default, but relax the requirement
+ # if we are users are building from source (determined by the
+@@ -80,8 +82,10 @@ ament_export_dependencies(
+   gz_math_vendor
+   gz_plugin_vendor
+   gz_utils_vendor
+-  gz_ogre_next_vendor
+ )
++if(NOT APPLE)
++  ament_export_dependencies(gz_ogre_next_vendor)
++endif()
+ 
+ if(NOT ${${LIB_NAME_FULL}_FOUND})
+   ament_environment_hooks("${CMAKE_CURRENT_SOURCE_DIR}/${PROJECT_NAME}.dsv.in")

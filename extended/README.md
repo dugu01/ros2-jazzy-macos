@@ -1,6 +1,6 @@
 # Extended robotics on macOS arm64
 
-**Update for 2026-12-19.** The 84 ROS overlay and 16 Gazebo repositories were fetched and checked. The native cv_bridge overlay passed its 21 reported tests. All 16 standalone Harmonic packages built. The [Scout workflow](workflow/README.md) now includes joint states, CPU lidar, TF2 and a captured RViz view. The [navigation overlay](navigation/README.md) maps the Scout recording and drives Scout autonomously around a static obstacle with live lidar. The full robotics overlay remains unqualified. See the independent results below.
+**Update for 2026-12-19.** The 84 ROS overlay and 16 Gazebo repositories were fetched and checked. The native cv_bridge overlay passed its 21 reported tests. All 16 standalone Harmonic packages built. The [Scout workflow](workflow/README.md) now includes joint states, CPU lidar, TF2 and a captured RViz view. The [navigation overlay](navigation/README.md) maps the Scout recording and drives Scout autonomously around a static obstacle with live lidar. The [other Nav2 packages](nav2/README.md) add all planners and controllers, docking and the RViz panels. The full robotics overlay remains unqualified. See the independent results below.
 
 ## What is pinned
 

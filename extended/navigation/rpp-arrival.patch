@@ -1,6 +1,31 @@
+diff --git a/include/nav2_regulated_pure_pursuit_controller/regulated_pure_pursuit_controller.hpp b/include/nav2_regulated_pure_pursuit_controller/regulated_pure_pursuit_controller.hpp
+index c0c9a54..4375dac 100644
 --- a/include/nav2_regulated_pure_pursuit_controller/regulated_pure_pursuit_controller.hpp
 +++ b/include/nav2_regulated_pure_pursuit_controller/regulated_pure_pursuit_controller.hpp
-@@ -221,6 +221,7 @@
+@@ -150,6 +150,16 @@ protected:
+    */
+   bool shouldRotateToGoalHeading(const geometry_msgs::msg::PoseStamped & carrot_pose);
+ 
++  /**
++   * @brief Approach the goal again if the robot has turned to its heading, but is outside
++   * the position tolerance and the task still runs. A correction of the localization
++   * after the goal was reached would otherwise leave the robot standing there
++   * @param carrot_pose current lookahead point
++   * @param angle_to_goal Angle of the goal heading relative to the robot
++   */
++  void checkGoalStillReached(
++    const geometry_msgs::msg::PoseStamped & carrot_pose, const double & angle_to_goal);
++
+   /**
+    * @brief Create a smooth and kinematically smoothed rotation command
+    * @param linear_vel linear velocity
+@@ -216,11 +226,13 @@ protected:
+ 
+   Parameters * params_;
+   double goal_dist_tol_;
++  double goal_yaw_tol_ = 0.25;
+   double control_duration_;
+   bool cancelling_ = false;
    bool finished_cancelling_ = false;
    bool is_rotating_to_heading_ = false;
    bool has_reached_xy_tolerance_ = false;
@@ -8,9 +33,31 @@
  
    std::shared_ptr<rclcpp_lifecycle::LifecyclePublisher<nav_msgs::msg::Path>> global_path_pub_;
    std::shared_ptr<rclcpp_lifecycle::LifecyclePublisher<geometry_msgs::msg::PointStamped>>
+diff --git a/src/regulated_pure_pursuit_controller.cpp b/src/regulated_pure_pursuit_controller.cpp
+index fe85215..f362ccb 100644
 --- a/src/regulated_pure_pursuit_controller.cpp
 +++ b/src/regulated_pure_pursuit_controller.cpp
-@@ -326,6 +326,7 @@
+@@ -178,6 +178,7 @@ geometry_msgs::msg::TwistStamped RegulatedPurePursuitController::computeVelocity
+     RCLCPP_WARN(logger_, "Unable to retrieve goal checker's tolerances!");
+   } else {
+     goal_dist_tol_ = pose_tolerance.position.x;
++    goal_yaw_tol_ = tf2::getYaw(pose_tolerance.orientation);
+   }
+ 
+   // Transform path to robot base frame
+@@ -236,9 +237,10 @@ geometry_msgs::msg::TwistStamped RegulatedPurePursuitController::computeVelocity
+   //        - equal to "normal" carrot_pose when curvature_lookahead_pose = false
+   //        - otherwise equal to curvature_lookahead_pose (which can be interpolated after goal)
+   double angle_to_heading;
++  const double angle_to_goal = tf2::getYaw(transformed_plan.poses.back().pose.orientation);
++  checkGoalStillReached(carrot_pose, angle_to_goal);
+   if (shouldRotateToGoalHeading(carrot_pose)) {
+     is_rotating_to_heading_ = true;
+-    double angle_to_goal = tf2::getYaw(transformed_plan.poses.back().pose.orientation);
+     rotateToHeading(linear_vel, angular_vel, angle_to_goal, speed);
+   } else if (shouldRotateToPath(rotate_to_path_carrot_pose, angle_to_heading, x_vel_sign)) {
+     is_rotating_to_heading_ = true;
+@@ -326,6 +328,7 @@ bool RegulatedPurePursuitController::shouldRotateToGoalHeading(
  
    double dist_to_goal = std::hypot(
      carrot_pose.pose.position.x, carrot_pose.pose.position.y);
@@ -18,7 +65,25 @@
  
    if (params_->stateful) {
      if (!has_reached_xy_tolerance_ && dist_to_goal < goal_dist_tol_) {
-@@ -485,7 +486,15 @@
+@@ -337,6 +340,17 @@ bool RegulatedPurePursuitController::shouldRotateToGoalHeading(
+   return dist_to_goal < goal_dist_tol_;
+ }
+ 
++void RegulatedPurePursuitController::checkGoalStillReached(
++  const geometry_msgs::msg::PoseStamped & carrot_pose, const double & angle_to_goal)
++{
++  // Well within the yaw tolerance, so the goal checker has seen the heading as reached
++  if (std::hypot(carrot_pose.pose.position.x, carrot_pose.pose.position.y) >= goal_dist_tol_ &&
++    fabs(angle_to_goal) < 0.5 * goal_yaw_tol_)
++  {
++    has_reached_xy_tolerance_ = false;
++  }
++}
++
+ void RegulatedPurePursuitController::rotateToHeading(
+   double & linear_vel, double & angular_vel,
+   const double & angle_to_path, const geometry_msgs::msg::Twist & curr_speed)
+@@ -485,7 +499,15 @@ void RegulatedPurePursuitController::applyConstraints(
  
  void RegulatedPurePursuitController::setPlan(const nav_msgs::msg::Path & path)
  {
@@ -35,9 +100,24 @@
    path_handler_->setPlan(path);
  }
  
+diff --git a/test/test_regulated_pp.cpp b/test/test_regulated_pp.cpp
+index b0861d2..babde28 100644
 --- a/test/test_regulated_pp.cpp
 +++ b/test/test_regulated_pp.cpp
-@@ -600,6 +600,40 @@
+@@ -94,6 +94,12 @@ public:
+     return shouldRotateToGoalHeading(carrot_pose);
+   }
+ 
++  void checkGoalStillReachedWrapper(
++    const geometry_msgs::msg::PoseStamped & carrot_pose, const double & angle_to_goal)
++  {
++    return checkGoalStillReached(carrot_pose, angle_to_goal);
++  }
++
+   void rotateToHeadingWrapper(
+     double & linear_vel, double & angular_vel,
+     const double & angle_to_path, const geometry_msgs::msg::Twist & curr_speed)
+@@ -600,6 +606,52 @@ TEST(RegulatedPurePursuitTest, rotateTests)
    // Move outside tolerance again - still expect true (due to persistent state)
    carrot.pose.position.y = 0.26;
    EXPECT_EQ(ctrl->shouldRotateToGoalHeadingWrapper(carrot), true);
@@ -74,6 +154,18 @@
 +  EXPECT_EQ(ctrl->shouldRotateToGoalHeadingWrapper(carrot), true);
 +  ctrl->reset();
 +  carrot.pose.position.y = 0.26;
++  EXPECT_EQ(ctrl->shouldRotateToGoalHeadingWrapper(carrot), false);
++
++  // A correction of the position moves the robot out of the tolerance while it turns.
++  // It finishes the turn and then approaches the goal again
++  carrot.pose.position.y = 0.24;
++  EXPECT_EQ(ctrl->shouldRotateToGoalHeadingWrapper(carrot), true);
++  ctrl->checkGoalStillReachedWrapper(carrot, 0.0);
++  EXPECT_EQ(ctrl->shouldRotateToGoalHeadingWrapper(carrot), true);
++  carrot.pose.position.y = 0.26;
++  ctrl->checkGoalStillReachedWrapper(carrot, 1.0);
++  EXPECT_EQ(ctrl->shouldRotateToGoalHeadingWrapper(carrot), true);
++  ctrl->checkGoalStillReachedWrapper(carrot, 0.0);
 +  EXPECT_EQ(ctrl->shouldRotateToGoalHeadingWrapper(carrot), false);
  }
  

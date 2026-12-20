@@ -158,3 +158,14 @@ index e98c7b813..fb1d23e2e 100644
 +}
 
  TEST(collision_footprint, test_basic)
+diff --git a/src/costmap_2d_markers.cpp b/src/costmap_2d_markers.cpp
+index 281150b..430ea5f 100644
+--- a/src/costmap_2d_markers.cpp
++++ b/src/costmap_2d_markers.cpp
+@@ -159,4 +159,6 @@ int main(int argc, char ** argv)
+     "voxel_grid", rclcpp::SystemDefaultsQoS(), voxelCallback);
+ 
+   rclcpp::spin(g_node->get_node_base_interface());
++  // Also waits for the thread that handles signals. It must not run during exit.
++  rclcpp::shutdown();
+ }
