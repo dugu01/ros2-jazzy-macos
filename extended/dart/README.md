@@ -21,7 +21,7 @@ bash extended/dart/test-simulator.sh -R 'force_torque_system|physics_system|Enti
 
 With the unmodified plugin the joint sensor on a resting scale reported about zero for an expected 99.96 N. The contact test in gz-physics failed on three independent repetitions. DART 6.19 enables automatic sleep for resting groups of bodies. Its solver then stops calculating their reactions each step. Gazebo continues sampling those forces. The patch asks DART to keep solving contacts in newly created Gazebo worlds. This can increase CPU cost for large scenes with many objects at rest. It preserves the force checks, tolerances, stepping rate and public Gazebo APIs. The standalone physics suite passed 213/213 CTest entries after the change, including the XML checks. The two Gazebo Sim integration checks for transmitted forces then passed.
 
-Use the [Scout workflow](../workflow/README.md) to exercise the engine via Gazebo Transport and the ROS bridge. The lidar world uses Bullet collision detection inside DART for CPU ray queries. The original Scout mode still selects the separate Bullet Featherstone engine. Both modes run headlessly.
+Use the [Scout workflow](../workflow/README.md) to exercise the engine via Gazebo Transport and the ROS bridge. The lidar world uses ODE collision detection inside DART, also for CPU ray queries. The original Scout mode still selects the separate Bullet Featherstone engine. Both modes run headlessly.
 
 ### Test accounting
 

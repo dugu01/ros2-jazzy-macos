@@ -11,3 +11,5 @@
 __pycache__/
 .DS_Store
 /.archived/
+/extended/navigation/evidence/office/office.data
+/extended/navigation/evidence/office/office.posegraph

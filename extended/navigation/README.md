@@ -69,6 +69,46 @@ Each session prints its directory under `extended/reports/route.*`. Look at `eve
 - [controller-arrival.patch](controller-arrival.patch) and [rpp-arrival.patch](rpp-arrival.patch) keep a stateful goal checker and Regulated Pure Pursuit in the arrived state when Nav2 replans to the same goal. Upstream clears it on every path, so a 1 Hz replan could send an arrived Scout back along the path until the progress checker aborted. The state is still cleared by a new task, a different goal, another goal checker, or when the robot is more than twice the position tolerance away.
 - Every driving mode checks the last second for at most 1 cm drift and 0.025 rad rotation. With mapping enabled, at least two new stamped grids with free space and at least one occupied return are required after dispatch.
 
+## Large map
+
+A simulated office of 24 x 14 m has six rooms, a ring of corridors, furniture and up to four walking people. The lidar has 12 m range and 1 cm noise. The wheel sizes in the odometry are wrong by 1 and 2 percent on purpose, so odometry alone drifts. Run one simulation at a time.
+
+```bash
+bash extended/navigation/large.sh map
+map=extended/navigation/evidence/office/office.yaml
+bash extended/navigation/large.sh relocate --map $map
+bash extended/navigation/large.sh patrol --map $map --minutes 60
+# The pose graph is too large for this repository. Use the one in the report folder of the map run.
+bash extended/navigation/large.sh graph --map extended/reports/route.XXXXXX/office.yaml
+bash extended/navigation/bigmap.sh
+```
+
+- `map` drives 150 m through all rooms with SLAM Toolbox, closes loops and saves the map and the pose graph. The map is compared with the real walls. `--no-loops` turns loop closing off.
+- `graph` loads the saved pose graph, starts from a rough pose and drives on with SLAM Toolbox in localization mode.
+- `relocate` starts AMCL without a pose, and later carries the robot away twice. The laser match detects this and AMCL searches the whole map.
+- `patrol` drives between random places among the people. With 30 minutes or more it also fails if a process grows by more than 10 MB. `--seed` repeats the order of the places, `--no-people` leaves the people out.
+- `bigmap.sh` serves, plans on and saves a map of 4000 x 4000 cells.
+
+Every drive must succeed, end within 25 cm and 0.30 rad of the goal by ground truth, keep the estimated position within 25 cm, stay still, and touch no wall or person. The planner tolerance is 5 cm on a known map. A person standing on the goal makes the robot wait and retry. With a larger tolerance it stopped beside them and reported success.
+
+| Run | Middleware | Drives | Distance | Worst goal error | Worst position error | Recoveries |
+| --- | --- | --- | --- | --- | --- | --- |
+| [map](evidence/office/map-fastdds.json) | Fast DDS | 21 | 151 m | 19.6 cm | 14.7 cm | 0 |
+| [graph](evidence/office/graph.json) | Cyclone DDS | 5 | 59 m | 11.8 cm | 6.9 cm | 0 |
+| [graph](evidence/office/graph-fastdds.json) | Fast DDS | 5 | 59 m | 12.3 cm | 7.1 cm | 0 |
+| [relocate](evidence/office/relocate.json) | Fast DDS | 3 | 21 m | 6.9 cm | 8.0 cm | 0 |
+| [patrol, 61 minutes](evidence/office/patrol-fastdds.json) | Fast DDS | 71 | 1052 m | 20.6 cm | 18.1 cm | 2 |
+| [patrol, 60 minutes](evidence/office/patrol-cyclone.json) | Cyclone DDS | 73 | 1039 m | 18.6 cm | 14.1 cm | 11 |
+
+No process grew by more than 2 MB in an hour. The saved map in the evidence folder comes from [an earlier run](evidence/office/map.json) with Bullet collisions.
+
+Settings worth copying to other robots:
+
+- Use ODE collisions in DART. With Bullet the wheels sometimes hopped on an empty floor, up to 12 cm high, and the robot was thrown round. Eight robots hopped 7 times in 133 robot minutes, and never with ODE. Single Bullet lidar rays were also wrong by up to 5 m. ODE rays matched the geometry.
+- ODE puts the contact of a wide cylinder wheel at its inner edge, so turns ended 12 to 13 percent too far. [lidar.py](../workflow/lidar.py) makes the collision shape of the wheels a thin disc.
+- Set `check_min_dist_and_heading_precisely` in SLAM Toolbox. Without it a robot that only turns gets no correction.
+- With a saved pose graph set `loop_match_minimum_response_fine` to 0.85. Shifted matches along a corridor scored up to 0.74, right ones about 0.95. The upstream value is 0.45.
+
 ## Mapping a recording
 
 The map check starts the installed asynchronous SLAM Toolbox node with its upstream Ceres configuration and shorter update thresholds for the 0.306 m Scout trip. It configures and activates the lifecycle node and runs the [existing replay](../workflow/replay.sh) with robot_state_publisher. Recorded Gazebo data supplies clock, wheel odometry, joint state, lidar and ground truth. The wrapper checks multiple distinct scan stamps for occupied and free cells, map dimensions and finite normalized map-to-odom transforms. The underlying replay independently checks the known wall distance, motion, wheel joints and TF. The final grid must place at least 20 occupied cells and at least 90 percent of all occupied cells within one grid step of the expected wall. Each run writes logs and a success-only result.json to a fresh extended/reports/slam.* directory.
@@ -81,7 +121,9 @@ The map check starts the installed asynchronous SLAM Toolbox node with its upstr
 The [source preparation script](prepare.sh) checks the selected pins, archives the packages to a generated directory and applies narrow patches. It never writes into the downloaded repositories. Do not edit generated packages by hand.
 
 - [Navigation2 1.3.14](https://github.com/ros-navigation/navigation2/tree/58e4019eb149ed4387938d9cd13f38659b86f754) uses a Linux scheduling call. [RoboStack's patch](https://github.com/RoboStack/ros-jazzy/blob/7a5253d4507c6e3c5ca0a88261f62777b228188b/patch/ros-jazzy-nav2-util.patch) guards it on Apple. This implementation uses the existing [Darwin scheduling approach](../../docs/realtime.md) to request per-thread FIFO within the host range and verify the readback. There is no hard real-time guarantee. The separate priority probe checks the opt-in change in a disposable process.
-- [SLAM Toolbox 2.8.5](https://github.com/SteveMacenski/slam_toolbox/tree/ec8f7635dea317b531c419f798f87d90a336f32e) rounds world coordinates to the nearest cell. The original allocation omitted the cell at the maximum rounded index on each axis. In the Scout bag the wall lies at 1.95 m. At 5 cm resolution the highest column index is 39. The [Karto change](karto-bounds.patch) includes both endpoints in the dimensions. This changes map dimensions across platforms and needs a larger-world regression before release.
+- [SLAM Toolbox 2.8.5](https://github.com/SteveMacenski/slam_toolbox/tree/ec8f7635dea317b531c419f798f87d90a336f32e) rounds world coordinates to the nearest cell. The original allocation omitted the cell at the maximum rounded index on each axis. In the Scout bag the wall lies at 1.95 m. At 5 cm resolution the highest column index is 39. The [Karto change](karto-bounds.patch) includes both endpoints in the dimensions. This changes map dimensions across platforms. The office map passes with it.
+- The [loop closing patch](loop-closing.patch) fixes two faults in SLAM Toolbox. Constraints were stored under a key built from `std::hash<double>`, which returns the plain bits with Apple's C++ library. 159,600 pairs of nodes shared 5,529 keys, so removing a node could remove the constraint of another pair. Each pair now has its own key, with a test. The last chain of scans was also tried for a loop without checking its minimum size, so a single scan could close a loop and shift the robot by more than 1 m along a corridor.
+- The [NavFn patch](navfn-progress.patch) adds a second way to trace the path. Where free and unknown cells alternate, the gradient method can circle and report no path although the goal is reachable. If it fails, the path now follows the falling potential from cell to cell. Of 806 plans on recorded maps 69 failed before and none after. A new test covers this.
 - The [costmap patch](costmap-overrides.patch) incorporates [RoboStack’s Jazzy override declarations](https://github.com/RoboStack/ros-jazzy/blob/7a5253d4507c6e3c5ca0a88261f62777b228188b/patch/ros-jazzy-nav2-costmap-2d.patch) for the plugin container under its [MIT license](../../licenses/RoboStack-MIT.txt). Additional overrides cover costmap filters. The footprint checker rejects empty inputs and uses the sole cell cost for a one-point footprint. The new test covers both cases.
 - The [map server patch](map-png.patch) selects PNG32 for scale-mode PNG maps. This keeps the alpha channel on two-color maps where GraphicsMagick 1.3.49 otherwise writes an invalid PNG header.
 
@@ -89,4 +131,4 @@ Run tests serially or give independent packages distinct NAV_TEST_DOMAIN values.
 
 ## Remaining validation
 
-The [AMCL allocation patch](amcl-alloc.patch) checks every allocation in the map and particle-filter C sources and the node's map conversion and reconfiguration paths, keeping the C API. Two added fault-injection gtests exercise each failure point, and cppcheck is clean with no suppressions. A saved indoor simulation map now supports short-route AMCL tracking. Physical hardware remains untested. Blocked goals, one moving box, recovery from a temporarily blocked goal and 20-leg sessions pass in simulation. Larger maps, pose graph save and reload, loop closure, relocalization, several or faster obstacles, people, and runs of an hour or more remain open. The intermittent command-line map saver timeout on the default middleware came from Fast DDS discovery and is fixed, see [DEVELOPMENT_STATUS.md](../../DEVELOPMENT_STATUS.md).
+The [AMCL allocation patch](amcl-alloc.patch) checks every allocation in the map and particle-filter C sources and the node's map conversion and reconfiguration paths, keeping the C API. Two added fault-injection gtests exercise each failure point, and cppcheck is clean with no suppressions. A saved indoor simulation map now supports short-route AMCL tracking. Physical hardware remains untested. Blocked goals, one moving box, recovery from a temporarily blocked goal and 20-leg sessions pass in simulation. Larger maps, loop closure, pose graph reload, relocalization, walking people and runs of an hour pass in simulation too. Pose graph localization was tested for minutes, not hours. Several Navigation2 packages are not built yet, among them bringup, MPPI, Smac planner, smoothers, collision monitor, waypoint follower and the RViz plugins. The intermittent command-line map saver timeout on the default middleware came from Fast DDS discovery and is fixed, see [DEVELOPMENT_STATUS.md](../../DEVELOPMENT_STATUS.md).

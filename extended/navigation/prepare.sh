@@ -17,12 +17,13 @@ for name in "$@"; do
     nav2_controller) fix="controller-sqrt controller-arrival" ;;
     nav2_regulated_pure_pursuit_controller) fix=rpp-arrival ;;
     nav2_behavior_tree) fix=bt-result ;;
-    nav2_core|nav2_planner|nav2_navfn_planner|nav2_bt_navigator|nav2_behaviors) ;;
+    nav2_core|nav2_planner|nav2_bt_navigator|nav2_behaviors) ;;
     nav2_util) repo=navigation2; suffix=:nav2_util; fix=nav2-util-darwin ;;
     nav2_costmap_2d) repo=navigation2; suffix=:nav2_costmap_2d; fix=costmap-overrides ;;
     nav2_map_server) repo=navigation2; suffix=:nav2_map_server; fix=map-png ;;
+    nav2_navfn_planner) fix=navfn-progress ;;
     nav2_amcl) repo=navigation2; suffix=:nav2_amcl; fix=amcl-alloc ;;
-    slam_toolbox) repo=slam_toolbox; suffix=; fix=karto-bounds ;;
+    slam_toolbox) repo=slam_toolbox; suffix=; fix="karto-bounds loop-closing" ;;
     *) exit 2 ;;
   esac
   pin=$(awk -v key="$repo:" '$1==key {found=1} found && /version:/ {print $2;exit}' jazzy.repos)

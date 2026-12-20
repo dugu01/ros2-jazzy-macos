@@ -1,0 +1,57 @@
+{
+  "mode": "graph",
+  "middleware": "rmw_cyclonedds_cpp",
+  "ok": true,
+  "problems": [],
+  "quality": {
+    "occupied": 6907,
+    "correct": 1.0,
+    "mean_error_m": 0.025005220526126512,
+    "worst_error_m": 0.0992365586537403,
+    "wall_coverage": 0.9335332333833083
+  },
+  "start_error_m": 0.04865836360538534,
+  "first_drive": {
+    "target": [
+      5.4,
+      -2.6,
+      1.57
+    ],
+    "status": 4,
+    "code": 0,
+    "sim_s": 20.900000000000002,
+    "length_m": 6.806835912555207,
+    "error_m": 0.06704830034237244,
+    "yaw_error_rad": 0.15386798461942552,
+    "drift_m": 0.0,
+    "localization_mean_m": 0.028424435322213757,
+    "localization_worst_m": 0.0493855417088097,
+    "localization_worst_rad": 0.006897997025697045,
+    "wall_margin_m": 0.2696673026121103,
+    "people_margin_m": 0,
+    "recoveries": 0,
+    "footprint_mb": {
+      "gazebo": 90.90730285644531,
+      "bridge": 16.031822204589844,
+      "model": 10.188026428222656,
+      "slam_toolbox": 42.391357421875,
+      "planner_server": 25.03186798095703,
+      "controller_server": 16.07874298095703,
+      "behavior_server": 14.375595092773438,
+      "bt_navigator": 16.76624298095703
+    },
+    "ok": true
+  },
+  "legs": 4,
+  "failed_legs": [],
+  "length_m": 52.183121942442085,
+  "sim_s": 167.96,
+  "worst_goal_error_m": 0.11790326069911539,
+  "worst_localization_m": 0.06916461538938118,
+  "mean_localization_m": 0.03914541166276077,
+  "least_wall_margin_m": 0.24003018197915155,
+  "least_people_margin_m": null,
+  "recoveries": 0,
+  "slow_control_cycles": 0,
+  "odometry_drift_m": 0.4358897913091947
+}

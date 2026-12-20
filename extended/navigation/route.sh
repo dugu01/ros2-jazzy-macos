@@ -22,7 +22,7 @@ source "$core/activate.sh"
 source "$core/extended/install/local_setup.bash"
 export PATH="$gz_prefix/bin:$support/bin:$PATH"
 export PYTHONPATH="$PWD:$core/extended/.cache/python:$gz_prefix/lib/python:${PYTHONPATH:-}"
-"$core/.pixi/envs/default/bin/python" -u ../navigation/route.py "$log" "$@" 2>&1 | tee "$log/events.log"
+"$core/.pixi/envs/default/bin/python" -u "../navigation/${SCOUT_PROGRAM:-route.py}" "$log" "$@" 2>&1 | tee "$log/events.log"
 if [[ ${SCOUT_PLOT:-0} == 1 && -s $log/result.json ]]; then
   export MPLCONFIGDIR="$core/.cache/mpl"
   "$core/.pixi/envs/default/bin/python" ../navigation/plot_route.py "$log"

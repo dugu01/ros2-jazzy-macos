@@ -1,0 +1,66 @@
+{
+  "mode": "relocate",
+  "middleware": "rmw_fastrtps_cpp",
+  "ok": true,
+  "problems": [],
+  "found": [
+    {
+      "sim_s": 16.567,
+      "length_m": 3.589445278307843,
+      "attempts": 1,
+      "match": 1.0,
+      "error_m": 0.060641361673130736,
+      "yaw_error_rad": 0.006642467028310384,
+      "truth": [
+        18.1057745095188,
+        -2.383037582268452,
+        0.020729600820384612
+      ],
+      "ok": true
+    },
+    {
+      "sim_s": 20.401000000000003,
+      "length_m": 4.653239228887134,
+      "attempts": 1,
+      "match": 0.9944598337950139,
+      "error_m": 0.024490061248838294,
+      "yaw_error_rad": 0.012849426554630256,
+      "truth": [
+        7.789732511798914,
+        2.268792568045967,
+        -0.13040895288945226
+      ],
+      "ok": true,
+      "match_before": 0.9916897506925207,
+      "match_carried": 0.07202216066481995
+    },
+    {
+      "sim_s": 42.50099999999999,
+      "length_m": 10.123848013409445,
+      "attempts": 1,
+      "match": 1.0,
+      "error_m": 0.028698284862554244,
+      "yaw_error_rad": 0.013766019510921712,
+      "truth": [
+        0.34635527052126475,
+        -4.170106527265672,
+        2.094319486685018
+      ],
+      "ok": true,
+      "match_before": 1.0,
+      "match_carried": 0.08284023668639054
+    }
+  ],
+  "legs": 3,
+  "failed_legs": [],
+  "length_m": 21.252154002784398,
+  "sim_s": 76.88000000000002,
+  "worst_goal_error_m": 0.06931287560025295,
+  "worst_localization_m": 0.07966746041953643,
+  "mean_localization_m": 0.04349569268283956,
+  "least_wall_margin_m": 0.2505222064845521,
+  "least_people_margin_m": null,
+  "recoveries": 0,
+  "slow_control_cycles": 0,
+  "odometry_drift_m": 28.864078010999528
+}

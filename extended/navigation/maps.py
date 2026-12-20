@@ -57,7 +57,7 @@ def metadata(grid):
                 free=grid.data.count(0), unknown=grid.data.count(-1))
 
 
-def save(scout):
+def save(scout, name='lab'):
     grid = scout.live_grid
     meta = metadata(grid)
     if meta['occupied'] < 60 or meta['free'] < 300 or sum(
@@ -73,23 +73,24 @@ def save(scout):
     scout.wait(client.service_is_ready, 12, 'Discovering Nav2 map saver')
     req = SaveMap.Request()
     req.map_topic = topic
-    req.map_url = str(scout.log / 'lab')
+    req.map_url = str(scout.log / name)
     req.image_format, req.map_mode = 'pgm', 'trinary'
     req.free_thresh, req.occupied_thresh = 0.196, 0.65
     future = client.call_async(req)
     scout.wait(future.done, 15, 'Saving SLAM grid with Nav2')
     if not future.result().result:
         raise RuntimeError('Map saver service failed')
-    if not (scout.log / 'lab.pgm').is_file() or not (scout.log / 'lab.yaml').is_file():
+    if not (scout.log / (name + '.pgm')).is_file() or not (scout.log / (name + '.yaml')).is_file():
         raise RuntimeError('Missing map files')
-    (scout.log / 'lab.cells').write_bytes(grid.data.tobytes())
+    (scout.log / (name + '.cells')).write_bytes(grid.data.tobytes())
     meta.update(detour=scout.detour)
-    (scout.log / 'lab.json').write_text(json.dumps(meta, indent=2) + '\n')
-    print('Saved', meta, scout.log / 'lab.yaml')
+    (scout.log / (name + '.json')).write_text(json.dumps(meta, indent=2) + '\n')
+    print('Saved', meta, scout.log / (name + '.yaml'))
     return meta
 
 
-def localize(scout, path):
+def load(scout, path):
+    """Serve a saved map and compare it with the cells that SLAM produced."""
     expected = json.loads(path.with_suffix('.json').read_text())
     if expected['detour'] != scout.detour:
         raise ValueError('Map and world must have matching --detour settings')
@@ -106,6 +107,11 @@ def localize(scout, path):
         raise RuntimeError(f'Reloaded map differs from snapshot: {meta}, expected {expected}')
     print('PASS  Identical map cells', len(grid.data), 'origin difference', delta)
     scout.loaded_map = meta
+    return grid
+
+
+def localize(scout, path):
+    load(scout, path)
     scout.estimates = []
     scout.node.create_subscription(PoseWithCovarianceStamped, '/amcl_pose',
                                    scout.estimates.append, QOS)

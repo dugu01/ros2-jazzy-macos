@@ -335,3 +335,21 @@ All package tests pass. Failures were repeated after their fixes, not the full s
 The check with both middlewares passes: 103,719 points through crop, transform, voxel filter, laser scan and file, 20,000 bytes through the serial bridge and a lost port. The first two runs failed because of the check itself. It sent clouds with padded rows, which pcl_ros rejects on every system, and closed a pseudo terminal while another thread was reading it, which never returns on macOS.
 
 Not tested: physical lidars, serial adapters, joysticks and 3D mice. PCL's own unit tests were not built.
+
+## 2026-12-20 Larger maps and long runs
+
+Scout maps and patrols a simulated office of 24 x 14 m with walking people. Commands, results and limits are in [extended/navigation](extended/navigation/README.md#large-map).
+
+All modes pass. Two patrols of an hour, one per middleware, made 144 drives over 2.1 km without a failure or a growing process. Maps with 16 million cells load, plan and save on both middlewares.
+
+| Failure | Cause |
+| --- | --- |
+| No path while mapping | NavFn circled where free and unknown cells alternate |
+| Position jumped 1.1 m on a saved pose graph | SLAM Toolbox mixed up constraints with Apple's C++ library, closed loops with a single scan, and its default match score was too low for corridors |
+| Robot thrown round on an empty floor | Bullet contacts in DART. The lidar world now uses ODE |
+| Heading off by 0.5 rad after turning | ODE touched wide wheels at their inner edge, and SLAM Toolbox ignored scans while only turning |
+| Stopped 28 cm from the goal | A person stood on it and the planner tolerance allowed a place beside them |
+
+Earlier lidar drives in this file used Bullet contacts. The saved-map detour, map saving, cancellation, blocked goal, moving obstacle and recovery drives were repeated once each with ODE and pass, like the office runs. The 20-leg sessions were not repeated.
+
+Not tested: physical robots and maps of real buildings.

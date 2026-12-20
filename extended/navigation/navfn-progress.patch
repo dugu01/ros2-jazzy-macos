@@ -1,0 +1,177 @@
+--- a/include/nav2_navfn_planner/navfn.hpp
++++ b/include/nav2_navfn_planner/navfn.hpp
+@@ -266,6 +266,24 @@
+   int calcPath(int n, int * st = NULL);
+ 
+   /**
++   * @brief Follow the interpolated gradient, as calcPath does first. It can circle where free and
++   * unknown cells alternate, and then finds no path
++   * @param n Maximum number of steps
++   * @param st Start cell, or NULL for the current one
++   * @return Length of the path, 0 if none
++   */
++  int calcPathGradient(int n, int * st);
++
++  /**
++   * @brief Follow the cells with the lowest potential. Each reached cell except the goal has a
++   * lower neighbor, so this always arrives
++   * @param n Maximum number of cells
++   * @param st Start cell, or NULL for the current one
++   * @return Length of the path, 0 if none
++   */
++  int calcPathCells(int n, int * st);
++
++  /**
+    * @brief  Calculate gradient at a cell
+    * @param n Cell number <n>
+    * @return float norm
+--- a/src/navfn.cpp
++++ b/src/navfn.cpp
+@@ -762,6 +762,44 @@
+ int
+ NavFn::calcPath(int n, int * st)
+ {
++  const int length = calcPathGradient(n, st);
++  return length > 0 ? length : calcPathCells(n, st);
++}
++
++int
++NavFn::calcPathCells(int n, int * st)
++{
++  if (st == NULL) {st = start;}
++  int cell = st[1] * nx + st[0];
++  for (npath = 0; npath < n; ) {
++    pathx[npath] = cell % nx;
++    pathy[npath] = cell / nx;
++    ++npath;
++    if (potarr[cell] < COST_NEUTRAL) {
++      return npath;
++    }
++    if (cell < nx || cell >= ns - nx) {
++      return 0;
++    }
++    int lowest = cell;
++    for (int row : {-nx, 0, nx}) {
++      for (int column : {-1, 0, 1}) {
++        if (potarr[cell + row + column] < potarr[lowest]) {
++          lowest = cell + row + column;
++        }
++      }
++    }
++    if (lowest == cell) {
++      return 0;
++    }
++    cell = lowest;
++  }
++  return 0;
++}
++
++int
++NavFn::calcPathGradient(int n, int * st)
++{
+   // test write
+   // savemap("test");
+ 
+--- a/test/CMakeLists.txt
++++ b/test/CMakeLists.txt
+@@ -8,3 +8,14 @@
+ target_link_libraries(test_dynamic_parameters
+   ${library_name}
+ )
++
++# Test maps with scattered unknown cells
++ament_add_gtest(test_unknown_cells
++  test_unknown_cells.cpp
++)
++ament_target_dependencies(test_unknown_cells
++  ${dependencies}
++)
++target_link_libraries(test_unknown_cells
++  ${library_name}
++)
+--- a/test/test_unknown_cells.cpp
++++ b/test/test_unknown_cells.cpp
+@@ -0,0 +1,83 @@
++// Copyright (c) 2026, The apple-ros contributors
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++#include <algorithm>
++#include <cmath>
++#include <random>
++#include <vector>
++
++#include "gtest/gtest.h"
++#include "nav2_navfn_planner/navfn.hpp"
++
++// A map under construction, where free cells and cells not seen yet alternate
++class UnknownCells : public ::testing::TestWithParam<bool> {};
++
++TEST_P(UnknownCells, everyReachableGoalHasAPath)
++{
++  const int nx = 200, ny = 120;
++  const unsigned char unknown = 255, lethal = 254;
++  std::mt19937 random(7);
++  std::vector<unsigned char> costs(nx * ny, 0);
++  for (int y = 0; y < ny; ++y) {
++    for (int x = 0; x < nx; ++x) {
++      const bool wall = (x == 70 && y > 25) || (x == 130 && y < 95);
++      const unsigned int seen = 1 + (x / 25 + y / 25) % 4;  // From 1 to 4 of 5 cells
++      costs[y * nx + x] = wall ? lethal : (random() % 5 < seen ? 0 : unknown);
++    }
++  }
++  int reachable = 0;
++  for (int i = 0; i < 300; ++i) {
++    int from[2] = {0, 0};
++    int to[2] = {0, 0};
++    for (int * cell : {from, to}) {
++      do {
++        cell[0] = 3 + random() % (nx - 6);
++        cell[1] = 3 + random() % (ny - 6);
++      } while (costs[cell[1] * nx + cell[0]] == lethal);
++    }
++    nav2_navfn_planner::NavFn planner(nx, ny);
++    planner.setCostmap(costs.data(), true, true);
++    planner.setGoal(from);
++    planner.setStart(to);
++    const auto cancel = []() {return false;};
++    if (GetParam()) {
++      planner.calcNavFnAstar(cancel);
++    } else {
++      planner.calcNavFnDijkstra(cancel, true);
++    }
++    if (planner.potarr[to[1] * nx + to[0]] >= POT_HIGH) {
++      continue;
++    }
++    ++reachable;
++    const int length = planner.calcPath(4 * std::max(nx, ny));
++    ASSERT_GT(length, 0) << "No path from " << from[0] << ", " << from[1] << " to " <<
++      to[0] << ", " << to[1];
++    const float * x = planner.getPathX();
++    const float * y = planner.getPathY();
++    EXPECT_NEAR(x[0], to[0], 1);
++    EXPECT_NEAR(y[0], to[1], 1);
++    EXPECT_EQ(x[length - 1], from[0]);
++    EXPECT_EQ(y[length - 1], from[1]);
++    for (int k = 0; k < length; ++k) {
++      const int cell = static_cast<int>(std::round(y[k])) * nx + static_cast<int>(std::round(x[k]));
++      ASSERT_NE(costs[cell], lethal);
++      if (k) {
++        ASSERT_LT(std::hypot(x[k] - x[k - 1], y[k] - y[k - 1]), 3.0);
++      }
++    }
++  }
++  EXPECT_GT(reachable, 250);
++}
++
++INSTANTIATE_TEST_SUITE_P(Algorithms, UnknownCells, ::testing::Bool());

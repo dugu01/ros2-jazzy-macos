@@ -11,9 +11,14 @@ def world(path):
     tree = ET.parse(Path(__file__).with_name('lab.sdf'))
     root = tree.find('world')
     physics = root.find('physics')
-    ET.SubElement(ET.SubElement(physics, 'dart'), 'collision_detector').text = 'bullet'
+    # With Bullet the wheels sometimes hop on the floor and single rays end metres off.
+    ET.SubElement(ET.SubElement(physics, 'dart'), 'collision_detector').text = 'ode'
     ET.SubElement(root, 'plugin', name='gz::sim::systems::CpuLidar',
                   filename='gz-sim-cpu-lidar-system')
+    # ODE puts the contact of a wide wheel at its inner edge, so that turns end 13% too far. A
+    # thin disc touches the floor in the middle of the wheel.
+    for wheel in root.iterfind("model[@name='scout']/link/collision/geometry/cylinder/length"):
+        wheel.text = '0.002'
     base = root.find("model[@name='scout']/link[@name='base_link']")
     # base_link is 6 cm behind the axle. Put the laser at x=0 in model coordinates.
     base.append(ET.fromstring(f"""

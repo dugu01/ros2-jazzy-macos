@@ -1,0 +1,44 @@
+{
+  "mode": "map",
+  "middleware": "rmw_fastrtps_cpp",
+  "ok": true,
+  "problems": [],
+  "quality": {
+    "occupied": 6848,
+    "correct": 1.0,
+    "mean_error_m": 0.020836182057820105,
+    "worst_error_m": 0.07813645352823452,
+    "wall_coverage": 0.952023988005997
+  },
+  "saved_map": {
+    "width": 481,
+    "height": 281,
+    "resolution": 0.05000000074505806,
+    "origin": [
+      -1.996870828272159,
+      -7.023944979406081,
+      0.0
+    ],
+    "occupied": 6848,
+    "free": 119736,
+    "unknown": 8577,
+    "detour": false
+  },
+  "loop_closing": true,
+  "pose_graph_mb": {
+    "posegraph": 18.734071731567383,
+    "data": 7.7174072265625
+  },
+  "legs": 21,
+  "failed_legs": [],
+  "length_m": 150.80842896783676,
+  "sim_s": 492.7600000000003,
+  "worst_goal_error_m": 0.1956941922711508,
+  "worst_localization_m": 0.14664201501660099,
+  "mean_localization_m": 0.04234222394323157,
+  "least_wall_margin_m": 0.2524826618936849,
+  "least_people_margin_m": null,
+  "recoveries": 0,
+  "slow_control_cycles": 0,
+  "odometry_drift_m": 0.7609277572311108
+}

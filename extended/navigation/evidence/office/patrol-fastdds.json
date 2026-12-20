@@ -1,0 +1,32 @@
+{
+  "mode": "patrol",
+  "middleware": "rmw_fastrtps_cpp",
+  "ok": true,
+  "problems": [],
+  "minutes": 61.22221666666667,
+  "seed": 2,
+  "real_time_factor": 0.9999655714973905,
+  "footprint_growth_mb": {
+    "gazebo": 0.140625,
+    "bridge": -0.5,
+    "model": 0.0,
+    "map_server": 0.0,
+    "amcl": 0.0,
+    "planner_server": 0.59375,
+    "controller_server": 0.359375,
+    "behavior_server": 0.0,
+    "bt_navigator": 0.15625
+  },
+  "legs": 71,
+  "failed_legs": [],
+  "length_m": 1051.7865445840619,
+  "sim_s": 3587.8600000000006,
+  "worst_goal_error_m": 0.20575648526197504,
+  "worst_localization_m": 0.1809337618804745,
+  "mean_localization_m": 0.05737889873278231,
+  "least_wall_margin_m": 0.08406509426075703,
+  "least_people_margin_m": 0.07480427889405589,
+  "recoveries": 2,
+  "slow_control_cycles": 16,
+  "odometry_drift_m": 1.422274075612155
+}

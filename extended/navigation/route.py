@@ -99,6 +99,7 @@ class Scout:
         self.mapping = False
         self.params = HERE / 'scout.yaml'
         self.goal_frame = 'odom'
+        self.target = GOAL
         self.mover = None
         self.recover = False
         self.recoveries = 0
@@ -184,7 +185,7 @@ class Scout:
                 if self.actual:
                     x, y, yaw, _ = self.actual[-1]
                     print(f't={self.clock:.1f}s   x={x:.3f}   y={y:.3f}   yaw={yaw:.2f}   '
-                          f'goal distance={distance(self.actual[-1], GOAL):.3f} m   '
+                          f'goal distance={distance(self.actual[-1], self.target):.3f} m   '
                           f'scans={self.scans}   obstacle cells={self.obstacles}')
                 else:
                     print('Waiting for Gazebo odometry')
@@ -214,25 +215,7 @@ class Scout:
             self.mover.add(world)
         if self.gui:
             live.decorate(world, GOAL)
-        self.start('gazebo', 'gz', 'sim', '-s', '-r', '--physics-engine',
-                   'gz-physics-dartsim-plugin', world)
-        if self.gui:
-            print('Launching the live Gazebo window. Orange is A, green is B.')
-            self.children['gui'] = self.stack.enter_context(live.window(self.log))
-        self.start('bridge', LIB / 'ros_gz_bridge/parameter_bridge',
-                   '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
-                   '/scout/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
-                   '/scout/ground_truth@nav_msgs/msg/Odometry[gz.msgs.Odometry',
-                   '/scout/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
-                   '/scout/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
-                   '/scout/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model')
-        urdf = (EXT / 'workflow/scout.urdf').read_text()
-        self.start('model', EXT.parent / 'install/lib/robot_state_publisher/robot_state_publisher',
-                   '--ros-args', '-p', 'robot_description:=' + urdf, '-r',
-                   'joint_states:=/scout/joint_states', '-p', 'use_sim_time:=true')
-        self.wait(lambda: self.clock > 0 and self.actual and self.wheel and self.scans > 4 and
-                  self.frames.buffer.can_transform('odom', 'scout_laser', rclpy.time.Time()),
-                  50, 'Checking simulated clock, wheel odometry, ground truth, TF and live lidar')
+        self.start_simulator(world)
         if self.room and len(self.last_scan.ranges) != 361:
             raise ValueError('Expected a 360 degree room scan')
         front = self.last_scan.ranges[180] if self.room else lidar.sample(self.last_scan)[0]
@@ -253,6 +236,28 @@ class Scout:
             self.wait(self.mover.ready, 10, 'Checking the box position in Gazebo')
         print(f'Point A verified. Wall at {front:.3f} m')
 
+    def start_simulator(self, world):
+        """Start Gazebo, the bridge and the robot model, then wait for live data."""
+        self.start('gazebo', 'gz', 'sim', '-s', '-r', '--physics-engine',
+                   'gz-physics-dartsim-plugin', world)
+        if self.gui:
+            print('Launching the live Gazebo window. Orange is A, green is B.')
+            self.children['gui'] = self.stack.enter_context(live.window(self.log))
+        self.start('bridge', LIB / 'ros_gz_bridge/parameter_bridge',
+                   '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
+                   '/scout/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
+                   '/scout/ground_truth@nav_msgs/msg/Odometry[gz.msgs.Odometry',
+                   '/scout/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
+                   '/scout/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
+                   '/scout/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model')
+        urdf = (EXT / 'workflow/scout.urdf').read_text()
+        self.start('model', EXT.parent / 'install/lib/robot_state_publisher/robot_state_publisher',
+                   '--ros-args', '-p', 'robot_description:=' + urdf, '-r',
+                   'joint_states:=/scout/joint_states', '-p', 'use_sim_time:=true')
+        self.wait(lambda: self.clock > 0 and self.actual and self.wheel and self.scans > 4 and
+                  self.frames.buffer.can_transform('odom', 'scout_laser', rclpy.time.Time()),
+                  50, 'Checking simulated clock, wheel odometry, ground truth, TF and live lidar')
+
     def transition(self, name, change):
         service = self.node.create_client(ChangeState, '/' + name + '/change_state')
         try:
@@ -267,7 +272,7 @@ class Scout:
         finally:
             self.node.destroy_client(service)
 
-    def start_mapping(self):
+    def start_mapping(self, args=None):
         self.mapping = True
 
         def on_map(msg):
@@ -276,20 +281,14 @@ class Scout:
                 self.maps[stamp(msg.header.stamp)] = msg.data.count(100)
 
         self.node.create_subscription(OccupancyGrid, '/map', on_map, 5)
-        self.start('slam_toolbox', *mapper_args())
+        self.start('slam_toolbox', *(args or mapper_args()))
         self.transition('slam_toolbox', Transition.TRANSITION_CONFIGURE)
         self.transition('slam_toolbox', Transition.TRANSITION_ACTIVATE)
         self.wait(lambda: self.maps and self.frames.buffer.can_transform(
             'map', 'odom', rclpy.time.Time()), 20, 'Waiting for a live occupancy grid and map TF')
 
-    def launch_nav(self, cancel):
-        client = self.client
-        tree = HERE / 'scout.xml'
-        recovery = []
-        if self.mover:
-            tree = RECOVERY_TREE
-            self.params = moving.recovery_params(Path(self.params), self.log / 'recovery.yaml')
-            recovery = [('nav2_behaviors', 'behavior_server', ['-r', 'cmd_vel:=/scout/cmd_vel'])]
+    def start_servers(self, tree, recovery=()):
+        """Start and activate the Nav2 servers with the current parameters."""
         for pkg, name, extra in [
                 ('nav2_planner', 'planner_server', []),
                 ('nav2_controller', 'controller_server', ['-r', 'cmd_vel:=/scout/cmd_vel']),
@@ -301,7 +300,16 @@ class Scout:
             self.transition(name, Transition.TRANSITION_CONFIGURE)
             self.transition(name, Transition.TRANSITION_ACTIVATE)
         self.wait(lambda: self.obstacles > 0, 15, 'Checking live lidar obstacles on global costmap')
-        self.wait(client.server_is_ready, 12, 'Waiting for NavigateToPose')
+        self.wait(self.client.server_is_ready, 12, 'Waiting for NavigateToPose')
+
+    def launch_nav(self, cancel):
+        tree = HERE / 'scout.xml'
+        recovery = []
+        if self.mover:
+            tree = RECOVERY_TREE
+            self.params = moving.recovery_params(Path(self.params), self.log / 'recovery.yaml')
+            recovery = [('nav2_behaviors', 'behavior_server', ['-r', 'cmd_vel:=/scout/cmd_vel'])]
+        self.start_servers(tree, recovery)
         if self.gui:
             self.wait(lambda: (self.log / 'gui-ready').exists(), 40, 'Waiting for Gazebo GUI')
             live.capture(self, 'start')
@@ -326,7 +334,7 @@ class Scout:
         self.start_index = len(self.actual) - 1
         self.initial_scans = self.scans
         self.initial_maps = set(self.maps)
-        future = client.send_goal_async(req, feedback_callback=self.on_feedback)
+        future = self.client.send_goal_async(req, feedback_callback=self.on_feedback)
         self.wait(future.done, 10, f'Sending point B ({x:.2f}, {y:.2f}) to Nav2')
         handle = future.result()
         if self.blocked:

@@ -1,0 +1,73 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -195,6 +195,11 @@
+ #  ament_add_gtest(lifelong_metrics_test test/lifelong_metrics_test.cpp)
+ #  target_link_libraries(lifelong_metrics_test lifelong_slam_toolbox)
+ #endif()
++if(BUILD_TESTING)
++  add_executable(test_constraint_key test/test_constraint_key.cpp)
++  target_link_libraries(test_constraint_key ceres_solver_plugin)
++  add_test(NAME test_constraint_key COMMAND test_constraint_key)
++endif()
+ 
+ rclcpp_components_register_nodes(async_slam_toolbox "slam_toolbox::AsynchronousSlamToolbox")
+ rclcpp_components_register_nodes(sync_slam_toolbox "slam_toolbox::SynchronousSlamToolbox")
+--- a/lib/karto_sdk/src/Mapper.cpp
++++ b/lib/karto_sdk/src/Mapper.cpp
+@@ -2006,6 +2006,11 @@
+     }
+   }
+ 
++  // The chain at the end of the list has to be long "enough" too
++  if (chain.size() < m_pMapper->m_pLoopMatchMinimumChainSize->GetValue()) {
++    chain.clear();
++  }
++
+   return chain;
+ }
+ 
+--- a/solvers/ceres_utils.h
++++ b/solvers/ceres_utils.h
+@@ -9,6 +9,7 @@
+ #include <ceres/ceres.h>
+ #include <ceres/autodiff_manifold.h>
+ #include <cmath>
++#include <cstdint>
+ #include <utility>
+ 
+ /*****************************************************************************/
+@@ -16,7 +17,10 @@
+ /*****************************************************************************/
+ inline std::size_t GetHash(const int & x, const int & y)
+ {
+-  return (std::hash<double>()(x) ^ (std::hash<double>()(y) << 1)) >> 1;
++  // One key per pair. std::hash<double> returns the plain bits with libc++, so that combining two
++  // of them gave the same key to many pairs.
++  return static_cast<std::size_t>(
++    (static_cast<uint64_t>(static_cast<uint32_t>(x)) << 32) | static_cast<uint32_t>(y));
+ }
+ 
+ /*****************************************************************************/
+--- a/test/test_constraint_key.cpp
++++ b/test/test_constraint_key.cpp
+@@ -0,0 +1,20 @@
++// Copyright (c) 2026, The apple-ros contributors
++
++#include <cstdio>
++#include <unordered_set>
++
++#include "../solvers/ceres_utils.h"
++
++// The solver looks up the constraint between two nodes by this key, so every pair needs its own.
++int main()
++{
++  std::unordered_set<std::size_t> keys;
++  const int nodes = 500;
++  for (int i = 0; i < nodes; ++i) {
++    for (int j = 0; j < nodes; ++j) {
++      keys.insert(GetHash(i, j));
++    }
++  }
++  std::printf("%zu keys for %d pairs\n", keys.size(), nodes * nodes);
++  return keys.size() == nodes * nodes ? 0 : 1;
++}

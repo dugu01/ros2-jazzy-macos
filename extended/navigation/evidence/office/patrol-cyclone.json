@@ -1,0 +1,32 @@
+{
+  "mode": "patrol",
+  "middleware": "rmw_cyclonedds_cpp",
+  "ok": true,
+  "problems": [],
+  "minutes": 60.115183333333334,
+  "seed": 3,
+  "real_time_factor": 0.9997675186693333,
+  "footprint_growth_mb": {
+    "gazebo": 0.03125,
+    "bridge": 0.796875,
+    "model": -0.171875,
+    "map_server": -1.3125,
+    "amcl": -1.5625,
+    "planner_server": 1.796875,
+    "controller_server": 1.9375,
+    "behavior_server": 1.375,
+    "bt_navigator": 1.171875
+  },
+  "legs": 73,
+  "failed_legs": [],
+  "length_m": 1038.7676398548538,
+  "sim_s": 3519.12,
+  "worst_goal_error_m": 0.18588373832230712,
+  "worst_localization_m": 0.1411838679369562,
+  "mean_localization_m": 0.053868823802712254,
+  "least_wall_margin_m": 0.10814782195041928,
+  "least_people_margin_m": 0.08596452433462781,
+  "recoveries": 11,
+  "slow_control_cycles": 1,
+  "odometry_drift_m": 1.739599796836766
+}
