@@ -1,0 +1,41 @@
+--- a/PCLConfig.cmake.in
++++ b/PCLConfig.cmake.in
+@@ -105,6 +105,19 @@
+ 
+   find_package(Boost 1.71.0 ${QUIET_} COMPONENTS @PCLCONFIG_AVAILABLE_BOOST_MODULES@ CONFIG)
+ 
++  if(APPLE)
++    # Boost iostreams links these by name only, but the linker does not search the folder of Boost
++    foreach(_library zstd lzma)
++      if(NOT TARGET ${_library})
++        find_library(PCL_${_library}_LIBRARY NAMES ${_library})
++        if(PCL_${_library}_LIBRARY)
++          add_library(${_library} INTERFACE IMPORTED)
++          set_target_properties(${_library} PROPERTIES INTERFACE_LINK_LIBRARIES "${PCL_${_library}_LIBRARY}")
++        endif()
++      endif()
++    endforeach()
++  endif()
++
+   set(BOOST_FOUND ${Boost_FOUND})
+   set(BOOST_INCLUDE_DIRS "${Boost_INCLUDE_DIR}")
+   set(BOOST_LIBRARY_DIRS "${Boost_LIBRARY_DIRS}")
+--- a/cmake/pcl_find_boost.cmake
++++ b/cmake/pcl_find_boost.cmake
+@@ -31,3 +31,16 @@
+ if(Boost_FOUND)
+   set(BOOST_FOUND TRUE)
+ endif()
++
++if(APPLE)
++  # Boost iostreams links these by name only, but the linker does not search the folder of Boost
++  foreach(_library zstd lzma)
++    if(NOT TARGET ${_library})
++      find_library(PCL_${_library}_LIBRARY NAMES ${_library})
++      if(PCL_${_library}_LIBRARY)
++        add_library(${_library} INTERFACE IMPORTED GLOBAL)
++        set_target_properties(${_library} PROPERTIES INTERFACE_LINK_LIBRARIES "${PCL_${_library}_LIBRARY}")
++      endif()
++    endif()
++  endforeach()
++endif()

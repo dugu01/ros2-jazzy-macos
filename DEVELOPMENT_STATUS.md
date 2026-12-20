@@ -318,3 +318,20 @@ The rclcpp fix keeps the rcl context until the node handle is gone. A new test i
 A Panda arm in Gazebo went around a pillar four times on each middleware without contact and ended within 0.005 rad of each goal. The same move without planning hit the pillar. This also uncovered a crash of gz_ros2_control with mimic joints, fixed. The upstream demo with RViz ran once, and OMPL, Pilz, CHOMP and STOMP each returned a plan.
 
 Not tested: a live 3D sensor, physical arms, the Setup Assistant by hand.
+
+## 2026-12-20 Point clouds, serial ports and joysticks
+
+PCL 1.15.1, perception_pcl, pointcloud_to_laserscan, transport_drivers, joystick_drivers and teleop_twist_joy are built in the overlay. Details, patches and limits are in [extended/devices](extended/devices/README.md).
+
+All package tests pass. Failures were repeated after their fixes, not the full set.
+
+| Failures | Cause |
+| --- | --- |
+| joy, crash at the end | SDL was closed in another thread than the one that started it |
+| io_context and pcl_conversions, build of the tests | Headers of a second GoogleTest in the library folder |
+| pcl_ros, cppcheck | It cannot read the version macro of PCL |
+| PCL, linking | Boost iostreams names zstd and lzma without their folder |
+
+The check with both middlewares passes: 103,719 points through crop, transform, voxel filter, laser scan and file, 20,000 bytes through the serial bridge and a lost port. The first two runs failed because of the check itself. It sent clouds with padded rows, which pcl_ros rejects on every system, and closed a pseudo terminal while another thread was reading it, which never returns on macOS.
+
+Not tested: physical lidars, serial adapters, joysticks and 3D mice. PCL's own unit tests were not built.

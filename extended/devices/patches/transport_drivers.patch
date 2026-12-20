@@ -1,0 +1,397 @@
+--- a/asio_cmake_module/cmake/Modules/FindASIO.cmake
++++ b/asio_cmake_module/cmake/Modules/FindASIO.cmake
+@@ -20,3 +20,16 @@
+ mark_as_advanced(ASIO_INCLUDE_DIRS)
+ list(APPEND ASIO_DEFINITIONS ASIO_STANDALONE)
+ mark_as_advanced(ASIO_DEFINITIONS)
++
++if(APPLE AND ASIO_FOUND)
++  # Package managers for macOS keep the headers of all libraries in one folder, so the one with
++  # asio.hpp can hold another GoogleTest. Tests link the GoogleTest of ROS and need its headers
++  # first. Clang ignores -I for a folder that is also given with -isystem, hence SYSTEM for both.
++  include_directories(SYSTEM ${ASIO_INCLUDE_DIRS})
++  foreach(_vendor gtest_vendor gmock_vendor)
++    find_package(${_vendor} QUIET)
++    if(${_vendor}_FOUND)
++      include_directories(BEFORE SYSTEM "${${_vendor}_DIR}/../../../src/${_vendor}/include")
++    endif()
++  endforeach()
++endif()
+--- a/serial_driver/CMakeLists.txt
++++ b/serial_driver/CMakeLists.txt
+@@ -58,6 +58,7 @@
+   set(TEST_FILES
+     test/test_serial_driver.cpp
+     test/test_serial_port.cpp
++    test/test_serial_pty.cpp
+   )
+ 
+   foreach(file ${TEST_FILES})
+--- a/serial_driver/include/serial_driver/serial_port.hpp
++++ b/serial_driver/include/serial_driver/serial_port.hpp
+@@ -17,6 +17,9 @@
+ #define SERIAL_DRIVER__SERIAL_PORT_HPP_
+ 
+ #include <array>
++#include <deque>
++#include <memory>
++#include <mutex>
+ #include <string>
+ #include <vector>
+ 
+@@ -207,7 +210,7 @@
+   /// \returns The number of bytes read
+   size_t receive(std::vector<uint8_t> & buff);
+ 
+-  /// \brief Non-blocking send operation
++  /// \brief Non-blocking send operation. Copies the data and sends calls in order
+   /// \param[in] buff A buffer containing the data to send
+   void async_send(const std::vector<uint8_t> & buff);
+ 
+@@ -221,6 +224,10 @@
+   bool send_break();
+ 
+ private:
++  void set_baud_rate();
++
++  void async_send_next();
++
+   void async_send_handler(
+     const asio::error_code & error,
+     size_t bytes_transferred);
+@@ -234,6 +241,14 @@
+   asio::serial_port m_serial_port;
+   SerialPortConfig m_port_config;
+   Functor m_func;
++  // Data that is not written yet. Shared, since the
++  // handler of a cancelled write can outlive the port.
++  struct SendQueue
++  {
++    std::mutex mutex;
++    std::deque<std::vector<uint8_t>> data;
++  };
++  std::shared_ptr<SendQueue> m_send_queue{std::make_shared<SendQueue>()};
+   static constexpr size_t m_recv_buffer_size{2048};
+   std::vector<uint8_t> m_recv_buffer;
+ };
+--- a/serial_driver/src/serial_port.cpp
++++ b/serial_driver/src/serial_port.cpp
+@@ -15,6 +15,12 @@
+ 
+ #include "serial_driver/serial_port.hpp"
+ 
++#ifdef __APPLE__
++#include <sys/ioctl.h>
++#include <termios.h>
++#include <IOKit/serial/ioss.h>
++#endif
++
+ #include <string>
+ #include <utility>
+ #include <vector>
+@@ -55,10 +61,32 @@
+ 
+ void SerialPort::async_send(const std::vector<uint8_t> & buff)
+ {
+-  m_serial_port.async_write_some(
+-    asio::buffer(buff),
+-    [this](std::error_code error, size_t bytes_transferred)
++  std::lock_guard<std::mutex> lock(m_send_queue->mutex);
++  m_send_queue->data.push_back(buff);
++  if (m_send_queue->data.size() == 1) {
++    async_send_next();
++  }
++}
++
++// Call with the queue locked. The first entry stays in the queue until it is written.
++void SerialPort::async_send_next()
++{
++  asio::async_write(
++    m_serial_port,
++    asio::buffer(m_send_queue->data.front()),
++    [this, queue = m_send_queue](std::error_code error, size_t bytes_transferred)
+     {
++      {
++        std::lock_guard<std::mutex> lock(queue->mutex);
++        if (error) {
++          queue->data.clear();
++        } else {
++          queue->data.pop_front();
++          if (!queue->data.empty()) {
++            async_send_next();
++          }
++        }
++      }
+       async_send_handler(error, bytes_transferred);
+     });
+ }
+@@ -125,17 +153,52 @@
+   return m_port_config;
+ }
+ 
++void SerialPort::set_baud_rate()
++{
++#ifdef __APPLE__
++  asio::error_code error;
++  m_serial_port.set_option(spb::baud_rate(m_port_config.get_baud_rate_asio()), error);
++  if (!error) {
++    return;
++  }
++  // termios.h has no constants above 230400. Serial drivers take other rates through this request.
++  speed_t speed = m_port_config.get_baud_rate();
++  const int fd = m_serial_port.native_handle();
++  if (::ioctl(fd, IOSSIOSPEED, &speed) == 0) {
++    return;
++  }
++  // A pseudo terminal does not know the request, but stores any rate.
++  termios options;
++  if (errno != ENOTTY || ::tcgetattr(fd, &options) != 0 || ::cfsetspeed(&options, speed) != 0 ||
++    ::tcsetattr(fd, TCSANOW, &options) != 0)
++  {
++    asio::detail::throw_error(
++      asio::error_code(errno, asio::error::get_system_category()), "set_baud_rate");
++  }
++#else
++  m_serial_port.set_option(spb::baud_rate(m_port_config.get_baud_rate_asio()));
++#endif
++}
++
+ void SerialPort::open()
+ {
+   m_serial_port.open(m_device_name);
+-  m_serial_port.set_option(spb::baud_rate(m_port_config.get_baud_rate_asio()));
+   m_serial_port.set_option(spb::flow_control(m_port_config.get_flow_control_asio()));
+   m_serial_port.set_option(spb::parity(m_port_config.get_parity_asio()));
+   m_serial_port.set_option(spb::stop_bits(m_port_config.get_stop_bits_asio()));
++  // Last, because the other options would reset a rate that termios does not know.
++  set_baud_rate();
+ }
+ 
+ void SerialPort::close()
+ {
++  {
++    // Keep the entry that is being written until its handler runs
++    std::lock_guard<std::mutex> lock(m_send_queue->mutex);
++    if (m_send_queue->data.size() > 1) {
++      m_send_queue->data.resize(1);
++    }
++  }
+   asio::error_code error;
+   m_serial_port.close(error);
+   if (error) {
+--- a/serial_driver/test/test_serial_pty.cpp
++++ b/serial_driver/test/test_serial_pty.cpp
+@@ -0,0 +1,149 @@
++// Copyright 2026 The apple-ros contributors
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++// Uses a pseudo terminal in place of a serial device.
++
++#include <gtest/gtest.h>
++
++#include <fcntl.h>
++#include <poll.h>
++#include <stdlib.h>
++#include <termios.h>
++#include <unistd.h>
++
++#include <chrono>
++#include <future>
++#include <string>
++#include <thread>
++#include <vector>
++
++#include "serial_driver/serial_port.hpp"
++
++using drivers::serial_driver::FlowControl;
++using drivers::serial_driver::Parity;
++using drivers::serial_driver::SerialPort;
++using drivers::serial_driver::SerialPortConfig;
++using drivers::serial_driver::StopBits;
++
++class SerialPtyTest : public ::testing::Test
++{
++protected:
++  void SetUp() override
++  {
++    device_ = ::posix_openpt(O_RDWR | O_NOCTTY);
++    ASSERT_GE(device_, 0);
++    ASSERT_EQ(::grantpt(device_), 0);
++    ASSERT_EQ(::unlockpt(device_), 0);
++    name_ = ::ptsname(device_);
++  }
++
++  void TearDown() override
++  {
++    ::close(device_);
++  }
++
++  SerialPortConfig config(uint32_t baud)
++  {
++    return SerialPortConfig(baud, FlowControl::NONE, Parity::NONE, StopBits::ONE);
++  }
++
++  std::vector<uint8_t> read_device(size_t size)
++  {
++    std::vector<uint8_t> result;
++    std::vector<uint8_t> part(1000);
++    pollfd request{device_, POLLIN, 0};
++    while (result.size() < size && ::poll(&request, 1, 3000) == 1) {
++      const auto count = ::read(device_, part.data(), part.size());
++      if (count <= 0) {
++        break;
++      }
++      result.insert(result.end(), part.begin(), part.begin() + count);
++    }
++    return result;
++  }
++
++  int device_{-1};
++  std::string name_;
++};
++
++TEST_F(SerialPtyTest, BaudRates)
++{
++  IoContext ctx(1);
++  for (uint32_t baud : {9600, 115200, 230400, 460800, 921600, 1000000, 2000000}) {
++    SerialPort port(ctx, name_, config(baud));
++    ASSERT_NO_THROW(port.open()) << baud;
++#ifdef __APPLE__
++    termios options;
++    ASSERT_EQ(::tcgetattr(device_, &options), 0);
++    EXPECT_EQ(::cfgetospeed(&options), baud);
++#endif
++  }
++}
++
++TEST_F(SerialPtyTest, ReceivesEveryByteValue)
++{
++  IoContext ctx(1);
++  SerialPort port(ctx, name_, config(921600));
++  port.open();
++
++  std::vector<uint8_t> sent(256);
++  for (size_t i = 0; i < sent.size(); ++i) {
++    sent[i] = static_cast<uint8_t>(i);
++  }
++  std::vector<uint8_t> received;
++  std::promise<void> done;
++  port.async_receive(
++    [&](std::vector<uint8_t> & data, const size_t & size) {
++      received.insert(received.end(), data.begin(), data.begin() + size);
++      if (received.size() == sent.size()) {
++        done.set_value();
++      }
++    });
++  ASSERT_EQ(::write(device_, sent.data(), sent.size()), static_cast<ssize_t>(sent.size()));
++  ASSERT_EQ(done.get_future().wait_for(std::chrono::seconds(3)), std::future_status::ready);
++  EXPECT_EQ(received, sent);
++  ctx.waitForExit();
++}
++
++// More data than the terminal buffers, from buffers that are gone before the data is written
++TEST_F(SerialPtyTest, AsyncSendKeepsDataAndOrder)
++{
++  IoContext ctx(2);
++  SerialPort port(ctx, name_, config(115200));
++  port.open();
++
++  std::vector<uint8_t> expected;
++  for (uint8_t i = 0; i < 100; ++i) {
++    std::vector<uint8_t> part(997, i);
++    expected.insert(expected.end(), part.begin(), part.end());
++    port.async_send(part);
++  }
++  std::this_thread::sleep_for(std::chrono::milliseconds(100));
++  EXPECT_EQ(read_device(expected.size()), expected);
++  ctx.waitForExit();
++}
++
++TEST_F(SerialPtyTest, CloseWithUnsentData)
++{
++  IoContext ctx(2);
++  {
++    SerialPort port(ctx, name_, config(115200));
++    port.open();
++    for (int i = 0; i < 10; ++i) {
++      port.async_send(std::vector<uint8_t>(10000, 1));
++    }
++  }
++  std::this_thread::sleep_for(std::chrono::milliseconds(50));
++  ctx.waitForExit();
++}
+--- a/udp_driver/src/udp_bridge_node.cpp
++++ b/udp_driver/src/udp_bridge_node.cpp
+@@ -15,6 +15,7 @@
+ #include "udp_driver/udp_receiver_node.hpp"
+ #include "udp_driver/udp_sender_node.hpp"
+ 
++#include <exception>
+ #include <memory>
+ 
+ #include <rclcpp/rclcpp.hpp>
+@@ -30,7 +31,7 @@
+ 
+ /// \brief The purpose of this node is to provide both UDP sending
+ ///        and receiving capability using a shared IoContext.
+-int main(int argc, char ** argv)
++static void run(int argc, char ** argv)
+ {
+   // Force flush of the stdout buffer
+   setvbuf(stdout, NULL, _IONBF, BUFSIZ);
+@@ -74,6 +75,15 @@
+   }
+ 
+   rclcpp::shutdown();
++}
+ 
++int main(int argc, char ** argv)
++{
++  try {
++    run(argc, argv);
++  } catch (const std::exception & error) {
++    RCLCPP_ERROR(rclcpp::get_logger("udp_bridge_node"), "%s", error.what());
++    return 1;
++  }
+   return 0;
+ }
+--- a/udp_driver/src/udp_socket.cpp
++++ b/udp_driver/src/udp_socket.cpp
+@@ -171,6 +171,10 @@
+ {
+   m_udp_socket.open(udp::v4());
+   m_udp_socket.set_option(udp::socket::reuse_address(true));
++#ifdef __APPLE__
++  // The send buffer also limits the datagram size and is 9216 bytes by default
++  m_udp_socket.set_option(udp::socket::send_buffer_size(65535));
++#endif
+ }
+ 
+ void UdpSocket::close()
+--- a/udp_driver/test/test_udp_socket.cpp
++++ b/udp_driver/test/test_udp_socket.cpp
+@@ -38,3 +38,13 @@
+   socket.close();
+   EXPECT_EQ(socket.isOpen(), false);
+ }
++
++TEST(UdpSocketTest, LargeDatagramTest)
++{
++  IoContext ctx;
++  UdpSocket sender(ctx, ip, port);
++  sender.open();
++
++  std::vector<uint8_t> data(60000, 1);
++  EXPECT_EQ(sender.send(data), data.size());
++}

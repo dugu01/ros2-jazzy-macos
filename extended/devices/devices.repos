@@ -1,0 +1,14 @@
+# Additions to jazzy.repos. The ROS packages are the released Jazzy versions.
+repositories:
+  pcl:
+    type: git
+    url: https://github.com/PointCloudLibrary/pcl.git
+    version: 3346843ea6b97697a1577293aa9cdf236b5c7ffb
+  pointcloud_to_laserscan:
+    type: git
+    url: https://github.com/ros-perception/pointcloud_to_laserscan.git
+    version: d71ed2ea7405249bc5f0b2e15b89434e3291b1ce
+  teleop_twist_joy:
+    type: git
+    url: https://github.com/ros2/teleop_twist_joy.git
+    version: 556a07100ee745f68619de84a95d3c84a4892ab9

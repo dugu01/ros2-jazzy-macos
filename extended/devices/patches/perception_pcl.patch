@@ -1,0 +1,67 @@
+--- a/pcl_conversions/CMakeLists.txt
++++ b/pcl_conversions/CMakeLists.txt
+@@ -40,6 +40,18 @@
+ # Add gtest based cpp test target
+ if(BUILD_TESTING)
+   find_package(ament_cmake_gtest REQUIRED)
++  if(APPLE)
++    # Package managers for macOS keep the headers of all libraries in one folder, so the one of PCL's
++    # dependencies can hold another GoogleTest. The test links the GoogleTest of ROS. Clang ignores
++    # -I for a folder that is also given with -isystem, hence SYSTEM for both.
++    include_directories(SYSTEM ${PCL_INCLUDE_DIRS})
++    foreach(_vendor gtest_vendor gmock_vendor)
++      find_package(${_vendor} QUIET)
++      if(${_vendor}_FOUND)
++        include_directories(BEFORE SYSTEM "${${_vendor}_DIR}/../../../src/${_vendor}/include")
++      endif()
++    endforeach()
++  endif()
+ 
+   ament_add_gtest(${PROJECT_NAME}-test test/test_pcl_conversions.cpp)
+   ament_target_dependencies(${PROJECT_NAME}-test
+--- a/pcl_ros/include/pcl_ros/point_cloud.hpp
++++ b/pcl_ros/include/pcl_ros/point_cloud.hpp
+@@ -44,17 +44,17 @@
+ 
+ #include <pcl/point_cloud.h>
+ #include <pcl/pcl_config.h>  // for PCL_VERSION_COMPARE
+-#if PCL_VERSION_COMPARE(>=, 1, 11, 0)
++#if PCL_VERSION >= 101100
+ #include <pcl/type_traits.h>
+ #else
+ #include <pcl/point_traits.h>
+-#endif  // PCL_VERSION_COMPARE(>=, 1, 11, 0)
++#endif  // PCL_VERSION >= 101100
+ #include <pcl/for_each_type.h>
+ #include <pcl/conversions.h>
+ #if ROS_POINTER_COMPATIBILITY_IMPLEMENTED
+-#if PCL_VERSION_COMPARE(>=, 1, 11, 0)
++#if PCL_VERSION >= 101100
+ #include <pcl/memory.h>
+-#elif PCL_VERSION_COMPARE(>=, 1, 10, 0)
++#elif PCL_VERSION >= 101000
+ #include <pcl/make_shared.h>
+ #endif
+ #endif
+@@ -368,7 +368,7 @@
+ namespace detail
+ {
+ #if ROS_POINTER_COMPATIBILITY_IMPLEMENTED
+-#if PCL_VERSION_COMPARE(>=, 1, 10, 0)
++#if PCL_VERSION >= 101000
+ template<class T>
+ constexpr static bool pcl_uses_boost = std::is_same<boost::shared_ptr<T>,
+     pcl::shared_ptr<T>>::value;
+--- a/pcl_ros/src/pcl_ros/surface/moving_least_squares.cpp
++++ b/pcl_ros/src/pcl_ros/surface/moving_least_squares.cpp
+@@ -244,7 +244,7 @@
+     NODELET_DEBUG(
+       "[config_callback] Setting the use_polynomial_fit flag to: %d.",
+       use_polynomial_fit_);
+-#if PCL_VERSION_COMPARE(<, 1, 9, 0)
++#if PCL_VERSION < 10900
+     impl_.setPolynomialFit(use_polynomial_fit_);
+ #else
+     if (use_polynomial_fit_) {
+Binary files a/pcl_ros/tests/filters/__pycache__/test_filter_component.cpython-311-pytest-8.4.2.pyc and b/pcl_ros/tests/filters/__pycache__/test_filter_component.cpython-311-pytest-8.4.2.pyc differ
+Binary files a/pcl_ros/tests/filters/__pycache__/test_filter_executable.cpython-311-pytest-8.4.2.pyc and b/pcl_ros/tests/filters/__pycache__/test_filter_executable.cpython-311-pytest-8.4.2.pyc differ

@@ -1,0 +1,816 @@
+--- a/joy/CMakeLists.txt
++++ b/joy/CMakeLists.txt
+@@ -79,6 +79,10 @@
+   find_package(ament_lint_auto REQUIRED)
+   set(ament_cmake_copyright_FOUND TRUE)
+   ament_lint_auto_find_test_dependencies()
++
++  find_package(ament_cmake_gtest REQUIRED)
++  ament_add_gtest(test_joy test/test_joy.cpp)
++  target_link_libraries(test_joy joy game_controller)
+ endif()
+ 
+ ament_package()
+--- a/joy/package.xml
++++ b/joy/package.xml
+@@ -27,6 +27,7 @@
+   <depend>sdl2_vendor</depend>
+   <depend>sensor_msgs</depend>
+ 
++  <test_depend>ament_cmake_gtest</test_depend>
+   <test_depend>ament_lint_auto</test_depend>
+   <test_depend>ament_lint_common</test_depend>
+ 
+--- a/joy/src/game_controller.cpp
++++ b/joy/src/game_controller.cpp
+@@ -105,17 +105,40 @@
+ 
+   future_ = exit_signal_.get_future();
+ 
+-  // In theory we could do this with just a timer, which would simplify the code
+-  // a bit.  But then we couldn't react to "immediate" events, so we stick with
+-  // the thread.
+-  event_thread_ = std::thread(&GameController::eventThread, this);
+-
+   joy_msg_.buttons.resize(SDL_CONTROLLER_BUTTON_MAX);
+ 
+   joy_msg_.axes.resize(SDL_CONTROLLER_AXIS_MAX);
+ 
+-  if (SDL_Init(SDL_INIT_GAMECONTROLLER) < 0) {
+-    throw std::runtime_error("SDL could not be initialized: " + std::string(SDL_GetError()));
++  // In theory we could do this with just a timer, which would simplify the code
++  // a bit.  But then we couldn't react to "immediate" events, so we stick with
++  // the thread.
++  // SDL starts and ends in that thread too, since macOS reports new and removed
++  // devices to the thread that initialized SDL.
++  std::promise<std::string> init_result;
++  std::future<std::string> init_error = init_result.get_future();
++  event_thread_ = std::thread(
++    [this, &init_result]() {
++#ifdef __APPLE__
++      // The GameController framework needs a Cocoa event loop in the main thread, which a node
++      // does not have. Let SDL read these devices through IOKit. The environment variable
++      // SDL_JOYSTICK_MFI takes precedence.
++      SDL_SetHint(SDL_HINT_JOYSTICK_MFI, "0");
++#endif
++      if (SDL_Init(SDL_INIT_GAMECONTROLLER) < 0) {
++        init_result.set_value("SDL could not be initialized: " + std::string(SDL_GetError()));
++        return;
++      }
++      init_result.set_value("");
++      eventThread();
++      if (game_controller_ != nullptr) {
++        SDL_GameControllerClose(game_controller_);
++      }
++      SDL_Quit();
++    });
++  const std::string error = init_error.get();
++  if (!error.empty()) {
++    event_thread_.join();
++    throw std::runtime_error(error);
+   }
+ }
+ 
+@@ -123,10 +146,6 @@
+ {
+   exit_signal_.set_value();
+   event_thread_.join();
+-  if (game_controller_ != nullptr) {
+-    SDL_GameControllerClose(game_controller_);
+-  }
+-  SDL_Quit();
+ }
+ 
+ void GameController::feedbackCb(const std::shared_ptr<sensor_msgs::msg::JoyFeedback> msg)
+@@ -315,14 +334,7 @@
+     joy_msg_.axes.at(i) = convertRawAxisValueToROS(state);
+   }
+ 
+-#if SDL_VERSION_ATLEAST(2, 0, 18)
+-  const char * has_rumble_string = "No";
+-  if (SDL_GameControllerHasRumble(game_controller_)) {
+-    has_rumble_string = "Yes";
+-  }
+-#else
+-  const char * has_rumble_string = "Unknown";
+-#endif
++  const char * has_rumble_string = SDL_GameControllerHasRumble(game_controller_) ? "Yes" : "No";
+ 
+   RCLCPP_INFO(
+     get_logger(), "Opened game controller: %s,  deadzone: %f, rumble: %s",
+--- a/joy/src/joy.cpp
++++ b/joy/src/joy.cpp
+@@ -105,26 +105,46 @@
+ 
+   future_ = exit_signal_.get_future();
+ 
+-  if (SDL_Init(SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC) < 0) {
+-    throw std::runtime_error("SDL could not be initialized: " + std::string(SDL_GetError()));
+-  }
+   // In theory we could do this with just a timer, which would simplify the code
+   // a bit.  But then we couldn't react to "immediate" events, so we stick with
+   // the thread.
+-  event_thread_ = std::thread(&Joy::eventThread, this);
++  // SDL starts and ends in that thread too, since macOS reports new and removed
++  // devices to the thread that initialized SDL.
++  std::promise<std::string> init_result;
++  std::future<std::string> init_error = init_result.get_future();
++  event_thread_ = std::thread(
++    [this, &init_result]() {
++#ifdef __APPLE__
++      // The GameController framework needs a Cocoa event loop in the main thread, which a node
++      // does not have. Let SDL read these devices through IOKit. The environment variable
++      // SDL_JOYSTICK_MFI takes precedence.
++      SDL_SetHint(SDL_HINT_JOYSTICK_MFI, "0");
++#endif
++      if (SDL_Init(SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC) < 0) {
++        init_result.set_value("SDL could not be initialized: " + std::string(SDL_GetError()));
++        return;
++      }
++      init_result.set_value("");
++      eventThread();
++      if (haptic_ != nullptr) {
++        SDL_HapticClose(haptic_);
++      }
++      if (joystick_ != nullptr) {
++        SDL_JoystickClose(joystick_);
++      }
++      SDL_Quit();
++    });
++  const std::string error = init_error.get();
++  if (!error.empty()) {
++    event_thread_.join();
++    throw std::runtime_error(error);
++  }
+ }
+ 
+ Joy::~Joy()
+ {
+   exit_signal_.set_value();
+   event_thread_.join();
+-  if (haptic_ != nullptr) {
+-    SDL_HapticClose(haptic_);
+-  }
+-  if (joystick_ != nullptr) {
+-    SDL_JoystickClose(joystick_);
+-  }
+-  SDL_Quit();
+ }
+ 
+ void Joy::feedbackCb(const std::shared_ptr<sensor_msgs::msg::JoyFeedback> msg)
+--- a/joy/src/joy_enumerate_devices.cpp
++++ b/joy/src/joy_enumerate_devices.cpp
+@@ -37,6 +37,10 @@
+ 
+ int main()
+ {
++#ifdef __APPLE__
++  // List the devices as the nodes see them
++  SDL_SetHint(SDL_HINT_JOYSTICK_MFI, "0");
++#endif
+   // SDL_INIT_GAMECONTROLLER implies SDL_INIT_JOYSTICK
+   if (SDL_Init(SDL_INIT_GAMECONTROLLER | SDL_INIT_HAPTIC) < 0) {
+     fprintf(stderr, "SDL could not be initialized: %s\n", SDL_GetError());
+--- a/joy/test/test_joy.cpp
++++ b/joy/test/test_joy.cpp
+@@ -0,0 +1,172 @@
++/*
++ * Copyright (c) 2026, The apple-ros contributors.
++ * All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions are met:
++ *
++ *     * Redistributions of source code must retain the above copyright
++ *       notice, this list of conditions and the following disclaimer.
++ *     * Redistributions in binary form must reproduce the above copyright
++ *       notice, this list of conditions and the following disclaimer in the
++ *       documentation and/or other materials provided with the distribution.
++ *     * Neither the name of the copyright holder nor the names of its
++ *       contributors may be used to endorse or promote products derived from
++ *       this software without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
++ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
++ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
++ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
++ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
++ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
++ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
++ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
++ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
++ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ */
++
++// Plugs a virtual SDL joystick in and out while the nodes run.
++
++#include <gtest/gtest.h>
++
++#include <SDL.h>
++
++#include <chrono>
++#include <functional>
++#include <memory>
++#include <string>
++
++#include <rclcpp/rclcpp.hpp>
++#include <sensor_msgs/msg/joy.hpp>
++
++#include "joy/game_controller.hpp"
++#include "joy/joy.hpp"
++
++using sensor_msgs::msg::Joy;
++
++class JoyTest : public ::testing::Test
++{
++protected:
++  void SetUp() override
++  {
++    rclcpp::init(0, nullptr);
++    // Ignore controllers that are connected to this computer
++    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0");
++  }
++
++  void TearDown() override
++  {
++    executor_.reset();
++    rclcpp::shutdown();
++  }
++
++  template<typename NodeT>
++  std::shared_ptr<NodeT> start(const std::string & device_name)
++  {
++    auto node = std::make_shared<NodeT>(
++      rclcpp::NodeOptions().append_parameter_override("device_name", device_name));
++    listener_ = std::make_shared<rclcpp::Node>("listener");
++    subscription_ = listener_->create_subscription<Joy>(
++      "joy", 10, [this](Joy::ConstSharedPtr msg) {last_ = msg;});
++    executor_ = std::make_unique<rclcpp::executors::SingleThreadedExecutor>();
++    executor_->add_node(node);
++    executor_->add_node(listener_);
++    return node;
++  }
++
++  bool wait(const std::function<bool()> & condition)
++  {
++    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
++    while (!condition() && std::chrono::steady_clock::now() < end) {
++      executor_->spin_once(std::chrono::milliseconds(10));
++    }
++    return condition();
++  }
++
++  SDL_Joystick * plug_in(SDL_JoystickType type, int axes, int buttons, int hats)
++  {
++    const int device = SDL_JoystickAttachVirtual(type, axes, buttons, hats);
++    EXPECT_GE(device, 0) << SDL_GetError();
++    return SDL_JoystickOpen(device);
++  }
++
++  void unplug(SDL_Joystick * joystick)
++  {
++    const SDL_JoystickID id = SDL_JoystickInstanceID(joystick);
++    SDL_JoystickClose(joystick);
++    for (int i = 0; i < SDL_NumJoysticks(); ++i) {
++      if (SDL_JoystickGetDeviceInstanceID(i) == id) {
++        EXPECT_EQ(SDL_JoystickDetachVirtual(i), 0) << SDL_GetError();
++        return;
++      }
++    }
++    FAIL() << "The virtual joystick is gone";
++  }
++
++  Joy::ConstSharedPtr last_;
++  std::unique_ptr<rclcpp::executors::SingleThreadedExecutor> executor_;
++  std::shared_ptr<rclcpp::Node> listener_;
++  rclcpp::Subscription<Joy>::SharedPtr subscription_;
++};
++
++TEST_F(JoyTest, JoystickPluggedInWhileRunning)
++{
++  auto node = start<joy::Joy>("Virtual Joystick");
++  for (int round = 0; round < 2; ++round) {
++    SDL_Joystick * joystick = plug_in(SDL_JOYSTICK_TYPE_UNKNOWN, 3, 5, 1);
++    ASSERT_NE(joystick, nullptr);
++    ASSERT_TRUE(wait([this]() {return last_ && last_->axes.size() == 5;}));
++    EXPECT_EQ(last_->buttons.size(), 5u);
++
++    // Forward is negative in SDL and positive in ROS
++    SDL_JoystickSetVirtualAxis(joystick, 1, -32768);
++    SDL_JoystickSetVirtualButton(joystick, 3, 1);
++    SDL_JoystickSetVirtualHat(joystick, 0, SDL_HAT_LEFT);
++    EXPECT_TRUE(
++      wait(
++        [this]() {
++          return last_->axes[1] == 1.0 && last_->buttons[3] == 1 && last_->axes[3] == 1.0;
++        }));
++
++    // Within the dead zone
++    SDL_JoystickSetVirtualAxis(joystick, 1, 1000);
++    SDL_JoystickSetVirtualButton(joystick, 3, 0);
++    EXPECT_TRUE(wait([this]() {return last_->axes[1] == 0.0 && last_->buttons[3] == 0;}));
++
++    // Nothing is published for a joystick that is gone
++    unplug(joystick);
++    ASSERT_TRUE(
++      wait(
++        [this]() {
++          last_.reset();
++          executor_->spin_some(std::chrono::milliseconds(100));
++          const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(200);
++          while (!last_ && std::chrono::steady_clock::now() < end) {
++            executor_->spin_once(std::chrono::milliseconds(10));
++          }
++          return !last_;
++        }));
++  }
++}
++
++TEST_F(JoyTest, GameController)
++{
++  auto node = start<joy::GameController>("Virtual Controller");
++  SDL_Joystick * joystick = plug_in(
++    SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0);
++  ASSERT_NE(joystick, nullptr);
++  ASSERT_TRUE(wait([this]() {return last_ != nullptr;}));
++  EXPECT_EQ(last_->axes.size(), static_cast<size_t>(SDL_CONTROLLER_AXIS_MAX));
++
++  SDL_JoystickSetVirtualAxis(joystick, SDL_CONTROLLER_AXIS_LEFTY, -32768);
++  SDL_JoystickSetVirtualButton(joystick, SDL_CONTROLLER_BUTTON_A, 1);
++  EXPECT_TRUE(
++    wait(
++      [this]() {
++        return last_->axes[SDL_CONTROLLER_AXIS_LEFTY] == 1.0 &&
++               last_->buttons[SDL_CONTROLLER_BUTTON_A] == 1;
++      }));
++  unplug(joystick);
++}
+--- a/spacenav/CMakeLists.txt
++++ b/spacenav/CMakeLists.txt
+@@ -17,11 +17,19 @@
+ find_package(rclcpp REQUIRED)
+ find_package(rclcpp_components REQUIRED)
+ find_package(sensor_msgs REQUIRED)
+-find_package(SPNAV REQUIRED)
++if(APPLE)
++  set(spnav_SOURCES src/darwin/spnav.cpp)
++  set(spnav_INCLUDE_DIR $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/darwin>)
++  set(spnav_LINK "-framework CoreFoundation" "-framework IOKit")
++else()
++  find_package(SPNAV REQUIRED)
++  set(spnav_LINK spnav)
++endif()
+ 
+ add_library(spacenav
+   SHARED
+-    src/spacenav.cpp)
++    src/spacenav.cpp
++    ${spnav_SOURCES})
+ 
+ target_include_directories(spacenav PUBLIC
+   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+@@ -32,7 +40,7 @@
+   ${geometry_msgs_TARGETS}
+   rclcpp::rclcpp
+   ${sensor_msgs_TARGETS}
+-  spnav
++  ${spnav_LINK}
+ )
+ 
+ target_link_libraries(spacenav PRIVATE
+@@ -65,6 +73,12 @@
+   find_package(ament_lint_auto REQUIRED)
+   set(ament_cmake_copyright_FOUND TRUE)
+   ament_lint_auto_find_test_dependencies()
++
++  if(APPLE)
++    find_package(ament_cmake_gtest REQUIRED)
++    ament_add_gtest(test_darwin test/test_darwin.cpp)
++    target_link_libraries(test_darwin spacenav)
++  endif()
+ endif()
+ 
+ ament_package()
+--- a/spacenav/package.xml
++++ b/spacenav/package.xml
+@@ -25,6 +25,7 @@
+ 
+   <exec_depend>spacenavd</exec_depend>
+ 
++  <test_depend>ament_cmake_gtest</test_depend>
+   <test_depend>ament_lint_auto</test_depend>
+   <test_depend>ament_lint_common</test_depend>
+ 
+--- a/spacenav/src/darwin/spnav.cpp
++++ b/spacenav/src/darwin/spnav.cpp
+@@ -0,0 +1,227 @@
++/*
++ * Copyright (c) 2026, The apple-ros contributors.
++ * All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions are met:
++ *
++ *     * Redistributions of source code must retain the above copyright
++ *       notice, this list of conditions and the following disclaimer.
++ *     * Redistributions in binary form must reproduce the above copyright
++ *       notice, this list of conditions and the following disclaimer in the
++ *       documentation and/or other materials provided with the distribution.
++ *     * Neither the name of the copyright holder nor the names of its
++ *       contributors may be used to endorse or promote products derived from
++ *       this software without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
++ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
++ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
++ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
++ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
++ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
++ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
++ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
++ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
++ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ */
++
++#include "spnav.h"  // NOLINT
++
++#include <CoreFoundation/CoreFoundation.h>
++#include <IOKit/hid/IOHIDLib.h>
++
++#include <array>
++#include <atomic>
++#include <deque>
++#include <future>
++#include <map>
++#include <memory>
++#include <mutex>
++#include <thread>
++
++namespace
++{
++
++// Protects the variables below. Device callbacks run in the thread of Manager.
++std::mutex mutex;
++int devices = 0;
++std::array<int, 6> axes{};
++std::map<int, int> buttons;
++bool moved = false;
++std::deque<spnav_event_button> button_events;
++
++// Call with the mutex locked
++void release_controls()
++{
++  // Without this the last movement of an unplugged device would go on
++  axes.fill(0);
++  moved = true;
++  for (auto & button : buttons) {
++    if (button.second != 0) {
++      button.second = 0;
++      button_events.push_back({SPNAV_EVENT_BUTTON, 0, button.first});
++    }
++  }
++}
++
++void on_value(void *, IOReturn, void *, IOHIDValueRef value)
++{
++  if (IOHIDValueGetLength(value) > static_cast<CFIndex>(sizeof(int))) {
++    return;
++  }
++  const IOHIDElementRef element = IOHIDValueGetElement(value);
++  spnav_hid_value(
++    IOHIDElementGetUsagePage(element), IOHIDElementGetUsage(element),
++    static_cast<int>(IOHIDValueGetIntegerValue(value)));
++}
++
++void on_added(void *, IOReturn, void *, IOHIDDeviceRef)
++{
++  std::lock_guard<std::mutex> lock(mutex);
++  ++devices;
++}
++
++void on_removed(void *, IOReturn, void *, IOHIDDeviceRef)
++{
++  std::lock_guard<std::mutex> lock(mutex);
++  --devices;
++  release_controls();
++}
++
++// 3D mice are multi axis controllers of 3Dconnexion, which used the number of Logitech before
++CFDictionaryRef match_vendor(int vendor)
++{
++  const int page = kHIDPage_GenericDesktop;
++  const int usage = kHIDUsage_GD_MultiAxisController;
++  const void * keys[] = {
++    CFSTR(kIOHIDVendorIDKey), CFSTR(kIOHIDDeviceUsagePageKey), CFSTR(kIOHIDDeviceUsageKey)};
++  const void * values[] = {
++    CFNumberCreate(nullptr, kCFNumberIntType, &vendor),
++    CFNumberCreate(nullptr, kCFNumberIntType, &page),
++    CFNumberCreate(nullptr, kCFNumberIntType, &usage)};
++  const CFDictionaryRef match = CFDictionaryCreate(
++    nullptr, keys, values, 3, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
++  for (const void * value : values) {
++    CFRelease(value);
++  }
++  return match;
++}
++
++class Manager
++{
++public:
++  Manager()
++  {
++    std::promise<void> ready;
++    std::future<void> is_ready = ready.get_future();
++    thread_ = std::thread([this, &ready]() {run(ready);});
++    is_ready.wait();
++  }
++
++  ~Manager()
++  {
++    stop_ = true;
++    CFRunLoopStop(loop_);
++    thread_.join();
++  }
++
++private:
++  void run(std::promise<void> & ready)
++  {
++    loop_ = CFRunLoopGetCurrent();
++    const IOHIDManagerRef manager = IOHIDManagerCreate(nullptr, kIOHIDOptionsTypeNone);
++    const void * matches[] = {match_vendor(0x256f), match_vendor(0x046d)};
++    const CFArrayRef list = CFArrayCreate(nullptr, matches, 2, &kCFTypeArrayCallBacks);
++    IOHIDManagerSetDeviceMatchingMultiple(manager, list);
++    CFRelease(list);
++    CFRelease(matches[0]);
++    CFRelease(matches[1]);
++    IOHIDManagerRegisterDeviceMatchingCallback(manager, on_added, nullptr);
++    IOHIDManagerRegisterDeviceRemovalCallback(manager, on_removed, nullptr);
++    IOHIDManagerRegisterInputValueCallback(manager, on_value, nullptr);
++    IOHIDManagerScheduleWithRunLoop(manager, loop_, kCFRunLoopDefaultMode);
++    IOHIDManagerOpen(manager, kIOHIDOptionsTypeNone);
++
++    // Report the devices that are already connected
++    while (CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0, true) == kCFRunLoopRunHandledSource) {
++    }
++    ready.set_value();
++    // The time limit covers a stop request between two runs
++    while (!stop_) {
++      CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.5, false);
++    }
++
++    IOHIDManagerUnscheduleFromRunLoop(manager, loop_, kCFRunLoopDefaultMode);
++    IOHIDManagerClose(manager, kIOHIDOptionsTypeNone);
++    CFRelease(manager);
++  }
++
++  CFRunLoopRef loop_{nullptr};
++  std::atomic<bool> stop_{false};
++  std::thread thread_;
++};
++
++std::unique_ptr<Manager> manager;
++
++}  // namespace
++
++int spnav_open()
++{
++  if (!manager) {
++    manager = std::make_unique<Manager>();
++  }
++  std::lock_guard<std::mutex> lock(mutex);
++  return devices > 0 ? 0 : -1;
++}
++
++int spnav_close()
++{
++  if (!manager) {
++    return -1;
++  }
++  manager.reset();
++  devices = 0;
++  axes.fill(0);
++  buttons.clear();
++  button_events.clear();
++  moved = false;
++  return 0;
++}
++
++int spnav_poll_event(spnav_event * event)
++{
++  std::lock_guard<std::mutex> lock(mutex);
++  if (moved) {
++    moved = false;
++    // Device: x right, y towards the user, z down. Same directions as spacenavd: y up, z away.
++    event->motion = {
++      SPNAV_EVENT_MOTION, axes[0], -axes[2], -axes[1], axes[3], -axes[5], -axes[4]};
++    return SPNAV_EVENT_MOTION;
++  }
++  if (!button_events.empty()) {
++    event->button = button_events.front();
++    button_events.pop_front();
++    return SPNAV_EVENT_BUTTON;
++  }
++  return 0;
++}
++
++void spnav_hid_value(unsigned int usage_page, unsigned int usage, int value)
++{
++  std::lock_guard<std::mutex> lock(mutex);
++  if (usage_page == kHIDPage_GenericDesktop && usage >= kHIDUsage_GD_X &&
++    usage <= kHIDUsage_GD_Rz)
++  {
++    axes[usage - kHIDUsage_GD_X] = value;
++    moved = true;
++  } else if (usage_page == kHIDPage_Button && usage > 0) {
++    const int number = static_cast<int>(usage) - 1;
++    const int press = value != 0;
++    if (buttons[number] != press) {
++      buttons[number] = press;
++      button_events.push_back({SPNAV_EVENT_BUTTON, press, number});
++    }
++  }
++}
+--- a/spacenav/src/darwin/spnav.h
++++ b/spacenav/src/darwin/spnav.h
+@@ -0,0 +1,73 @@
++/*
++ * Copyright (c) 2026, The apple-ros contributors.
++ * All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions are met:
++ *
++ *     * Redistributions of source code must retain the above copyright
++ *       notice, this list of conditions and the following disclaimer.
++ *     * Redistributions in binary form must reproduce the above copyright
++ *       notice, this list of conditions and the following disclaimer in the
++ *       documentation and/or other materials provided with the distribution.
++ *     * Neither the name of the copyright holder nor the names of its
++ *       contributors may be used to endorse or promote products derived from
++ *       this software without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
++ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
++ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
++ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
++ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
++ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
++ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
++ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
++ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
++ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ */
++
++// The part of the libspnav interface that the node uses. macOS has no working spacenavd, so
++// spnav.cpp reads the device itself.
++
++#ifndef DARWIN__SPNAV_H_
++#define DARWIN__SPNAV_H_
++
++enum
++{
++  SPNAV_EVENT_MOTION = 1,
++  SPNAV_EVENT_BUTTON
++};
++
++struct spnav_event_motion
++{
++  int type;
++  int x, y, z;
++  int rx, ry, rz;
++};
++
++struct spnav_event_button
++{
++  int type;
++  int press;
++  int bnum;
++};
++
++typedef union {
++  int type;
++  spnav_event_motion motion;
++  spnav_event_button button;
++} spnav_event;
++
++/// Look for devices. Returns -1 if none is connected.
++int spnav_open();
++
++int spnav_close();
++
++/// Returns the type of the next event, or 0 if there is none.
++int spnav_poll_event(spnav_event * event);
++
++/// Handle one value of a HID report. Public for tests.
++void spnav_hid_value(unsigned int usage_page, unsigned int usage, int value);
++
++#endif  // DARWIN__SPNAV_H_
+--- a/spacenav/src/spacenav.cpp
++++ b/spacenav/src/spacenav.cpp
+@@ -163,10 +163,14 @@
+ {
+   if (!spacenav_is_open) {
+     if (spnav_open() == -1) {
+-      RCLCPP_ERROR(
+-        get_logger(),
++      RCLCPP_ERROR_THROTTLE(
++        get_logger(), *get_clock(), 5000,
+         "Could not open the space navigator device. "
++#ifdef __APPLE__
++        "Is it connected?");
++#else
+         "Did you remember to run spacenavd (as root)?");
++#endif
+       return;
+     } else {
+       spacenav_is_open = true;
+--- a/spacenav/test/test_darwin.cpp
++++ b/spacenav/test/test_darwin.cpp
+@@ -0,0 +1,84 @@
++/*
++ * Copyright (c) 2026, The apple-ros contributors.
++ * All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions are met:
++ *
++ *     * Redistributions of source code must retain the above copyright
++ *       notice, this list of conditions and the following disclaimer.
++ *     * Redistributions in binary form must reproduce the above copyright
++ *       notice, this list of conditions and the following disclaimer in the
++ *       documentation and/or other materials provided with the distribution.
++ *     * Neither the name of the copyright holder nor the names of its
++ *       contributors may be used to endorse or promote products derived from
++ *       this software without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
++ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
++ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
++ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
++ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
++ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
++ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
++ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
++ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
++ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ */
++
++#include <gtest/gtest.h>
++
++#include <IOKit/hid/IOHIDUsageTables.h>
++
++#include "../src/darwin/spnav.h"
++
++TEST(SpnavDarwin, Motion)
++{
++  spnav_event event;
++  EXPECT_EQ(spnav_poll_event(&event), 0);
++
++  for (int i = 0; i < 6; ++i) {
++    spnav_hid_value(kHIDPage_GenericDesktop, kHIDUsage_GD_X + i, i + 1);
++  }
++  ASSERT_EQ(spnav_poll_event(&event), SPNAV_EVENT_MOTION);
++  EXPECT_EQ(event.motion.x, 1);
++  EXPECT_EQ(event.motion.y, -3);
++  EXPECT_EQ(event.motion.z, -2);
++  EXPECT_EQ(event.motion.rx, 4);
++  EXPECT_EQ(event.motion.ry, -6);
++  EXPECT_EQ(event.motion.rz, -5);
++
++  // One event for all values since the last call
++  EXPECT_EQ(spnav_poll_event(&event), 0);
++}
++
++TEST(SpnavDarwin, Buttons)
++{
++  spnav_event event;
++  spnav_hid_value(kHIDPage_Button, 2, 1);
++  spnav_hid_value(kHIDPage_Button, 2, 1);
++  spnav_hid_value(kHIDPage_Button, 2, 0);
++  ASSERT_EQ(spnav_poll_event(&event), SPNAV_EVENT_BUTTON);
++  EXPECT_EQ(event.button.bnum, 1);
++  EXPECT_EQ(event.button.press, 1);
++  ASSERT_EQ(spnav_poll_event(&event), SPNAV_EVENT_BUTTON);
++  EXPECT_EQ(event.button.press, 0);
++  EXPECT_EQ(spnav_poll_event(&event), 0);
++
++  // Neither a button nor an axis
++  spnav_hid_value(kHIDPage_LEDs, 1, 1);
++  EXPECT_EQ(spnav_poll_event(&event), 0);
++}
++
++TEST(SpnavDarwin, OpenAndClose)
++{
++  // Whether a device is connected does not matter here
++  for (int i = 0; i < 3; ++i) {
++    const int result = spnav_open();
++    EXPECT_TRUE(result == 0 || result == -1);
++    EXPECT_EQ(spnav_open(), result);
++    EXPECT_EQ(spnav_close(), 0);
++  }
++  EXPECT_EQ(spnav_close(), -1);
++}
