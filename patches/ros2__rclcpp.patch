@@ -263,3 +263,113 @@ index b80789c8..3ddffe83 100644
 +  EXPECT_NO_THROW(rate.sleep());
 +  ASSERT_FALSE(rate.sleep());
 +}
+diff --git a/rclcpp_lifecycle/src/lifecycle_node_interface_impl.cpp b/rclcpp_lifecycle/src/lifecycle_node_interface_impl.cpp
+index 94988e89..3b31228e 100644
+--- a/rclcpp_lifecycle/src/lifecycle_node_interface_impl.cpp
++++ b/rclcpp_lifecycle/src/lifecycle_node_interface_impl.cpp
+@@ -53,7 +53,18 @@ LifecycleNode::LifecycleNodeInterfaceImpl::LifecycleNodeInterfaceImpl(
+   std::shared_ptr<rclcpp::node_interfaces::NodeBaseInterface> node_base_interface,
+   std::shared_ptr<rclcpp::node_interfaces::NodeServicesInterface> node_services_interface,
+   std::shared_ptr<rclcpp::node_interfaces::NodeLoggingInterface> node_logging_interface)
+-: node_base_interface_(node_base_interface),
++: state_machine_handle_(
++    new rcl_lifecycle_state_machine_t(rcl_lifecycle_get_zero_initialized_state_machine()),
++    [node = node_base_interface->get_shared_rcl_node_handle(),
++    logger = node_logging_interface->get_logger()](rcl_lifecycle_state_machine_t * state_machine)
++    {
++      if (rcl_lifecycle_state_machine_fini(state_machine, node.get()) != RCL_RET_OK) {
++        RCLCPP_FATAL(logger, "failed to destroy rcl_state_machine");
++      }
++      delete state_machine;
++    }),
++  state_machine_(*state_machine_handle_),
++  node_base_interface_(node_base_interface),
+   node_services_interface_(node_services_interface),
+   node_logging_interface_(node_logging_interface)
+ {
+@@ -61,17 +72,8 @@ LifecycleNode::LifecycleNodeInterfaceImpl::LifecycleNodeInterfaceImpl(
+ 
+ LifecycleNode::LifecycleNodeInterfaceImpl::~LifecycleNodeInterfaceImpl()
+ {
+-  rcl_node_t * node_handle = node_base_interface_->get_rcl_node_handle();
+-  rcl_ret_t ret;
+-  {
+-    std::lock_guard<std::recursive_mutex> lock(state_machine_mutex_);
+-    ret = rcl_lifecycle_state_machine_fini(&state_machine_, node_handle);
+-  }
+-  if (ret != RCL_RET_OK) {
+-    RCLCPP_FATAL(
+-      node_logging_interface_->get_logger(),
+-      "failed to destroy rcl_state_machine");
+-  }
++  std::lock_guard<std::recursive_mutex> lock(state_machine_mutex_);
++  state_machine_handle_.reset();
+ }
+ 
+ void
+@@ -120,7 +122,8 @@ LifecycleNode::LifecycleNodeInterfaceImpl::init(bool enable_communication_interf
+ 
+       srv_change_state_ = std::make_shared<rclcpp::Service<ChangeStateSrv>>(
+         node_base_interface_->get_shared_rcl_node_handle(),
+-        &state_machine_.com_interface.srv_change_state,
++        std::shared_ptr<rcl_service_t>(
++          state_machine_handle_, &state_machine_.com_interface.srv_change_state),
+         any_cb);
+       node_services_interface_->add_service(
+         std::dynamic_pointer_cast<rclcpp::ServiceBase>(srv_change_state_),
+@@ -136,7 +139,8 @@ LifecycleNode::LifecycleNodeInterfaceImpl::init(bool enable_communication_interf
+ 
+       srv_get_state_ = std::make_shared<rclcpp::Service<GetStateSrv>>(
+         node_base_interface_->get_shared_rcl_node_handle(),
+-        &state_machine_.com_interface.srv_get_state,
++        std::shared_ptr<rcl_service_t>(
++          state_machine_handle_, &state_machine_.com_interface.srv_get_state),
+         any_cb);
+       node_services_interface_->add_service(
+         std::dynamic_pointer_cast<rclcpp::ServiceBase>(srv_get_state_),
+@@ -152,7 +156,8 @@ LifecycleNode::LifecycleNodeInterfaceImpl::init(bool enable_communication_interf
+ 
+       srv_get_available_states_ = std::make_shared<rclcpp::Service<GetAvailableStatesSrv>>(
+         node_base_interface_->get_shared_rcl_node_handle(),
+-        &state_machine_.com_interface.srv_get_available_states,
++        std::shared_ptr<rcl_service_t>(
++          state_machine_handle_, &state_machine_.com_interface.srv_get_available_states),
+         any_cb);
+       node_services_interface_->add_service(
+         std::dynamic_pointer_cast<rclcpp::ServiceBase>(srv_get_available_states_),
+@@ -169,7 +174,8 @@ LifecycleNode::LifecycleNodeInterfaceImpl::init(bool enable_communication_interf
+       srv_get_available_transitions_ =
+         std::make_shared<rclcpp::Service<GetAvailableTransitionsSrv>>(
+         node_base_interface_->get_shared_rcl_node_handle(),
+-        &state_machine_.com_interface.srv_get_available_transitions,
++        std::shared_ptr<rcl_service_t>(
++          state_machine_handle_, &state_machine_.com_interface.srv_get_available_transitions),
+         any_cb);
+       node_services_interface_->add_service(
+         std::dynamic_pointer_cast<rclcpp::ServiceBase>(srv_get_available_transitions_),
+@@ -186,7 +192,8 @@ LifecycleNode::LifecycleNodeInterfaceImpl::init(bool enable_communication_interf
+       srv_get_transition_graph_ =
+         std::make_shared<rclcpp::Service<GetAvailableTransitionsSrv>>(
+         node_base_interface_->get_shared_rcl_node_handle(),
+-        &state_machine_.com_interface.srv_get_transition_graph,
++        std::shared_ptr<rcl_service_t>(
++          state_machine_handle_, &state_machine_.com_interface.srv_get_transition_graph),
+         any_cb);
+       node_services_interface_->add_service(
+         std::dynamic_pointer_cast<rclcpp::ServiceBase>(srv_get_transition_graph_),
+diff --git a/rclcpp_lifecycle/src/lifecycle_node_interface_impl.hpp b/rclcpp_lifecycle/src/lifecycle_node_interface_impl.hpp
+index 5cf5bdaa..e9f1ec0a 100644
+--- a/rclcpp_lifecycle/src/lifecycle_node_interface_impl.hpp
++++ b/rclcpp_lifecycle/src/lifecycle_node_interface_impl.hpp
+@@ -146,7 +146,10 @@ private:
+   execute_callback(unsigned int cb_id, const State & previous_state) const;
+ 
+   mutable std::recursive_mutex state_machine_mutex_;
+-  rcl_lifecycle_state_machine_t state_machine_;
++  // Shared with the services below. An executor may still wait on them after
++  // the node is gone, so the state machine must live until they are released.
++  std::shared_ptr<rcl_lifecycle_state_machine_t> state_machine_handle_;
++  rcl_lifecycle_state_machine_t & state_machine_;
+   State current_state_;
+   std::map<
+     std::uint8_t,

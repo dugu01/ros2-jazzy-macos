@@ -1,3 +1,57 @@
+diff --git a/src/shared_library.c b/src/shared_library.c
+index 9c1dd5fa..e52256ad 100644
+--- a/src/shared_library.c
++++ b/src/shared_library.c
+@@ -18,6 +18,7 @@ extern "C"
+ #endif
+ #include <stdio.h>
+ #include <stdlib.h>
++#include <string.h>
+ 
+ #ifndef _WIN32
+ #if defined(__APPLE__)
+@@ -94,7 +95,14 @@ rcutils_load_shared_library(
+   // for further reference.
+ 
+ #ifndef _WIN32
+-  lib->lib_pointer = dlopen(library_path, RTLD_LAZY);
++  int flags = RTLD_LAZY;
++#if defined(__APPLE__)
++  // Never unmap the code. glibc keeps C++ libraries that define unique symbols loaded, which is
++  // nearly all of them, so nodes and plugins are written and tested that way. Here dlclose() really
++  // unmaps them, and a thread that still runs or releases their objects would crash.
++  flags |= RTLD_NODELETE;
++#endif
++  lib->lib_pointer = dlopen(library_path, flags);
+   if (NULL == lib->lib_pointer) {
+     RCUTILS_SET_ERROR_MSG_WITH_FORMAT_STRING("dlopen error: %s", dlerror());
+     return RCUTILS_RET_ERROR;
+@@ -103,14 +111,23 @@ rcutils_load_shared_library(
+ #if defined(__APPLE__)
+   const char * image_name = NULL;
+   uint32_t image_count = _dyld_image_count();
+-  for (uint32_t i = 0; NULL == image_name && i < image_count; ++i) {
++  const char * requested_name = strrchr(library_path, '/');
++  requested_name = NULL == requested_name ? library_path : requested_name + 1;
++  // Opening and closing an image is slow in a process with many of them. Try the images with the
++  // requested file name first, and the others (e.g. behind a symbolic link) only if none matches.
++  for (uint32_t i = 0; NULL == image_name && i < 2 * image_count; ++i) {
+     // Iterate in reverse as the library is likely near the end of the list.
+-    const char * candidate_name = _dyld_get_image_name(image_count - i - 1);
++    const char * candidate_name = _dyld_get_image_name(image_count - i % image_count - 1);
+     if (NULL == candidate_name) {
+       RCUTILS_SET_ERROR_MSG("dyld image index out of range");
+       ret = RCUTILS_RET_ERROR;
+       goto fail;
+     }
++    const char * file_name = strrchr(candidate_name, '/');
++    file_name = NULL == file_name ? candidate_name : file_name + 1;
++    if ((strcmp(file_name, requested_name) == 0) != (i < image_count)) {
++      continue;
++    }
+     void * handle = dlopen(candidate_name, RTLD_LAZY | RTLD_NOLOAD);
+     if (handle == lib->lib_pointer) {
+       image_name = candidate_name;
 diff --git a/test/mocking_utils/filesystem.hpp b/test/mocking_utils/filesystem.hpp
 index 920e048d..f8bf9795 100644
 --- a/test/mocking_utils/filesystem.hpp
