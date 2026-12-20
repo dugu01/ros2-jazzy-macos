@@ -1,0 +1,31 @@
+From 37d4876eb71c70b9eb3464e5b72c6e6d6be03232 Mon Sep 17 00:00:00 2001
+From: Michal Sojka <michal.sojka@cvut.cz>
+Date: Sat, 21 Feb 2026 15:30:29 +0100
+Subject: [PATCH] Fix loading of images in STBICodec
+
+The old code incorrectly assumed that bytesPerRow is the same for both
+source and destination images. This is not true, because the code in
+question converts the image from 3 bytes per pixel to 4 bytes per
+pixel.
+
+Additionally, left shift operator (<<) was used incorrectly instead of
+comparison (<).
+---
+ OgreMain/src/OgreSTBICodec.cpp | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/OgreMain/src/OgreSTBICodec.cpp b/OgreMain/src/OgreSTBICodec.cpp
+index 4199ce26250fe03c8707561e920b769f7e403eb2..2602d36816dc5f390f8ade2de32a85b484e79341 100644
+--- a/OgreMain/src/OgreSTBICodec.cpp
++++ b/OgreMain/src/OgreSTBICodec.cpp
+@@ -173,8 +173,8 @@ namespace Ogre {
+             for( size_t y = 0; y < (size_t)height; ++y )
+             {
+                 uint8 *pDst = reinterpret_cast<uint8 *>( imgData->box.at( 0u, y, 0u ) );
+-                uint8 const *pSrc = pixelData + y * imgData->box.bytesPerRow;
+-                for( size_t x = 0; x << (size_t)width; ++x )
++                uint8 const *pSrc = pixelData + y * width * components;
++                for( size_t x = 0; x < (size_t)width; ++x )
+                 {
+                     const uint8 b = *pSrc++;
+                     const uint8 g = *pSrc++;

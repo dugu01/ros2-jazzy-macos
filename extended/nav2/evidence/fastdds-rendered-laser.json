@@ -1,0 +1,302 @@
+{
+ "passed": true,
+ "problems": [],
+ "steps": [
+  {
+   "name": "bringup",
+   "passed": true,
+   "seconds": 5.7
+  },
+  {
+   "name": "plan NavFn",
+   "passed": true,
+   "points": 148,
+   "length_m": 3.74,
+   "end_off_m": 0.0,
+   "pillar_gap_m": 0.357,
+   "wall_ms": 5,
+   "end_turn_rad": 0.0
+  },
+  {
+   "name": "smooth savitzky_golay of NavFn",
+   "passed": true,
+   "points": 148,
+   "length_m": 3.72,
+   "end_off_m": 0.0,
+   "pillar_gap_m": 0.357,
+   "end_turn_rad": 0.0
+  },
+  {
+   "name": "drive RPP on NavFn",
+   "passed": true,
+   "off_m": 0.141,
+   "turn_rad": 0.01,
+   "pillar_gap_m": 0.412,
+   "seconds": 16.9
+  },
+  {
+   "name": "plan Smac2D",
+   "passed": true,
+   "points": 52,
+   "length_m": 2.74,
+   "end_off_m": 0.0,
+   "pillar_gap_m": 0.296,
+   "wall_ms": 5,
+   "end_turn_rad": 0.0
+  },
+  {
+   "name": "drive DWB on Smac2D",
+   "passed": true,
+   "off_m": 0.205,
+   "turn_rad": 0.137,
+   "pillar_gap_m": 0.344,
+   "seconds": 11.8
+  },
+  {
+   "name": "plan SmacHybrid",
+   "passed": true,
+   "points": 52,
+   "length_m": 3.82,
+   "end_off_m": 0.0,
+   "pillar_gap_m": 0.416,
+   "wall_ms": 3,
+   "end_turn_rad": 0.002
+  },
+  {
+   "name": "smooth constrained of SmacHybrid",
+   "passed": true,
+   "points": 52,
+   "length_m": 3.82,
+   "end_off_m": 0.0,
+   "pillar_gap_m": 0.426,
+   "end_turn_rad": 0.002
+  },
+  {
+   "name": "drive FollowPath on SmacHybrid",
+   "passed": true,
+   "off_m": 0.167,
+   "turn_rad": 0.026,
+   "pillar_gap_m": 0.429,
+   "seconds": 10.1
+  },
+  {
+   "name": "plan ThetaStar",
+   "passed": true,
+   "points": 53,
+   "length_m": 2.83,
+   "end_off_m": 0.035,
+   "pillar_gap_m": 0.308,
+   "wall_ms": 5,
+   "end_turn_rad": 0.0
+  },
+  {
+   "name": "smooth simple_smoother of ThetaStar",
+   "passed": true,
+   "points": 53,
+   "length_m": 2.77,
+   "end_off_m": 0.035,
+   "pillar_gap_m": 0.295,
+   "end_turn_rad": 0.0
+  },
+  {
+   "name": "drive DWB on ThetaStar",
+   "passed": true,
+   "off_m": 0.078,
+   "turn_rad": 0.284,
+   "pillar_gap_m": 0.309,
+   "seconds": 15.0
+  },
+  {
+   "name": "plan SmacLattice",
+   "passed": true,
+   "points": 79,
+   "length_m": 4.58,
+   "end_off_m": 0.0,
+   "pillar_gap_m": 0.351,
+   "wall_ms": 14,
+   "end_turn_rad": 0.0
+  },
+  {
+   "name": "drive Shim on SmacLattice",
+   "passed": true,
+   "off_m": 0.135,
+   "turn_rad": 0.003,
+   "pillar_gap_m": 0.35,
+   "seconds": 20.1
+  },
+  {
+   "name": "plan NavFn",
+   "passed": true,
+   "points": 99,
+   "length_m": 2.51,
+   "end_off_m": 0.0,
+   "pillar_gap_m": 0.339,
+   "wall_ms": 7,
+   "end_turn_rad": 0.0
+  },
+  {
+   "name": "smooth constrained of NavFn",
+   "passed": true,
+   "points": 99,
+   "length_m": 2.62,
+   "end_off_m": 0.0,
+   "pillar_gap_m": 0.35,
+   "end_turn_rad": 0.0
+  },
+  {
+   "name": "drive Graceful on NavFn",
+   "passed": true,
+   "off_m": 0.11,
+   "turn_rad": 0.245,
+   "pillar_gap_m": 0.371,
+   "seconds": 34.1
+  },
+  {
+   "name": "plan SmacLattice",
+   "passed": true,
+   "points": 82,
+   "length_m": 3.82,
+   "end_off_m": 0.0,
+   "pillar_gap_m": 0.306,
+   "wall_ms": 14,
+   "end_turn_rad": 0.001
+  },
+  {
+   "name": "drive RPP on SmacLattice",
+   "passed": true,
+   "off_m": 0.069,
+   "turn_rad": 0.005,
+   "pillar_gap_m": 0.329,
+   "seconds": 17.9
+  },
+  {
+   "name": "plan Smac2D",
+   "passed": true,
+   "points": 53,
+   "length_m": 2.83,
+   "end_off_m": 0.0,
+   "pillar_gap_m": 0.364,
+   "wall_ms": 11,
+   "end_turn_rad": 0.0
+  },
+  {
+   "name": "smooth simple_smoother of Smac2D",
+   "passed": true,
+   "points": 53,
+   "length_m": 2.81,
+   "end_off_m": 0.0,
+   "pillar_gap_m": 0.351,
+   "end_turn_rad": 0.0
+  },
+  {
+   "name": "drive FollowPath on Smac2D",
+   "passed": true,
+   "off_m": 0.124,
+   "turn_rad": 0.213,
+   "pillar_gap_m": 0.354,
+   "seconds": 11.8
+  },
+  {
+   "name": "plan SmacHybrid",
+   "passed": true,
+   "points": 37,
+   "length_m": 2.72,
+   "end_off_m": 0.0,
+   "pillar_gap_m": 0.365,
+   "wall_ms": 10,
+   "end_turn_rad": 0.001
+  },
+  {
+   "name": "drive Graceful on SmacHybrid",
+   "passed": true,
+   "off_m": 0.133,
+   "turn_rad": 0.213,
+   "pillar_gap_m": 0.414,
+   "seconds": 29.6
+  },
+  {
+   "name": "plan ThetaStar",
+   "passed": true,
+   "points": 73,
+   "length_m": 3.86,
+   "end_off_m": 0.035,
+   "pillar_gap_m": 0.345,
+   "wall_ms": 5,
+   "end_turn_rad": 0.0
+  },
+  {
+   "name": "drive Shim on ThetaStar",
+   "passed": true,
+   "off_m": 0.147,
+   "turn_rad": 0.108,
+   "pillar_gap_m": 0.359,
+   "seconds": 16.1
+  },
+  {
+   "name": "navigate to pose",
+   "passed": true,
+   "off_m": 0.254,
+   "turn_rad": 0.012,
+   "pillar_gap_m": 0.399,
+   "seconds": 9.5
+  },
+  {
+   "name": "navigate through poses",
+   "passed": true,
+   "off_m": 0.155,
+   "turn_rad": 0.241,
+   "pillar_gap_m": 0.34,
+   "seconds": 17.7
+  },
+  {
+   "name": "follow waypoints",
+   "passed": true,
+   "off_m": 0.08,
+   "turn_rad": 0.144,
+   "pillar_gap_m": 0.352,
+   "seconds": 17.4
+  },
+  {
+   "name": "route",
+   "passed": true,
+   "off_m": 0.142,
+   "turn_rad": 0.016,
+   "pillar_gap_m": 0.304,
+   "seconds": 18.8,
+   "edges": 3,
+   "edges_seen": 4,
+   "error_code": 0
+  },
+  {
+   "name": "dock",
+   "passed": true,
+   "off_m": 0.019,
+   "turn_rad": 0.008,
+   "pillar_gap_m": 0.342,
+   "seconds": 22.5
+  },
+  {
+   "name": "undock",
+   "passed": true,
+   "off_m": 0.016,
+   "turn_rad": 0.008,
+   "pillar_gap_m": 0.407,
+   "seconds": 5.5
+  },
+  {
+   "name": "pillar ahead",
+   "passed": true,
+   "off_m": 0.018,
+   "turn_rad": 0.168,
+   "pillar_gap_m": 0.39,
+   "seconds": 12.6
+  },
+  {
+   "name": "collision monitor",
+   "passed": true,
+   "moved_m": 0.539,
+   "pillar_gap_m": 0.247,
+   "asked_m": 2.0
+  }
+ ]
+}

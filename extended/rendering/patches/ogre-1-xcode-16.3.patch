@@ -1,0 +1,54 @@
+From b7439ae047489aa104a6775a99a9e93294c3d5b5 Mon Sep 17 00:00:00 2001
+From: Steve Peters <scpeters@openrobotics.org>
+Date: Fri, 18 Apr 2025 08:21:10 -0700
+Subject: [PATCH] Backport support for XCode 16.3 to v2.3.1
+
+Backport part of 497650c461281275b16af27c175bb608c2768127
+---
+ OgreMain/include/OgrePlatform.h | 24 ++++++++++++++++--------
+ 1 file changed, 16 insertions(+), 8 deletions(-)
+
+diff --git a/OgreMain/include/OgrePlatform.h b/OgreMain/include/OgrePlatform.h
+index 6754c4e794c0260e0142a72a35a56cee417e6bee..637d3151eb6f5d4449af667dd795ed198ebb09d5 100644
+--- a/OgreMain/include/OgrePlatform.h
++++ b/OgreMain/include/OgrePlatform.h
+@@ -181,13 +181,15 @@ THE SOFTWARE.
+ #elif defined(__EMSCRIPTEN__)
+ #   define OGRE_PLATFORM OGRE_PLATFORM_EMSCRIPTEN
+ #elif defined( __APPLE_CC__)
+-    // Device                                                     Simulator
+-    // Both requiring OS version 6.0 or greater
+-#   if __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ >= 60000 || __IPHONE_OS_VERSION_MIN_REQUIRED >= 60000
+-#       define OGRE_PLATFORM OGRE_PLATFORM_APPLE_IOS
+-#   else
+-#       define OGRE_PLATFORM OGRE_PLATFORM_APPLE
+-#   endif
++// Device                                                     Simulator
++// Both requiring OS version 6.0 or greater
++#    if __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ >= 60000 || \
++        __IPHONE_OS_VERSION_MIN_REQUIRED >= 60000 || \
++        ( defined( __has_builtin ) && __has_builtin( __is_target_os ) && __is_target_os( xros ) )
++#        define OGRE_PLATFORM OGRE_PLATFORM_APPLE_IOS
++#    else
++#        define OGRE_PLATFORM OGRE_PLATFORM_APPLE
++#    endif
+ #elif defined(__ANDROID__)
+ #   define OGRE_PLATFORM OGRE_PLATFORM_ANDROID
+ #elif defined( __native_client__ ) 
+@@ -323,9 +325,15 @@ THE SOFTWARE.
+     #define OGRE_PLATFORM_LIB "libOgrePlatform.so"
+ #endif
+ 
++#    if OGRE_PLATFORM == OGRE_PLATFORM_APPLE || OGRE_PLATFORM == OGRE_PLATFORM_APPLE_IOS
++// XCode 16.3 fails to compile our UTFString due undefined std::char_traits<ushort>
++// TODO: migrate from Ogre::UTFString to C++11 std::u16string
++#        define OGRE_UNICODE_SUPPORT 0
++#    else
+ // Always enable unicode support for the moment
+ // Perhaps disable in old versions of gcc if necessary
+-#define OGRE_UNICODE_SUPPORT 1
++#        define OGRE_UNICODE_SUPPORT 1
++#    endif
+ 
+ #endif
+ 

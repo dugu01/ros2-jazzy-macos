@@ -1,0 +1,110 @@
+Subject: Render with Metal without a window
+
+The window type "null", as in the Vulkan render system, uses a layer alone. It needs no display and no main thread.
+
+diff --git a/RenderSystems/Metal/src/OgreMetalWindow.mm b/RenderSystems/Metal/src/OgreMetalWindow.mm
+index ef1ca97..ae934af 100644
+--- a/RenderSystems/Metal/src/OgreMetalWindow.mm
++++ b/RenderSystems/Metal/src/OgreMetalWindow.mm
+@@ -158,6 +158,8 @@ namespace Ogre
+ #if OGRE_PLATFORM == OGRE_PLATFORM_APPLE_IOS
+         return mMetalLayer.contentsScale;
+ #else
++        if( !mMetalView )
++            return 1.0f;
+         NSScreen* screen = mMetalView.window.screen ?: [NSScreen mainScreen];
+         return screen.backingScaleFactor;
+ #endif
+@@ -230,7 +232,7 @@ namespace Ogre
+         if( !mDevice->mFrameAborted )
+         {
+             // Schedule a present once rendering to the framebuffer is complete
+-            const CFTimeInterval presentationTime = mMetalView.presentationTime;
++            const CFTimeInterval presentationTime = mMetalView ? mMetalView.presentationTime : -1.0;
+ 
+             if( mMetalLayer.presentsWithTransaction )
+             {
+@@ -311,6 +313,7 @@ namespace Ogre
+         mHwGamma = true;
+         NSObject *externalWindowHandle; // OgreMetalView, NSView or NSWindow
+         bool presentsWithTransaction = false;
++        bool windowless = false;
+ 
+         if( miscParams )
+         {
+@@ -343,6 +346,10 @@ namespace Ogre
+             opt = miscParams->find("presentsWithTransaction");
+             if( opt != end )
+                 presentsWithTransaction = StringConverter::parseBool( opt->second );
++
++            opt = miscParams->find("windowType");
++            if( opt != end )
++                windowless = opt->second == "null";
+         }
+ 
+ #if OGRE_PLATFORM == OGRE_PLATFORM_APPLE_IOS
+@@ -357,8 +364,14 @@ namespace Ogre
+             mMetalView = [[OgreMetalView alloc] initWithFrame:frame];
+         }
+ #else
++        if( windowless && !externalWindowHandle )
++        {
++            // A layer alone needs no display and can be created on any thread.
++            mMetalLayer = [CAMetalLayer layer];
++            mMetalLayer.frame = CGRectMake( 0.0, 0.0, mRequestedWidth, mRequestedHeight );
++        }
+         // create window if nothing was provided
+-        if( !externalWindowHandle )
++        else if( !externalWindowHandle )
+         {
+             NSRect frame = NSMakeRect(0.0, 0.0, mRequestedWidth, mRequestedHeight);
+             if (mRequestedWidth == 1)
+@@ -390,8 +403,12 @@ namespace Ogre
+             mIsExternal = true;
+         }
+ 
+-        NSView* externalView;
+-        if( [externalWindowHandle isKindOfClass:[NSWindow class]] )
++        NSView* externalView = nil;
++        if( mMetalLayer )
++        {
++            mWindow = nil;
++        }
++        else if( [externalWindowHandle isKindOfClass:[NSWindow class]] )
+         {
+             mWindow = (NSWindow*)externalWindowHandle;
+             externalView = mWindow.contentView;
+@@ -403,7 +420,9 @@ namespace Ogre
+             mWindow = externalView.window;
+         }
+ 
+-        if( [externalView isKindOfClass:[OgreMetalView class]] )
++        if( mMetalLayer )
++            mMetalView = nil;
++        else if( [externalView isKindOfClass:[OgreMetalView class]] )
+             mMetalView = (OgreMetalView*)externalView;
+         else
+         {
+@@ -414,7 +433,8 @@ namespace Ogre
+         }
+ #endif
+ 
+-        mMetalLayer = (CAMetalLayer*)mMetalView.layer;
++        if( !mMetalLayer )
++            mMetalLayer = (CAMetalLayer*)mMetalView.layer;
+         mMetalLayer.device      = mDevice->mDevice;
+         mMetalLayer.pixelFormat = MetalMappings::get( mHwGamma ? PFG_BGRA8_UNORM_SRGB :
+                                                                  PFG_BGRA8_UNORM, mDevice );
+@@ -511,6 +531,12 @@ namespace Ogre
+         frame.size.height   = height;
+         mMetalView.frame = frame;
+ #else
++        if( !mMetalView )
++        {
++            mMetalLayer.frame = CGRectMake( 0.0, 0.0, width, height );
++            windowMovedOrResized();
++            return;
++        }
+         mMetalView.frame = [mWindow.contentView bounds];
+ #endif
+         checkLayerSizeChanges();

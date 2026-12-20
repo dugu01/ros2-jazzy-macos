@@ -1,0 +1,36 @@
+{
+ "passed": true,
+ "problems": [],
+ "steps": [
+  {
+   "name": "bringup",
+   "passed": true,
+   "seconds": 5.3
+  },
+  {
+   "name": "camera sees the floor and the box",
+   "passed": true,
+   "floor_m": -0.0017,
+   "box_top_m": 0.0709,
+   "box_points": 712
+  },
+  {
+   "name": "sensors keep their rate",
+   "passed": true,
+   "points_hz": 4.8,
+   "scans_hz": 5.0,
+   "real_time": 1.0
+  },
+  {
+   "name": "box missing in the map",
+   "passed": true,
+   "cost": 201
+  },
+  {
+   "name": "robot runs into the box",
+   "passed": true,
+   "box_gap_m": 0.068,
+   "off_m": 1.82
+  }
+ ]
+}

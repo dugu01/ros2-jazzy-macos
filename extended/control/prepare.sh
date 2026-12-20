@@ -7,7 +7,7 @@ export GIT_CONFIG_KEY_1=pack.readReverseIndex GIT_CONFIG_VALUE_1=false
 repo=$1
 pin=$(awk -v key="$repo:" '$1==key {found=1} found && /version:/ {print $2;exit}' jazzy.repos devices/devices.repos)
 [[ -n $pin && $(git -C "src/$repo" rev-parse HEAD) == "$pin" ]] || { echo "Expected $repo revision $pin" >&2; exit 1; }
-for dir in control moveit devices nav2; do
+for dir in control moveit devices nav2 rendering; do
   patch=$dir/patches/$repo.patch
   [[ ! -f $patch ]] || break
 done

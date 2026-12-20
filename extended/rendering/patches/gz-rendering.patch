@@ -1,0 +1,501 @@
+diff --git a/ogre2/src/Ogre2RenderEngine.cc b/ogre2/src/Ogre2RenderEngine.cc
+index 46cbd49..6fe7470 100644
+--- a/ogre2/src/Ogre2RenderEngine.cc
++++ b/ogre2/src/Ogre2RenderEngine.cc
+@@ -385,13 +385,18 @@ bool Ogre2RenderEngine::LoadImpl(
+   if (it != _params.end())
+     std::istringstream(it->second) >> this->winID;
+ 
++#ifdef __APPLE__
++  // Metal is the default here. An OpenGL context or metal=0 selects OpenGL.
++  if (!this->useCurrentGLContext)
++    this->dataPtr->graphicsAPI = GraphicsAPI::METAL;
++#endif
+   it = _params.find("metal");
+   if (it != _params.end())
+   {
+-    bool useMetal;
++    bool useMetal = false;
+     std::istringstream(it->second) >> useMetal;
+-    if(useMetal)
+-        this->dataPtr->graphicsAPI = GraphicsAPI::METAL;
++    this->dataPtr->graphicsAPI =
++        useMetal ? GraphicsAPI::METAL : GraphicsAPI::OPENGL;
+   }
+ 
+ #ifdef OGRE_BUILD_RENDERSYSTEM_VULKAN
+@@ -1231,6 +1236,15 @@ std::string Ogre2RenderEngine::CreateRenderWindow(const std::string &_handle,
+   // Hide window if dimensions are less than or equal to one.
+   params["border"] = "none";
+ 
++#if defined(__APPLE__)
++  // The dummy window needs no real one, so that a server runs without display.
++  if (this->dataPtr->graphicsAPI == GraphicsAPI::METAL && _width <= 1 &&
++      _height <= 1 && (_handle.empty() || _handle == "0"))
++  {
++    params["windowType"] = "null";
++  }
++#endif
++
+   std::ostringstream stream;
+   stream << "OgreWindow(0)" << "_" << _handle;
+ 
+diff --git a/ogre2/src/media/materials/programs/Metal/gaussian_noise_depth_fs.metal b/ogre2/src/media/materials/programs/Metal/gaussian_noise_depth_fs.metal
+index 09a3d74..f9cf0ec 100644
+--- a/ogre2/src/media/materials/programs/Metal/gaussian_noise_depth_fs.metal
++++ b/ogre2/src/media/materials/programs/Metal/gaussian_noise_depth_fs.metal
+@@ -1,107 +1,119 @@
+-/*
+- * Copyright (C) 2019 Open Source Robotics Foundation
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *     http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- *
+- */
+- 
+-// For details and documentation see: gaussian_noise_fs.glsl
+-
+-#include <metal_stdlib>
+-using namespace metal;
+-
+-struct PS_INPUT
+-{
+-  float2 uv0;
+-};
+-
+-struct Params
+-{
+-  // Random values sampled on the CPU, which we'll use as offsets into our 2-D
+-  // pseudo-random sampler here.
+-  float3 offsets;
+-  // Mean of the Gaussian distribution that we want to sample from.
+-  float mean;
+-  // Standard deviation of the Gaussian distribution that we want to sample from.
+-  float stddev;
+-};
+-
+-#define PI 3.14159265358979323846264
+-
+-float rand(float2 co)
+-{
+-  // This one-liner can be found in many places, including:
+-  // http://stackoverflow.com/questions/4200224/random-noise-functions-for-glsl
+-  // I can't find any explanation for it, but experimentally it does seem to
+-  // produce approximately uniformly distributed values in the interval [0,1].
+-  float r = fract(sin(dot(co.xy, float2(12.9898,78.233))) * 43758.5453);
+-
+-  // Make sure that we don't return 0.0
+-  if(r == 0.0)
+-    return 0.000000000001;
+-  else
+-    return r;
+-}
+-
+-float4 gaussrand(float2 co, float3 offsets, float mean, float stddev)
+-{
+-  // Box-Muller method for sampling from the normal distribution
+-  // http://en.wikipedia.org/wiki/Normal_distribution#Generating_values_from_normal_distribution
+-  // This method requires 2 uniform random inputs and produces 2
+-  // Gaussian random outputs.  We'll take a 3rd random variable and use it to
+-  // switch between the two outputs.
+-
+-  float U, V, R, Z;
+-  // Add in the CPU-supplied random offsets to generate the 3 random values that
+-  // we'll use.
+-  U = rand(co + float2(offsets.x, offsets.x));
+-  V = rand(co + float2(offsets.y, offsets.y));
+-  R = rand(co + float2(offsets.z, offsets.z));
+-  // Switch between the two random outputs.
+-  if(R < 0.5)
+-    Z = sqrt(-2.0 * log(U)) * sin(2.0 * PI * V);
+-  else
+-    Z = sqrt(-2.0 * log(U)) * cos(2.0 * PI * V);
+-
+-  // Apply the stddev and mean.
+-  Z = Z * stddev + mean;
+-
+-  // Return it as a vec4, to be added to the input ("true") color.
+-  return float4(Z, Z, Z, 0.0);
+-}
+-
+-fragment float4 main_metal
+-(
+-  PS_INPUT inPs [[stage_in]],
+-  texture2d<float> RT [[texture(0)]],
+-  sampler rtSampler [[sampler(0)]],
+-  // constant float3 &offsets	[[buffer(PARAMETER_SLOT)]],
+-  // constant float &mean	[[buffer(PARAMETER_SLOT)]],
+-  // constant float &stddev	[[buffer(PARAMETER_SLOT)]]
+-  constant Params &p [[buffer(PARAMETER_SLOT)]]
+-)
+-{
+-  // Add the sampled noise to the input color and clamp the result to a valid
+-  // range.
+-  // note that an exponent is added to sampled noise, i.e. pow(noise, x),
+-  // which produces more consistent result with ogre1.x
+-  float z = gaussrand(inPs.uv0.xy, p.offsets, p.mean, p.stddev).x;
+-  float n = pow(abs(z), 2.1);
+-  if (z < 0)
+-    n = -n;
+-
+-  float4 texColor = RT.sample(rtSampler, inPs.uv0.xy);
+-  float4 fragColor = clamp(texColor + float4(n, n, n, 0.0), 0.0, 1.0);
+-
+-  return fragColor;
+-}
++/*
++ * Copyright (C) 2019 Open Source Robotics Foundation
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ *
++ */
++ 
++// For details and documentation see: gaussian_noise_fs.glsl
++
++#include <metal_stdlib>
++using namespace metal;
++
++struct PS_INPUT
++{
++  float2 uv0;
++};
++
++struct Params
++{
++  // Random values sampled on the CPU, which we'll use as offsets into our 2-D
++  // pseudo-random sampler here.
++  float3 offsets;
++  // Mean of the Gaussian distribution that we want to sample from.
++  float mean;
++  // Standard deviation of the Gaussian distribution that we want to sample from.
++  float stddev;
++};
++
++#define PI 3.14159265358979323846264
++
++float rand(float2 co)
++{
++  // This one-liner can be found in many places, including:
++  // http://stackoverflow.com/questions/4200224/random-noise-functions-for-glsl
++  // I can't find any explanation for it, but experimentally it does seem to
++  // produce approximately uniformly distributed values in the interval [0,1].
++  float r = fract(sin(dot(co.xy, float2(12.9898,78.233))) * 43758.5453);
++
++  // Make sure that we don't return 0.0
++  if(r == 0.0)
++    return 0.000000000001;
++  else
++    return r;
++}
++
++float4 gaussrand(float2 co, float3 offsets, float mean, float stddev)
++{
++  // Box-Muller method for sampling from the normal distribution
++  // http://en.wikipedia.org/wiki/Normal_distribution#Generating_values_from_normal_distribution
++  // This method requires 2 uniform random inputs and produces 2
++  // Gaussian random outputs.  We'll take a 3rd random variable and use it to
++  // switch between the two outputs.
++
++  float U, V, R, Z;
++  // Add in the CPU-supplied random offsets to generate the 3 random values that
++  // we'll use.
++  U = rand(co + float2(offsets.x, offsets.x));
++  V = rand(co + float2(offsets.y, offsets.y));
++  R = rand(co + float2(offsets.z, offsets.z));
++  // Switch between the two random outputs.
++  if(R < 0.5)
++    Z = sqrt(-2.0 * log(U)) * sin(2.0 * PI * V);
++  else
++    Z = sqrt(-2.0 * log(U)) * cos(2.0 * PI * V);
++
++  // Apply the stddev and mean.
++  Z = Z * stddev + mean;
++
++  // Return it as a vec4, to be added to the input ("true") color.
++  return float4(Z, Z, Z, 0.0);
++}
++
++uint pack(float4 color)
++{
++  uint4 c = uint4(round(color * 255.0));
++  return (c.x << 24) | (c.y << 16) | (c.z << 8) | c.w;
++}
++
++float4 unpack(uint rgba)
++{
++  return float4(rgba >> 24 & 0xFF, rgba >> 16 & 0xFF, rgba >> 8 & 0xFF,
++      rgba & 0xFF) / 255.0;
++}
++
++// The points are stored as integers, see depth_camera_final_fs.metal.
++fragment uint4 main_metal
++(
++  PS_INPUT inPs [[stage_in]],
++  float4 position [[position]],
++  texture2d<uint> RT [[texture(0)]],
++  constant Params &p [[buffer(PARAMETER_SLOT)]]
++)
++{
++  uint4 point = RT.read(uint2(position.xy), 0);
++  float z = gaussrand(inPs.uv0.xy, p.offsets, p.mean, p.stddev).x;
++
++  // apply noise to xyz
++  float3 xyz = as_type<float3>(point.xyz) + float3(z, z, z);
++
++  // apply noise to color
++  // note that an exponent is added to sampled noise, i.e. pow(noise, x),
++  // which produces more consistent result with ogre1.x
++  float n = pow(abs(z), 2.1);
++  if (z < 0)
++    n = -n;
++  float4 color = clamp(unpack(point.a) + float4(n, n, n, 0.0), 0.0, 1.0);
++
++  return uint4(as_type<uint3>(xyz), pack(color));
++}
+diff --git a/test/common_test/GlobalIllumination_TEST.cc b/test/common_test/GlobalIllumination_TEST.cc
+index 834c58b..3a35789 100644
+--- a/test/common_test/GlobalIllumination_TEST.cc
++++ b/test/common_test/GlobalIllumination_TEST.cc
+@@ -35,10 +35,6 @@ class GlobalIlluminationTest : public CommonRenderingTest
+ /////////////////////////////////////////////////
+ TEST_F(GlobalIlluminationTest, GlobalIlluminationVct)
+ {
+-#ifdef __APPLE__
+-  GTEST_SKIP() << "Unsupported on apple.";
+-#endif
+-
+   // \todo(anyone) test fails on github action but pass on other
+   // ubuntu jenkins CI. Need to investigate further.
+   // Github action sets the MESA_GL_VERSION_OVERRIDE variable
+@@ -114,10 +110,6 @@ TEST_F(GlobalIlluminationTest, GlobalIlluminationVct)
+ /////////////////////////////////////////////////
+ TEST_F(GlobalIlluminationTest, GlobalIlluminationCiVct)
+ {
+-#ifdef __APPLE__
+-  GTEST_SKIP() << "Unsupported on apple.";
+-#endif
+-
+   // \todo(anyone) test fails on github action but pass on other
+   // ubuntu jenkins CI. Need to investigate further.
+   // Github action sets the MESA_GL_VERSION_OVERRIDE variable
+diff --git a/test/integration/gpu_rays.cc b/test/integration/gpu_rays.cc
+index d69a146..73df6f5 100644
+--- a/test/integration/gpu_rays.cc
++++ b/test/integration/gpu_rays.cc
+@@ -138,10 +138,6 @@ TEST_F(GpuRaysTest, GZ_UTILS_TEST_DISABLED_ON_WIN32(CreateRemove))
+ {
+   CHECK_UNSUPPORTED_ENGINE("optix");
+ 
+-  #ifdef __APPLE__
+-    GTEST_SKIP() << "Unsupported on apple, see issue #35.";
+-  #endif
+-
+   ScenePtr scene = engine->CreateScene("scene");
+   ASSERT_NE(nullptr, scene);
+ 
+@@ -189,10 +185,6 @@ TEST_F(GpuRaysTest, GZ_UTILS_TEST_DISABLED_ON_WIN32(RaysUnitBox))
+ {
+   CHECK_UNSUPPORTED_ENGINE("optix");
+ 
+-  #ifdef __APPLE__
+-    GTEST_SKIP() << "Unsupported on apple, see issue #35.";
+-  #endif
+-
+   // Test GPU rays with 3 boxes in the world.
+   // First GPU rays at identity orientation, second at 90 degree roll
+   // First place 2 of 3 boxes within range and verify range values.
+@@ -363,10 +355,6 @@ TEST_F(GpuRaysTest, GZ_UTILS_TEST_DISABLED_ON_WIN32(RaysUnitBox))
+ TEST_F(GpuRaysTest, GZ_UTILS_TEST_DISABLED_ON_WIN32(LaserVertical))
+ {
+   CHECK_UNSUPPORTED_ENGINE("optix");
+-  #ifdef __APPLE__
+-    GTEST_SKIP() << "Unsupported on apple, see issue #35.";
+-  #endif
+-
+   // Test a rays that has a vertical range component.
+   // Place a box within range and verify range values,
+   // then move the box out of range and verify range values
+@@ -489,10 +477,6 @@ TEST_F(GpuRaysTest, RaysParticles)
+ {
+   // Ogre2 is the only engine with particle effects
+   CHECK_SUPPORTED_ENGINE("ogre2");
+-  #ifdef __APPLE__
+-    GTEST_SKIP() << "Unsupported on apple, see issue #35.";
+-  #endif
+-
+   // Test GPU ray with 3 boxes in the world.
+   // Add noise in btewen GPU ray and box in the center
+ 
+@@ -689,10 +673,6 @@ TEST_F(GpuRaysTest, RaysParticles)
+ TEST_F(GpuRaysTest, GZ_UTILS_TEST_DISABLED_ON_WIN32(SingleRay))
+ {
+   CHECK_UNSUPPORTED_ENGINE("optix");
+-  #ifdef __APPLE__
+-    GTEST_SKIP() << "Unsupported on apple, see issue #35.";
+-  #endif
+-
+   // Test single ray box intersection.
+   // Place ray above box looking downwards
+   // ray should intersect with center of box
+@@ -777,10 +757,6 @@ TEST_F(GpuRaysTest, GZ_UTILS_TEST_DISABLED_ON_WIN32(SingleRay))
+ TEST_F(GpuRaysTest, GZ_UTILS_TEST_DISABLED_ON_WIN32(Visibility))
+ {
+   CHECK_UNSUPPORTED_ENGINE("optix");
+-#ifdef __APPLE__
+-  GTEST_SKIP() << "Unsupported on apple, see issue #35.";
+-#endif
+-
+   // Test GPU rays with 3 boxes in the world.
+   // One of the boxes has visibility flags set to a value that
+   // makes it invisible to the sensor
+@@ -886,10 +862,6 @@ TEST_F(GpuRaysTest, GZ_UTILS_TEST_DISABLED_ON_WIN32(Visibility))
+ TEST_F(GpuRaysTest, GZ_UTILS_TEST_DISABLED_ON_WIN32(Heightmap))
+ {
+   CHECK_UNSUPPORTED_ENGINE("optix");
+-#ifdef __APPLE__
+-  GTEST_SKIP() << "Unsupported on apple, see issue #35.";
+-#endif
+-
+   // \todo(anyone) test fails on github action but pass on other
+   // builds. Need to investigate further.
+   // Github action sets the MESA_GL_VERSION_OVERRIDE variable
+diff --git a/test/integration/lidar_visual.cc b/test/integration/lidar_visual.cc
+index 40365aa..e64a679 100644
+--- a/test/integration/lidar_visual.cc
++++ b/test/integration/lidar_visual.cc
+@@ -134,10 +134,6 @@ TEST_F(LidarVisualTest, Configure)
+ TEST_F(LidarVisualTest, GZ_UTILS_TEST_DISABLED_ON_WIN32(RaysUnitBox))
+ {
+   CHECK_UNSUPPORTED_ENGINE("optix");
+-  #ifdef __APPLE__
+-    GTEST_SKIP() << "Unsupported on apple, see issue #35.";
+-  #endif
+-
+   // Test lidar visual with 3 boxes in the world, using reading from GPU rays
+   // First GPU rays at identity orientation, second at 90 degree roll
+   // First place 2 of 3 boxes within range and verify range values from lidar.
+@@ -360,10 +356,6 @@ TEST_F(LidarVisualTest, GZ_UTILS_TEST_DISABLED_ON_WIN32(RaysUnitBox))
+ TEST_F(LidarVisualTest, GZ_UTILS_TEST_DISABLED_ON_WIN32(LaserVertical))
+ {
+   CHECK_UNSUPPORTED_ENGINE("optix");
+-  #ifdef __APPLE__
+-    GTEST_SKIP() << "Unsupported on apple, see issue #35.";
+-  #endif
+-
+   // Test a rays that has a vertical range component.
+   // Place a box within range and verify range values,
+   // then move the box out of range and verify range values
+diff --git a/test/integration/load_unload.cc b/test/integration/load_unload.cc
+index d3b6d4c..4df8417 100644
+--- a/test/integration/load_unload.cc
++++ b/test/integration/load_unload.cc
+@@ -48,7 +48,7 @@ class LoadUnloadTest : public testing::Test
+ };
+ 
+ /////////////////////////////////////////////////
+-TEST_F(LoadUnloadTest, GZ_UTILS_TEST_DISABLED_ON_MAC(Thread))
++TEST_F(LoadUnloadTest, Thread)
+ {
+   // verify that we can load and unload the render engine in a thread
+   std::thread renderThread = std::thread(&LoadUnloadTest::RenderThread, this);
+diff --git a/test/integration/render_pass.cc b/test/integration/render_pass.cc
+index 0ba042b..53719bf 100644
+--- a/test/integration/render_pass.cc
++++ b/test/integration/render_pass.cc
+@@ -160,7 +160,7 @@ TEST_F(RenderPassTest, GZ_UTILS_TEST_DISABLED_ON_WIN32(GaussianNoise))
+ }
+ 
+ /////////////////////////////////////////////////
+-TEST_F(RenderPassTest, GZ_UTILS_TEST_DISABLED_ON_MAC(DepthGaussianNoise))
++TEST_F(RenderPassTest, DepthGaussianNoise)
+ {
+   CHECK_RENDERPASS_SUPPORTED();
+   CHECK_SUPPORTED_ENGINE("ogre2");
+diff --git a/test/integration/scene.cc b/test/integration/scene.cc
+index 6954d15..ff0dc01 100644
+--- a/test/integration/scene.cc
++++ b/test/integration/scene.cc
+@@ -127,10 +127,6 @@ TEST_F(SceneTest, GZ_UTILS_TEST_DISABLED_ON_WIN32(VisualAt))
+   // Optix doesn't support RayQuery
+   CHECK_UNSUPPORTED_ENGINE("optix");
+ 
+-#ifdef __APPLE__
+-  GTEST_SKIP() << "Test is flaky on macOS, see issue #170.";
+-#endif
+-
+   ScenePtr scene = engine->CreateScene("scene");
+   ASSERT_NE(nullptr, scene);
+ 
+diff --git a/test/integration/shadows.cc b/test/integration/shadows.cc
+index d80f030..0deb560 100644
+--- a/test/integration/shadows.cc
++++ b/test/integration/shadows.cc
+@@ -133,11 +133,8 @@ TEST_F(ShadowsTest, GZ_UTILS_TEST_DISABLED_ON_WIN32(Shadows))
+           unshaded += r + g + b;
+       }
+     }
+-    // Test currently fails on macOS
+-#ifndef __APPLE__
+     // left side of image should be significanly darker than the right side
+     EXPECT_LT(shaded, unshaded);
+-#endif
+   }
+ 
+   // disable shadows and verify shades
+@@ -173,11 +170,8 @@ TEST_F(ShadowsTest, GZ_UTILS_TEST_DISABLED_ON_WIN32(Shadows))
+           right += r + g + b;
+       }
+     }
+-    // Test currently fails on macOS
+-#ifndef __APPLE__
+     // left side of image should be similar to right side
+     EXPECT_NEAR(left, right, 5);
+-#endif
+   }
+ 
+   // Clean up materials
+diff --git a/test/integration/thermal_camera.cc b/test/integration/thermal_camera.cc
+index 1ff1d3b..32524ca 100644
+--- a/test/integration/thermal_camera.cc
++++ b/test/integration/thermal_camera.cc
+@@ -182,10 +182,8 @@ TEST_F(ThermalCameraTest,
+       for (unsigned int j = 0; j < thermalCamera->ImageWidth(); ++j)
+       {
+         float temp = thermalData[step + j] * linearResolution;
+-#ifndef __APPLE__
+         // https://github.com/gazebosim/gz-rendering/issues/253
+         EXPECT_NEAR(boxTemp, temp, boxTempRange);
+-#endif
+       }
+     }
+ 
+@@ -346,10 +344,8 @@ TEST_F(ThermalCameraTest,
+       for (unsigned int j = 0; j < thermalCamera->ImageWidth(); ++j)
+       {
+         float temp = thermalData[step + j] * linearResolution;
+-#ifndef __APPLE__
+         // https://github.com/gazebosim/gz-rendering/issues/253
+         EXPECT_NEAR(boxTemp, temp, boxTempRange);
+-#endif
+       }
+     }
+ 

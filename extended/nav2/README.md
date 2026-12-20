@@ -18,12 +18,13 @@ PIXI_CACHE_DIR="$PWD/.cache/pixi" .tools/pixi install --locked --manifest-path e
 .pixi/envs/default/bin/python -m pip install --only-binary=:all: --no-deps --require-hashes --target extended/nav2/.python -r extended/nav2/requirements.txt
 bash extended/nav2/gazebo.sh
 bash extended/nav2/build.sh
+bash extended/rendering/build.sh
 bash extended/nav2/test.sh
 bash extended/nav2/drive.sh
 bash extended/nav2/reset.sh
 ```
 
-`gazebo.sh` replaces three libraries of the installed Gazebo, see below. `build.sh` and `test.sh` accept package names. `JOBS` and `WORKERS` set the number of compiler processes and of packages at a time, 2 each by default. The build stops if less than 1 GB is free. `CTEST_ARGS=--rerun-failed` repeats failed tests only. `nav2_system_tests` drives a robot in Gazebo, so run nothing next to it.
+`gazebo.sh` replaces three libraries of the installed Gazebo, see below. The laser of the simulated TurtleBot is rendered, so prepare the [rendered sensors](../rendering/README.md) before the tests. `build.sh` and `test.sh` accept package names. `JOBS` and `WORKERS` set the number of compiler processes and of packages at a time, 2 each by default. The build stops if less than 1 GB is free. `CTEST_ARGS=--rerun-failed` repeats failed tests only. `nav2_system_tests` drives a robot in Gazebo, so run nothing next to it.
 
 To start the TurtleBot 3 with the launch file of Nav2 and the RViz panels, start Bash and run:
 
@@ -61,6 +62,8 @@ The last four runs, two with all servers in one process on Cyclone DDS and two w
 | Route graph | 17 cm | 30 cm |
 | Dock, undock | 4 cm, 8 cm | 33 cm |
 
+These runs used Gazebo's CPU lidar. With the laser rendered on the graphics card, as upstream has it, one run on each middleware passed all 34 steps, with a goal error of at most 25 cm and 30 cm to the pillars.
+
 All steps are in [evidence](evidence).
 
 ## Settings that matter
@@ -91,8 +94,8 @@ The upstream checkouts stay unmodified. [prepare.sh](../control/prepare.sh) copi
 | Waypoint follower, DWB and system tests | Tests that waited on a lock they did not own, freed the memory of a costmap or compared floats bit by bit |
 | ros_gz_sim | Empty name filters work. Threads end before their objects are destroyed. The state copy is only used under its lock |
 | ros_gz_bridge, ros_gz_image | The programs wait for the thread that handles signals. It could still run while the program unloaded its libraries, and crash. The [costmap marker tool](../navigation/costmap-overrides.patch) had the same error |
-| TurtleBot 3 and 4 simulation | The laser scanner runs on the CPU. The graphics card version needs OpenGL features that macOS lacks |
-| Gazebo packages | OGRE Next is not required. DART comes from the [engine overlay](../dart/README.md) |
+| TurtleBot 3 simulation | Position of the depth camera, see the [rendered sensors](../rendering/README.md) |
+| Gazebo packages | OGRE Next comes from the [rendered sensors](../rendering/README.md) instead of a vendor package. DART comes from the [engine overlay](../dart/README.md) |
 
 Gazebo itself could crash when the simulation was reset. These errors are not specific to macOS. `gazebo.sh` builds the pinned sources with [gz-sim.patch](patches/gz-sim.patch) and [gz-common.patch](patches/gz-common.patch):
 
@@ -112,7 +115,6 @@ Three errors in the core were found. A lifecycle node that was destroyed while a
 ## Not tested
 
 - Physical robots
-- Cameras and lidars that Gazebo renders on the graphics card
 - The depot and warehouse worlds of the TurtleBot 4, which download models from the internet
 
 In one run with separate processes on Fast DDS several servers needed more than 5 seconds to stop and two were killed. It did not happen again in six stops made for this purpose and in the later runs. The cause is not known.

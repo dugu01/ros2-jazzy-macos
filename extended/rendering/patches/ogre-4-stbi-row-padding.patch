@@ -1,0 +1,35 @@
+From 96a3bb016b2c9b4f9cca9df1a65d619220e21d78 Mon Sep 17 00:00:00 2001
+From: Michal Sojka <michal.sojka@cvut.cz>
+Date: Sat, 21 Feb 2026 16:20:09 +0100
+Subject: [PATCH] Handle row padding correctly for 1, 2 and 4-channel images in
+ STBICodec
+
+STBI returns pixel data without any inter-row padding, but OGRE always
+aligns rows to 4 bytes.
+---
+ OgreMain/src/OgreSTBICodec.cpp | 11 ++++++++++-
+ 1 file changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/OgreMain/src/OgreSTBICodec.cpp b/OgreMain/src/OgreSTBICodec.cpp
+index 2602d36816dc5f390f8ade2de32a85b484e79341..38ede5bed0628ec3fe3c9c2399b2039776a81f6d 100644
+--- a/OgreMain/src/OgreSTBICodec.cpp
++++ b/OgreMain/src/OgreSTBICodec.cpp
+@@ -166,8 +166,17 @@ namespace Ogre {
+ 
+         imgData->box.data = OGRE_MALLOC_SIMD( imgData->box.bytesPerImage, MEMCATEGORY_RESOURCE );
+ 
+-        if( components != 3 )
++        if( components != 3 && imgData->box.bytesPerImage == width * components )
+             memcpy( imgData->box.data, pixelData, imgData->box.bytesPerImage );
++        else if( components != 3 )
++        {
++            for( size_t y = 0; y < (size_t)height; ++y )
++            {
++                uint8 *pDst = reinterpret_cast<uint8 *>( imgData->box.at( 0u, y, 0u ) );
++                uint8 const *pSrc = pixelData + y * width * components;
++                memcpy(pDst, pSrc, width * components);
++            }
++        }
+         else
+         {
+             for( size_t y = 0; y < (size_t)height; ++y )

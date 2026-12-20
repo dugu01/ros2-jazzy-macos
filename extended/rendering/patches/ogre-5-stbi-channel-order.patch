@@ -1,0 +1,43 @@
+From 960aabcda2f0ba5d2281d742506aab3e3e91b396 Mon Sep 17 00:00:00 2001
+From: Taylor Howard <taylorhoward@me.com>
+Date: Thu, 9 Apr 2026 13:57:51 +1000
+Subject: [PATCH] Fix RGB channel swap in STBICodec RGB-to-RGBA conversion
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+stb_image always returns pixel data in RGB byte order, but the
+variable names in the 3-component conversion loop (b, g, r) assume
+BGR order. The code then writes r, g, b — which actually outputs
+B, G, R — into a buffer declared as PFG_RGBA8_UNORM (R first),
+swapping the red and blue channels.
+
+Fix by writing b, g, r (preserving stb's native RGB order), which
+matches the correct behaviour already present on master (v3-0).
+
+The visual effect of this bug is that all 3-channel RGB textures
+rendered through the STB codec have red and blue swapped (e.g. brown
+skin appears blue, lime-green appears teal). See the screenshots in
+osrf/homebrew-simulation#3394 (comment 4101535199) for an example.
+
+Co-Authored-By: Claude Opus 4.6 <noreply@anthropic.com>
+---
+ OgreMain/src/OgreSTBICodec.cpp | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/OgreMain/src/OgreSTBICodec.cpp b/OgreMain/src/OgreSTBICodec.cpp
+index 38ede5bed0628ec3fe3c9c2399b2039776a81f6d..f70cc52ec5f59dc701a4583ef104762a941c935a 100644
+--- a/OgreMain/src/OgreSTBICodec.cpp
++++ b/OgreMain/src/OgreSTBICodec.cpp
+@@ -189,9 +189,9 @@ namespace Ogre {
+                     const uint8 g = *pSrc++;
+                     const uint8 r = *pSrc++;
+ 
+-                    *pDst++ = r;
+-                    *pDst++ = g;
+                     *pDst++ = b;
++                    *pDst++ = g;
++                    *pDst++ = r;
+                     *pDst++ = 0xFF;
+                 }
+             }

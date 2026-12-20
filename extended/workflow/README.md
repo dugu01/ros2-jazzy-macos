@@ -87,7 +87,7 @@ The unmodified bridge suite initially failed four of 18 CTest entries. On a repe
 
 ## Extending the robot
 
-1. Exercise Gazebo GPU rendering with camera and GPU lidar frames and measure overhead for large scenes with continuous contact solving.
+1. Cameras and GPU lidar work, see the [rendered sensors](../rendering/README.md). Measure overhead for large scenes with continuous contact solving.
 2. Check timestamps across pause, reset and looping playback. Extend the flat-floor test to turning and slip.
 3. Use SLAM Toolbox to build and reload a map, then Nav2 to localize, reach a goal, avoid obstacles and recover from blocked paths. Compare the planned route and odometry to the independent chassis pose.
 4. Exercise ros2_control with mock hardware and test controller switching, command timeouts and fault handling before physical trials. MoveIt 2 is relevant to a robot with a manipulator.

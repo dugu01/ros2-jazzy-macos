@@ -70,6 +70,6 @@ Upstream packages retain their own licenses. The imported driver and test files 
 
 ## Simulation and test progress
 
-The [motor control guide](extended/control/README.md) covers ros2_control and the standard controllers with simulated motors. The [MoveIt guide](extended/moveit/README.md) covers arm planning around obstacles. The [device guide](extended/devices/README.md) covers point clouds, serial ports and joysticks.
+The [motor control guide](extended/control/README.md) covers ros2_control and the standard controllers with simulated motors. The [MoveIt guide](extended/moveit/README.md) covers arm planning around obstacles. The [device guide](extended/devices/README.md) covers point clouds, serial ports and joysticks. The [camera guide](extended/rendering/README.md) covers simulated cameras, depth cameras and rendered lidar.
 
 See the [Gazebo robot workflow](extended/workflow/README.md) for the SDF world, bridge and motion check. The [resumed test report](docs/resumed-tests.tsv) supplements the [build inventory](docs/compatibility.tsv). Always consult the latest [development checkpoint](DEVELOPMENT_STATUS.md) for remaining failures and limited components.

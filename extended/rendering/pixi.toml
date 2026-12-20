@@ -1,0 +1,8 @@
+[workspace]
+name = "gazebo-rendering"
+channels = ["conda-forge"]
+platforms = [{ name = "osx-arm64-macos-14-0", subdir = "osx-arm64", macos = "14.0" }]
+
+[dependencies]
+rapidjson = "*"
+libtheora = "*"

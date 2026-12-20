@@ -1,0 +1,49 @@
+From 6168a0400d22b22a97e97e5f3751d339f2c52542 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Carlos=20Ag=C3=BCero?= <caguero@honurobotics.com>
+Date: Mon, 26 Oct 2026 08:26:16 +0000
+Subject: [PATCH] Fix GpuProgramParameters compile error with Clang in C++20
+ mode
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Assisted-by: Claude Opus 5.5
+Signed-off-by: Carlos Agüero <caguero@honurobotics.com>
+---
+ OgreMain/include/OgreGpuProgramParams.h | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/OgreMain/include/OgreGpuProgramParams.h b/OgreMain/include/OgreGpuProgramParams.h
+index f8205a68d864c7428f7c4017190218e4c83cd514..2138a86afa1728dbbc8f2db58e1452caaf99d001 100644
+--- a/OgreMain/include/OgreGpuProgramParams.h
++++ b/OgreMain/include/OgreGpuProgramParams.h
+@@ -1504,7 +1504,7 @@ namespace Ogre {
+ 
+     public:
+         GpuProgramParameters();
+-        ~GpuProgramParameters() {}
++        ~GpuProgramParameters() = default;
+ 
+         /// Copy constructor
+         GpuProgramParameters(const GpuProgramParameters& oth);
+@@ -1963,7 +1963,7 @@ namespace Ogre {
+         /** Gets an iterator over the automatic constant bindings currently in place. */
+         AutoConstantIterator getAutoConstantIterator(void) const;
+         /// Gets the number of int constants that have been set
+-        size_t getAutoConstantCount(void) const { return mAutoConstants.size(); }
++        size_t getAutoConstantCount( void ) const;
+         /** Gets a specific Auto Constant entry if index is in valid range
+             otherwise returns a NULL
+             @param index which entry is to be retrieved
+@@ -2494,6 +2494,11 @@ namespace Ogre {
+         }
+     };
+ 
++    inline size_t GpuProgramParameters::getAutoConstantCount( void ) const
++    {
++        return mAutoConstants.size();
++    }
++
+     /** @} */
+     /** @} */
+ }

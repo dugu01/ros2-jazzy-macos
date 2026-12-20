@@ -1,0 +1,191 @@
+{
+ "passed": true,
+ "results": {
+  "all topics arrive": {
+   "passed": true,
+   "seconds": 6.69689
+  },
+  "color image": {
+   "passed": true,
+   "overlap": 0.98254,
+   "agreement": 1.0
+  },
+  "rgbd color image": {
+   "passed": true,
+   "overlap": 0.99569,
+   "agreement": 1.0
+  },
+  "depth image": {
+   "passed": true,
+   "median": 0.0,
+   "p99": 0.00391,
+   "worst": 0.01021,
+   "free": 1.0,
+   "share": 0.49669
+  },
+  "rgbd depth image": {
+   "passed": true,
+   "median": 0.0,
+   "p99": 0.00391,
+   "worst": 0.01021,
+   "free": 1.0,
+   "share": 0.49669
+  },
+  "depth/points distance": {
+   "passed": true,
+   "median": 0.0,
+   "p99": 0.00391,
+   "worst": 0.01021,
+   "free": 1.0,
+   "share": 0.49669
+  },
+  "depth/points direction": {
+   "passed": true,
+   "p99": 0.0
+  },
+  "rgbd/points distance": {
+   "passed": true,
+   "median": 0.0,
+   "p99": 0.00391,
+   "worst": 0.01021,
+   "free": 1.0,
+   "share": 0.49669
+  },
+  "rgbd/points direction": {
+   "passed": true,
+   "p99": 0.0
+  },
+  "camera info": {
+   "passed": true,
+   "focal": 467.74273,
+   "expected": 467.7427
+  },
+  "compressed image": {
+   "passed": true,
+   "overlap": 0.98745,
+   "agreement": 1.0
+  },
+  "thermal image": {
+   "passed": true,
+   "hot": 328.96,
+   "hot_spread": 0.0,
+   "cold": 300.0,
+   "cold_spread": 0.0
+  },
+  "segmentation": {
+   "passed": true,
+   "agreement": 1.0,
+   "everywhere": 0.99978
+  },
+  "bounding boxes": {
+   "passed": true,
+   "worst_pixels": 1.0
+  },
+  "wide angle image": {
+   "passed": true,
+   "overlap": 0.97282,
+   "agreement": 1.0
+  },
+  "gpu/points range": {
+   "passed": true,
+   "median": 0.02169,
+   "p99": 0.24435,
+   "worst": 0.38067,
+   "beyond_pixel": 0.00047,
+   "share": 0.31752
+  },
+  "gpu/points direction": {
+   "passed": true,
+   "worst": 0.0
+  },
+  "cpu/points range": {
+   "passed": true,
+   "median": 0.0,
+   "p99": 0.0,
+   "worst": 0.0,
+   "beyond_pixel": 0.0,
+   "share": 0.31752
+  },
+  "cpu/points direction": {
+   "passed": true,
+   "worst": 0.0
+  },
+  "gpu scan": {
+   "passed": true,
+   "ring": 7.0
+  },
+  "color/camera_info rate": {
+   "passed": true,
+   "step": 0.1,
+   "longest": 0.1
+  },
+  "depth rate": {
+   "passed": true,
+   "step": 0.1,
+   "longest": 0.1
+  },
+  "depth/points rate": {
+   "passed": true,
+   "step": 0.1,
+   "longest": 0.1
+  },
+  "rgbd/image rate": {
+   "passed": true,
+   "step": 0.1,
+   "longest": 0.1
+  },
+  "rgbd/depth_image rate": {
+   "passed": true,
+   "step": 0.1,
+   "longest": 0.1
+  },
+  "rgbd/points rate": {
+   "passed": true,
+   "step": 0.1,
+   "longest": 0.1
+  },
+  "thermal rate": {
+   "passed": true,
+   "step": 0.1,
+   "longest": 0.1
+  },
+  "labels/labels_map rate": {
+   "passed": true,
+   "step": 0.1,
+   "longest": 0.1
+  },
+  "boxes rate": {
+   "passed": true,
+   "step": 0.1,
+   "longest": 0.1
+  },
+  "wide rate": {
+   "passed": true,
+   "step": 0.1,
+   "longest": 0.1
+  },
+  "gpu rate": {
+   "passed": true,
+   "step": 0.1,
+   "longest": 0.1
+  },
+  "gpu/points rate": {
+   "passed": true,
+   "step": 0.1,
+   "longest": 0.1
+  },
+  "cpu/points rate": {
+   "passed": true,
+   "step": 0.1,
+   "longest": 0.1
+  },
+  "color rate": {
+   "passed": true,
+   "step": 0.1,
+   "longest": 0.1
+  },
+  "gazebo ends by itself": {
+   "passed": true
+  }
+ }
+}

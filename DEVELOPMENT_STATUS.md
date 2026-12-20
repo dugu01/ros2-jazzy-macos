@@ -376,3 +376,20 @@ A simulated TurtleBot 3 drives with every planner, smoother and controller, foll
 The change in rcutils and the one in rclcpp_lifecycle affect all of ROS. The tests of rcutils, class_loader, pluginlib and rclcpp_components pass. One test of rcpputils compares the name of the working directory and failed in the temporary folder it ran in, because macOS reports /tmp as /private/tmp.
 
 Not tested: physical robots, sensors rendered by the graphics card, and the TurtleBot 4 worlds that need a download. The slow stop seen once on Fast DDS is described in the guide.
+
+## 2026-12-20 Simulated cameras and rendered lidar
+
+Gazebo renders its cameras and GPU lidars on macOS with OGRE Next and Metal, without a window on the server. The ROS packages for images are built in the overlay. Commands, results and limits are in [extended/rendering](extended/rendering/README.md).
+
+Nine sensors are compared with a calculated scene. All 35 checks pass on both middlewares. A simulated TurtleBot drives around a box that only its depth camera sees, and gets stuck on it without the camera. The Nav2 drive check passes all 34 steps with the rendered laser, once on each middleware, and the upstream Nav2 system tests pass with it too. Gazebo's standard window draws with Metal, and the live window with OpenGL still passes its drive.
+
+| Failure | Cause |
+| --- | --- |
+| OGRE Next did not build with Ninja | Its macOS files expect variables of Xcode |
+| The server opened a window | OGRE Next always draws to one with Metal. It now renders without |
+| No noise in depth images | The shader did not compile on Metal |
+| Sensor tests passed without testing | They choose no engine on macOS and skip every case. Setting one runs them |
+| Point clouds did not arrive | Large messages with best effort delivery |
+| Robot saw the box in the wrong place | The depth camera of the TurtleBot 3 was 11 cm too high in the simulation, on every system |
+
+Not tested: physical cameras, lens distortion, video recording and timing of large scenes.

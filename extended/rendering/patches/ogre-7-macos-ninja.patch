@@ -1,0 +1,52 @@
+Subject: Build the libraries on macOS with Ninja and the command line tools
+
+Run the framework steps only for frameworks, keep a given SDK path, and install plugins where the pkg-config file says.
+
+diff --git a/CMake/Utils/OgreConfigTargets.cmake b/CMake/Utils/OgreConfigTargets.cmake
+index d8e0208..6accdba 100644
+--- a/CMake/Utils/OgreConfigTargets.cmake
++++ b/CMake/Utils/OgreConfigTargets.cmake
+@@ -64,7 +64,7 @@ elseif (UNIX)
+   if(APPLE AND OGRE_BUILD_PLATFORM_APPLE_IOS)
+     set(OGRE_LIB_RELEASE_PATH "/Release")
+   endif(APPLE AND OGRE_BUILD_PLATFORM_APPLE_IOS)
+-  if (APPLE)
++  if (APPLE AND OGRE_BUILD_LIBS_AS_FRAMEWORKS)
+     set(OGRE_PLUGIN_PATH "/")
+   else()
+     set(OGRE_PLUGIN_PATH "/${OGRE_NEXT_PREFIX}")
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 2786e35..4279cd0 100755
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -363,7 +363,7 @@ elseif (APPLE AND NOT OGRE_BUILD_PLATFORM_APPLE_IOS)
+   if(CMAKE_GENERATOR STREQUAL "Unix Makefiles")
+     execute_process(COMMAND xcodebuild -version -sdk "${XCODE_ATTRIBUTE_SDKROOT}" Path | head -n 1 OUTPUT_VARIABLE CMAKE_OSX_SYSROOT)
+     string(REGEX REPLACE "(\r?\n)+$" "" CMAKE_OSX_SYSROOT "${CMAKE_OSX_SYSROOT}")
+-  else()
++  elseif(CMAKE_GENERATOR STREQUAL "Xcode" OR NOT CMAKE_OSX_SYSROOT)
+     set(CMAKE_OSX_SYSROOT macosx)
+   endif()
+ 
+diff --git a/OgreMain/CMakeLists.txt b/OgreMain/CMakeLists.txt
+index b698b84..51ffdd6 100644
+--- a/OgreMain/CMakeLists.txt
++++ b/OgreMain/CMakeLists.txt
+@@ -439,6 +439,8 @@ if (APPLE)
+         LINK_FLAGS "-framework IOKit -framework Cocoa -framework Carbon -framework OpenGL -framework CoreVideo"
+     )
+ 
++    # These steps edit the headers of the framework and use variables of Xcode.
++    if (OGRE_BUILD_LIBS_AS_FRAMEWORKS)
+     set(OGRE_OSX_BUILD_CONFIGURATION "$(PLATFORM_NAME)/$(CONFIGURATION)")
+   
+ 	add_custom_command(TARGET ${OGRE_NEXT}Main POST_BUILD
+@@ -467,6 +469,8 @@ if (APPLE)
+             )
+     endforeach()
+ 
++    endif ()
++
+     ogre_config_framework(${OGRE_NEXT}Main)
+   endif ()
+ 
