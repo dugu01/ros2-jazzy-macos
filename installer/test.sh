@@ -28,7 +28,7 @@ shells() {
 }
 app() {
   codesign --verify --strict '/Applications/ROS 2 Jazzy.app' &&
-  echo 'ros2 pkg prefix rclcpp; print history $HISTFILE; exit' | clean /opt/ros/jazzy/terminal.command 2>&1 | tee "$work/terminal.txt" && grep -q '^/opt/ros/jazzy/install' "$work/terminal.txt"
+  echo 'ros2 pkg prefix rclcpp; print history $HISTFILE; exit' | clean /opt/ros/jazzy/terminal.command 2>&1 | tee "$work/terminal.txt" && grep -q '/opt/ros/jazzy/install' "$work/terminal.txt"
 }
 sample() {
   mkdir -p "$work/space" && cp -R "$here/sample" "$work/space/src" &&

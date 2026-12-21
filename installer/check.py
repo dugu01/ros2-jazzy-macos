@@ -1,7 +1,8 @@
 """Look for files that would only work on the Mac that made the build.
 
 Usage: check.py [ROOT]. Fails on missing libraries, a wrong architecture or system
-version, and on paths of the build computer in files that are used later.
+version, and on paths of the build computer in the ROS packages. The other
+libraries keep paths of their makers, which are not used.
 """
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -60,7 +61,7 @@ def main():
             data = f.read(4)
             if data in MAGIC and path.suffix not in ('.class', '.pyc', '.o'):
                 images.append(path)
-            elif path.suffix in USED and 'conda-meta' not in path.parts and path.stat().st_size < 4_000_000:
+            elif path.suffix in USED and folders[0] in path.parents and path.stat().st_size < 4_000_000:
                 data += f.read()
                 if b'\0' in data[:1024]:
                     continue
@@ -93,7 +94,7 @@ def main():
             elif not place(ref, path).exists() or not str(place(ref, path).resolve()).startswith(str(ROOT)):
                 problems.append(f'missing or foreign library {ref}: {name}')
         for r in rpaths:
-            if FOREIGN.match(r.encode()):
+            if name.parts[0] == 'install' and FOREIGN.match(r.encode()):
                 foreign[(FOREIGN.match(r.encode())[1].decode(), 'search path in a library', name.parts[0])] += 1
                 examples.setdefault((FOREIGN.match(r.encode())[1].decode(), 'search path in a library', name.parts[0]), []).append(f'{name}: {r}')
     print(f'{len(images)} programs and libraries checked. {dict(lost)}')
@@ -104,7 +105,7 @@ def main():
     for line in problems[:200]:
         print('PROBLEM', line)
     print(f'{len(problems)} problems, {sum(foreign.values())} paths of the build computer')
-    return int(bool(problems))
+    return int(bool(problems or foreign))
 
 
 if __name__ == '__main__':

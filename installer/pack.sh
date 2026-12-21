@@ -9,7 +9,15 @@ target=$work/root/opt/ros/jazzy; mkdir -p "$target/.pixi/envs" "$work/root/Appli
 cp -cR "$root/install" "$target/"
 cp -cR "$root/.pixi/envs/default" "$target/.pixi/envs/"
 cp -R "$root/installer-licenses" "$target/licenses"
+cp -R "$here/license-texts/." "$target/licenses/libraries/"
 cp -R "$here/files/." "$target/"
+# This helper of colcon is for Intel only and could make macOS offer Rosetta. environment.sh turns it off.
+rm -rf "$target/.pixi/envs/default/share/colcon_notification"
+# Some libraries are first installed in the build folder and keep that place in their settings.
+grep -rlE --include='*.pc' --include='*.cmake' '/opt/ros/jazzy/build/[^/]+/[^/]+_install' "$target/install" | while read -r f; do
+  echo "Correcting ${f#"$target"/}"
+  sed -i '' -E 's#/opt/ros/jazzy/build/[^/]+/[^/;" ]+_install#/opt/ros/jazzy/install#g' "$f"
+done
 echo "$version" > "$target/.installed-by-pkg"
 app="$work/root/Applications/ROS 2 Jazzy.app"
 osacompile -o "$app" "$here/launcher.applescript"

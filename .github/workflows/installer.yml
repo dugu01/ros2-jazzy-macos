@@ -10,6 +10,10 @@ on:
       packages:
         description: Only these ROS packages and what they need, for a quick try
         default: ''
+      only_sources:
+        description: Only collect the sources of the GPL and LGPL libraries
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -17,7 +21,7 @@ env:
   VERSION: 0.1.0
 jobs:
   build:
-    if: inputs.build_run == ''
+    if: inputs.build_run == '' && !inputs.only_sources
     runs-on: macos-15
     timeout-minutes: 350
     env:
@@ -65,7 +69,7 @@ jobs:
             /opt/ros/jazzy/logs/
   package:
     needs: build
-    if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.build_run != '') }}
+    if: ${{ !cancelled() && !inputs.only_sources && (needs.build.result == 'success' || inputs.build_run != '') }}
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -111,3 +115,20 @@ jobs:
         with:
           name: try-logs-${{ matrix.os }}
           path: logs/
+  sources:
+    if: inputs.only_sources
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install the tools and libraries
+        run: bash bootstrap.sh
+      - name: Collect the sources
+        run: .pixi/envs/default/bin/python installer/sources.py . "$RUNNER_TEMP/sources"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: sources
+          path: ${{ runner.temp }}/sources/*.tar
+          compression-level: 0
+          retention-days: 14
