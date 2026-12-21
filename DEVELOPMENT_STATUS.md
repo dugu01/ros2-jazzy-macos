@@ -453,3 +453,15 @@ The source archive and the Git bundle were unpacked in a new folder and compared
 The test now draws eight times larger and averages, as a camera does. All limits are unchanged. With circle positions that are 1 % wrong it still fails, with an error of 9.3. All six tests of the package pass, and with that every step of `extended/test.sh` has passed.
 
 `triggered_boundingbox_camera` of gz-sensors failed once in the repeat and then passed 22 times. The test waits for one subscriber and reads what a second one stores.
+
+## 2026-12-21 Core on other macOS versions
+
+The workflow `install.yml` installed the core on two new virtual Macs of GitHub, each with 3 processor cores and 7 GB. It used the commands of the README.
+
+| | macOS 15.8.3, Apple Clang 17 | macOS 26.7.3, Apple Clang 21 |
+| --- | --- | --- |
+| Packages built | 370, no failure | 370, no failure |
+| Build time | 1 h 26 min | 1 h 44 min |
+| `tests/integration.py` | 33 of 33 | 33 of 33 |
+
+The package tests, the windows of RViz and rqt, Gazebo and the other additions were not run there. [Log of the run](https://github.com/dugu01/ros2-jazzy-macos/actions/runs/50731258441).

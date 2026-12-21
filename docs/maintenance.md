@@ -5,8 +5,8 @@
 The archive contains the merged source, test harnesses, build scripts, pinned manifests, reports and licenses. Without Git history it is enough to build and test. The patch export and the source audit need the bundle. The companion Git bundle holds the history of the main branch. Its tag `upstream-reference` identifies the original upstream sources, reconstructed from the supplied snapshot by reversing the three original CMake edits.
 
 ```sh
-git clone apple-ros-jazzy.bundle apple-ros
-cd apple-ros
+git clone ros2-jazzy-macos-0.1.0.bundle ros2-jazzy-macos
+cd ros2-jazzy-macos
 git fsck --full
 git diff --stat upstream-reference HEAD -- src
 ```

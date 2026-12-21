@@ -21,7 +21,7 @@ ROS 2 Jazzy and Gazebo Harmonic built natively for Macs with Apple silicon, with
 
 ### Test results
 
-One Mac was used: a MacBook Air M3 with 8 GB and macOS 27.3. Everything was installed from scratch with the written instructions and tested once in full. After that, only failed tests and those touched by a fix were repeated. There is no second full run with all fixes in place.
+The full tests ran on one Mac: a MacBook Air M3 with 8 GB and macOS 27.3. Everything was installed from scratch with the written instructions and tested once in full. After that, only failed tests and those touched by a fix were repeated. There is no second full run with all fixes in place.
 
 | | Result after the repeats |
 | --- | --- |
@@ -30,6 +30,13 @@ One Mac was used: a MacBook Air M3 with 8 GB and macOS 27.3. Everything was inst
 | Gazebo, navigation, control, MoveIt, devices, cameras | All 47 steps pass |
 
 The [package table](docs/compatibility.tsv) lists each core package. The [development log](DEVELOPMENT_STATUS.md) describes each failure and its cause.
+
+The core was also installed on two new virtual Macs of GitHub with 3 processor cores and 7 GB. The complete package tests did not run there, and neither did Gazebo and the other additions.
+
+| | macOS 15.8.3 | macOS 26.7.3 |
+| --- | --- | --- |
+| Core packages built | 370 of 370 | 370 of 370 |
+| Communication checks on both middlewares | All 33 pass | All 33 pass |
 
 ### Known problems
 
@@ -46,4 +53,4 @@ The [package table](docs/compatibility.tsv) lists each core package. The [develo
 
 ### Not tested
 
-Other Macs and macOS versions, communication with Linux computers, runs of several days and physical hardware. There is no installer, signed or notarized package.
+macOS 14, other Mac models, Gazebo and the other additions on any Mac but the MacBook Air, communication with Linux computers, runs of several days and physical hardware. There is no installer, signed or notarized package.

@@ -2,18 +2,18 @@
 
 Builds ROS 2 Jazzy, RViz, rqt and Gazebo Harmonic from source for Macs with Apple silicon, without Docker or a virtual machine. Navigation, motor control, MoveIt, device drivers and simulated cameras can be added on top.
 
-**Development preview.** Everything was tested in simulation on one Mac. It has not been tested with a physical robot or device. The [release notes](RELEASE_NOTES.md) give the test results and known problems.
+**Development preview.** Everything was tested in simulation on one Mac. The core alone was also built on two Macs of GitHub. Nothing has been tested with a physical robot or device. The [release notes](RELEASE_NOTES.md) give the test results and known problems.
 
 ![Scout and the wall seen by its lidar, in RViz](extended/workflow/scout.png)
 
 ## Requirements
 
-- A Mac with Apple silicon and macOS 14 or newer. Only macOS 27.3 was tested
+- A Mac with Apple silicon and macOS 14 or newer. Everything was tested on macOS 27.3. On macOS 15.8 and 26.7 only the core was built and its communication checked. macOS 14 was not tested
 - Apple's Command Line Tools (`xcode-select --install`). Xcode is not needed
 - About 40 GB of free storage. Everything together took 21 GB after the tests
 - A folder without spaces in its path that iCloud Drive does not manage
 
-On a MacBook Air M3 with 8 GB the core took about 50 minutes to build and the rest about 3 hours. The full tests take several hours more.
+On a MacBook Air M3 with 8 GB the core took about 50 minutes to build and the rest about 3 hours. On the smaller Macs of GitHub the core took about 1.5 hours. The full tests take several hours more.
 
 ## Install
 
