@@ -80,6 +80,7 @@ step 'Owner and permissions' owner
 step 'Paths and libraries' /opt/ros/jazzy/.pixi/envs/default/bin/python "$here/check.py"
 step 'Bash and Zsh' shells
 step 'App and its terminal' app
+step 'Python modules' ros 'test ! -e /opt/ros/jazzy/install/share/gz_math_vendor || python3 -c "import gz.math; print(gz.math.Vector3d(1, 2, 3))"'
 if [[ -z ${PARTIAL:-} ]]; then
   step 'Sample project with Xcode' sample
   if [[ -d /Library/Developer/CommandLineTools ]]; then

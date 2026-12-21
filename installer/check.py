@@ -71,10 +71,14 @@ def main():
                     examples.setdefault(key, []).append(f'{path.relative_to(ROOT)}: {match[0].decode()[:160]}')
     with ThreadPoolExecutor(4) as pool:
         results = list(pool.map(load_commands, images))
-    everywhere = {p.name for folder in folders for p in (folder / 'lib').glob('*.dylib')}
+    everywhere = {p.name for folder in folders for p in folder.rglob('*.dylib')}
+    python = next((ROOT / '.pixi/envs/default/lib').glob('python3.*')).name[len('python'):].replace('.', '')
     lost = Counter()
     for path, valid, refs, rpaths, oldest in results:
         name = path.relative_to(ROOT)
+        built_for = re.search(r'\.cpython-(\d+)', path.name)
+        if built_for and built_for[1] != python:
+            problems.append(f'made for Python {built_for[1]}: {name}')
         if not valid:
             problems.append(f'no arm64 code: {name}')
             continue

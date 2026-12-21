@@ -1,0 +1,25 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 4bae54e8..144e28b1 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -49,6 +49,12 @@ endif()
+ 
+ find_package(${LIB_NAME_FULL} ${VERSION_MATCH} ${LIB_VER} COMPONENTS all QUIET)
+ 
++# Without this, CMake takes the newest Python of the computer, and ROS cannot import the module.
++set(PYTHON_ARGS)
++if(Python3_EXECUTABLE)
++  set(PYTHON_ARGS "-DPython3_EXECUTABLE:FILEPATH=${Python3_EXECUTABLE}")
++endif()
++
+ ament_vendor(${LIB_NAME_UNDERSCORE}_vendor
+   SATISFIED ${${LIB_NAME_FULL}_FOUND}
+   VCS_URL https://github.com/gazebosim/${GITHUB_NAME}.git
+@@ -56,6 +62,7 @@ ament_vendor(${LIB_NAME_UNDERSCORE}_vendor
+   CMAKE_ARGS
+     -DBUILD_DOCS:BOOL=OFF
+     -DSKIP_SWIG:BOOL=ON
++    ${PYTHON_ARGS}
+   GLOBAL_HOOK
+ )
+ 
