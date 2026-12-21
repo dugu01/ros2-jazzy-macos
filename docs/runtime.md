@@ -1,6 +1,6 @@
 # Native validation on the M3 MacBook Air
 
-Results from 18 December 2026. The tables summarize focused checks from several runs. Build types include RelWithDebInfo and Release. The current [package inventory](compatibility.tsv) tracks upstream tests separately. See [reproduction steps](integration.md) for the automated tests.
+Results from 18 December 2026. The [release notes](../RELEASE_NOTES.md) have the newest test results. The tables summarize focused checks from several runs. Build types include RelWithDebInfo and Release. The current [package inventory](compatibility.tsv) tracks upstream tests separately. See [reproduction steps](integration.md) for the automated tests.
 
 ## Local communication and functionality
 

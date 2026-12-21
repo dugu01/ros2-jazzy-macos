@@ -1,49 +1,30 @@
-# ROS 2 Jazzy on Apple Silicon
+# ROS 2 Jazzy on Apple silicon
 
-This source workspace builds ROS 2 Jazzy with Apple Clang and the macOS SDK. It combines 108 pinned upstream repositories with Darwin changes and three additions from the supplied ros2-macos project. The [merge record](docs/merge.md) explains which Lyrical changes were brought across. The two original folders in Downloads remain independent.
+Builds ROS 2 Jazzy, RViz, rqt and Gazebo Harmonic from source for Macs with Apple silicon, without Docker or a virtual machine. Navigation, motor control, MoveIt, device drivers and simulated cameras can be added on top.
 
-**Development build.** Start with the [current results and limitations](DEVELOPMENT_STATUS.md) and [package matrix](docs/compatibility.tsv). Hardware, Linux peer interoperability, long-running reliability and all upstream test suites have yet to be qualified. There is no signed or notarized installer.
+**Development preview.** Everything was tested in simulation on one Mac. It has not been tested with a physical robot or device. The [release notes](RELEASE_NOTES.md) give the test results and known problems.
 
-## Simulate a robot
+![Scout and the wall seen by its lidar, in RViz](extended/workflow/scout.png)
 
-[Watch Scout live in Gazebo](extended/navigation/README.md#live-gazebo-and-saved-map-navigation) with a saved SLAM grid, Nav2 and AMCL. On a prepared workspace run `bash extended/navigation/route.sh --gui --detour --localize extended/navigation/evidence/lab/lab.yaml` from a clean shell.
+## Requirements
 
-The [Scout guide](extended/workflow/README.md) covers a native Gazebo Harmonic drive, ROS 2 feedback, MCAP recording and playback in RViz. A built Jazzy workspace can display the [included five-topic recording](extended/workflow/robot-bag/metadata.yaml) with `bash extended/workflow/view.sh`. See the [captured RViz view](extended/workflow/scout.png) and [DART build notes](extended/dart/README.md).
+- A Mac with Apple silicon and macOS 14 or newer. Only macOS 27.3 was tested
+- Apple's Command Line Tools (`xcode-select --install`). Xcode is not needed
+- About 40 GB of free storage. Everything together took 21 GB after the tests
+- A folder without spaces in its path that iCloud Drive does not manage
 
-The [Nav2 guide](extended/navigation/README.md#run-scout-from-a-to-b) covers autonomous driving with a live lidar costmap, SLAM Toolbox, obstacle avoidance and cancellation. On a built navigation overlay, use a clean terminal to run `bash extended/navigation/route.sh --mapping --detour`.
+On a MacBook Air M3 with 8 GB the core took about 50 minutes to build and the rest about 3 hours. The full tests take several hours more.
 
-## Use a built workspace
+## Install
 
-In each new Bash or Zsh terminal, enter this directory and run the following commands. The activation script uses the local Python 3.11 environment and merged installation. It does not edit your shell profile.
-
-```sh
-source ./activate.sh
-export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
-export ROS_DOMAIN_ID=42
-export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
-ros2 pkg list
-```
-
-Run the talker in the first terminal, the listener in the second and the topic command in a third. Match the domain, discovery setting and middleware across terminals. Stop programs with Control-C.
-
-```sh
-ros2 run demo_nodes_cpp talker
-ros2 run demo_nodes_py listener
-ros2 topic list --no-daemon
-```
-
-For Cyclone DDS, set `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` in each terminal first. To run a launch file, use `ros2 launch demo_nodes_cpp talker_listener_launch.py`. GUI programs require a logged-in desktop. Run `rqt --standalone rqt_graph.ros_graph.RosGraph` for the graph plugin. Run `rviz2` for visualization. Allow the view to finish opening before closing it.
-
-## Install from the source archive
-
-Use an Apple Silicon Mac, macOS 14 or newer, the Command Line Tools including the macOS SDK, and a fresh shell. The deployment target is 14.0. The [tested host](docs/host.txt) ran a later OS. The install paths are absolute. Extract the sources into their final location and rebuild if you move them. Use a path without spaces on a locally resident volume. Avoid cloud-optimized folders because macOS can offload headers and dynamic libraries during long builds. The full development run used tens of GiB with caches, tests and overlays.
+Put the sources in their final folder first, because an installation cannot be moved. Then use a new terminal without another ROS environment.
 
 ```bash
 cd apple-ros
 JOBS=2 WORKERS=2 BUILD_TYPE=Release bash build.sh
 ```
 
-The script verifies a pinned Pixi archive, installs [locked native dependencies](pixi.lock) and [Python requirements](requirements.lock), runs preflight checks, builds with tests enabled and runs the test and architecture checks. Network access is needed for public dependencies and vendor projects. Build time varies with memory, available storage and network throughput. Any failing validation can produce a nonzero exit even if the CLI is already usable. Inspect `logs/`, `log/` and `results/`. Do not source another ROS environment before building.
+The script verifies a pinned Pixi archive, installs [locked native dependencies](pixi.lock) and [Python requirements](requirements.lock), runs preflight checks, builds with tests enabled and runs the test and architecture checks. Network access is needed for public dependencies and vendor projects. Build time varies with memory, available storage and network throughput. Any failing validation can produce a nonzero exit even if the CLI is already usable. Inspect `logs/`, `log/` and `results/`.
 
 For separate steps in a fresh Bash shell, run the following from the project root.
 
@@ -71,6 +52,36 @@ bash extended/test.sh
 
 `test.sh` runs the package tests and then the simulated robots, one after the other. It takes hours, and the robots drive in real time, so leave the Mac alone and connected to power. One step opens Gazebo's window. `bash extended/test.sh nav2` repeats the steps whose name begins with nav2.
 
+## Use a built workspace
+
+In each new Bash or Zsh terminal, enter this directory and run the following commands. The activation script uses the local Python 3.11 environment and merged installation. It does not edit your shell profile.
+
+```sh
+source ./activate.sh
+export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+export ROS_DOMAIN_ID=42
+export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+ros2 pkg list
+```
+
+Run the talker in the first terminal, the listener in the second and the topic command in a third. Match the domain, discovery setting and middleware across terminals. Stop programs with Control-C.
+
+```sh
+ros2 run demo_nodes_cpp talker
+ros2 run demo_nodes_py listener
+ros2 topic list --no-daemon
+```
+
+For Cyclone DDS, set `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` in each terminal first. To run a launch file, use `ros2 launch demo_nodes_cpp talker_listener_launch.py`. GUI programs require a logged-in desktop. Run `rqt --standalone rqt_graph.ros_graph.RosGraph` for the graph plugin. Run `rviz2` for visualization. Allow the view to finish opening before closing it.
+
+## Simulate a robot
+
+[Watch Scout live in Gazebo](extended/navigation/README.md#live-gazebo-and-saved-map-navigation) with a saved SLAM grid, Nav2 and AMCL. On a prepared workspace run `bash extended/navigation/route.sh --gui --detour --localize extended/navigation/evidence/lab/lab.yaml` from a clean shell.
+
+The [Scout guide](extended/workflow/README.md) covers a native Gazebo Harmonic drive, ROS 2 feedback, MCAP recording and playback in RViz. A built Jazzy workspace can display the [included five-topic recording](extended/workflow/robot-bag/metadata.yaml) with `bash extended/workflow/view.sh`. See the [captured RViz view](extended/workflow/scout.png) and [DART build notes](extended/dart/README.md).
+
+The [Nav2 guide](extended/navigation/README.md#run-scout-from-a-to-b) covers autonomous driving with a live lidar costmap, SLAM Toolbox, obstacle avoidance and cancellation. On a built navigation overlay, use a clean terminal to run `bash extended/navigation/route.sh --mapping --detour`.
+
 ## Uninstall
 
 Stop workspace processes and use a clean terminal. Run `bash uninstall.sh` to preview the generated directories and `bash uninstall.sh --archive` to move them under `.archived/` in this project. This is reversible and does not free space. Restore by moving those directories back to their original paths before rebuilding. The script preserves source, logs, test results, ROS data and separately fetched Harmonic sources. There is no system-wide install to remove.
@@ -81,10 +92,17 @@ Stop workspace processes and use a clean terminal. Run `bash uninstall.sh` to pr
 - [Source pins](revisions.txt), [upstream audit](docs/sources.tsv), [patch manifest](patches/series.tsv) and [maintainer notes](docs/maintenance.md)
 - [Real-time probes](docs/realtime.md), [Qt and SIP](docs/qt.md) and [separate robotics overlays](extended/README.md)
 
-Upstream packages retain their own licenses. The imported driver and test files retain their [Apache license](macos/LICENSE). Adapted community work has notices under [licenses](licenses/). The root apple-arm64.patch, configuration-test.txt and cross-build.txt are historical inputs. The full source tree already contains the changes in the current patch manifest.
+The included packages keep their own licenses, see [THIRD_PARTY.md](THIRD_PARTY.md). The files apple-arm64.patch, configuration-test.txt and cross-build.txt are kept from the start of the project and are not used. `src/` already contains all changes listed in the patch manifest.
 
-## Simulation and test progress
+## Guides
 
-The [motor control guide](extended/control/README.md) covers ros2_control and the standard controllers with simulated motors. The [MoveIt guide](extended/moveit/README.md) covers arm planning around obstacles. The [device guide](extended/devices/README.md) covers point clouds, serial ports and joysticks. The [camera guide](extended/rendering/README.md) covers simulated cameras, depth cameras and rendered lidar.
-
-See the [Gazebo robot workflow](extended/workflow/README.md) for the SDF world, bridge and motion check. The [resumed test report](docs/resumed-tests.tsv) supplements the [build inventory](docs/compatibility.tsv). Always consult the latest [development checkpoint](DEVELOPMENT_STATUS.md) for remaining failures and limited components.
+| Guide | Covers |
+| --- | --- |
+| [First robot](extended/workflow/README.md) | Drive a robot in Gazebo, record it and play it back in RViz |
+| [Mapping and navigation](extended/navigation/README.md) | SLAM, driving to a goal, obstacles, large maps |
+| [Other Nav2 packages](extended/nav2/README.md) | All planners and controllers, docking, RViz panels |
+| [Motor control](extended/control/README.md) | ros2_control with simulated motors |
+| [MoveIt](extended/moveit/README.md) | Planning an arm around obstacles |
+| [Devices](extended/devices/README.md) | Point clouds, serial ports, joysticks |
+| [Cameras](extended/rendering/README.md) | Simulated cameras, depth cameras, rendered lidar |
+| [Development log](DEVELOPMENT_STATUS.md) | Every failure found so far and its cause |

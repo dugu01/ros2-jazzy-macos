@@ -2385,6 +2385,7 @@ rclcpp	workspace	rosbag2_tests	test_depend
 rclcpp	workspace	rosbag2_transport	depend	
 rclcpp	workspace	rqt_gui_cpp	depend	
 rclcpp	workspace	rviz2	test_depend	
+rclcpp	workspace	rviz_capture	depend	
 rclcpp	workspace	rviz_common	depend	
 rclcpp	workspace	rviz_default_plugins	depend	
 rclcpp	workspace	rviz_visual_testing_framework	depend	

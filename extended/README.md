@@ -1,6 +1,13 @@
 # Extended robotics on macOS arm64
 
-**Update for 2026-12-19.** The 84 ROS overlay and 16 Gazebo repositories were fetched and checked. The native cv_bridge overlay passed its 21 reported tests. All 16 standalone Harmonic packages built. The [Scout workflow](workflow/README.md) now includes joint states, CPU lidar, TF2 and a captured RViz view. The [navigation overlay](navigation/README.md) maps the Scout recording and drives Scout autonomously around a static obstacle with live lidar. The [other Nav2 packages](nav2/README.md) add all planners and controllers, docking and the RViz panels. The full robotics overlay remains unqualified. See the independent results below.
+Gazebo Harmonic, navigation, motor control, MoveIt, device drivers and simulated cameras for the [core](../README.md). All parts were built from scratch and tested in simulation on 2026-12-21. The [release notes](../RELEASE_NOTES.md) give the results. Only the packages needed for these parts are built, not all 273 pinned ones.
+
+```bash
+bash extended/setup.sh
+bash extended/test.sh
+```
+
+The first script downloads and builds all parts in the right order, the second tests them. Each part has its own guide, linked in the table below. The rest of this page is for people who maintain the pinned versions.
 
 ## What is pinned
 
@@ -24,16 +31,12 @@ All ROS and Gazebo rows have unmeasured runtime performance on this port. Source
 | [cv_bridge 4.1.0](https://github.com/ros-perception/vision_opencv/tree/4.1.0) image conversion | OpenCV C++ and Python, Boost.Python, NumPy and one CPython ABI. | Built / 21 tests passed | Check byte order, noncontiguous rows, color conversion, compressed and depth round trips. |
 | [PCL ROS 2.6.6](https://github.com/ros-perception/perception_pcl/tree/2.6.6) point clouds | PCL, Eigen, FLANN, Qhull and Boost. Check ARM vector alignment and plugin loading. | Built / all tests pass after fixes | Crop, transform, voxel filter, laser scan and file round trip match NumPy on both middlewares, see the [device guide](devices/README.md). Next: a physical lidar. |
 | [Serial and UDP drivers 1.2.0](https://github.com/ros-drivers/transport_drivers/tree/1.2.0), [joysticks 3.3.0](https://github.com/ros-drivers/joystick_drivers/tree/3.3.0) | Check Asio, Darwin termios, IOKit and SDL2. Linux joystick, Bluetooth and Wii-specific backends need explicit platform handling. | Built / all tests pass after fixes | Checked with pseudo terminals and virtual joysticks, see the [device guide](devices/README.md). Next: flow control, baud rates and HID mapping with devices. |
-| [usb_cam 0.8.1](https://github.com/ros-drivers/usb_cam/tree/0.8.1) capture | The V4L2 backend depends on Linux interfaces. A separate AVFoundation port lives under macos/drivers. Its synthetic frame and control tests passed on both DDS implementations. Physical cameras remain untested. | Pending / pending | With separate camera permission, validate camera calibration, formats, drops and unplug behavior. |
+| [usb_cam 0.8.1](https://github.com/ros-drivers/usb_cam/tree/0.8.1) capture | The V4L2 backend depends on Linux interfaces. A separate AVFoundation port lives under macos/drivers. Its synthetic frame and control tests passed on both DDS implementations. Physical cameras remain untested. | Built with the core / generated frames pass | With separate camera permission, validate camera calibration, formats, drops and unplug behavior. |
 | [Darwin probe](darwin_probe.mm) | New PTY pair, binary payload checks, IOKit service counts, AVFoundation discovery. No production ROS driver. | Native arm64 compiled / passed | Two local runs detailed below. Physical devices and ROS timing remain untested. |
 
 [Community macOS work](https://github.com/idesign0/ros2_macOS/tree/jazzy) and [RoboStack Jazzy patches](https://github.com/RoboStack/robostack/tree/6380a6b670c6ac6432f08dfefadc8b880a05b2ff/distros/jazzy/patch) provide useful comparisons for native builds, MPPI compiler flags, GLUT, Python module linkage and Qt. The navigation overlay incorporates RoboStack’s costmap changes. See the attribution in its README. Review the release, target architecture and proposed feature changes before reuse.
 
-## Build everything
-
-With the [core](../README.md) built, `bash extended/setup.sh` downloads and builds all parts in the right order and `bash extended/test.sh` tests them. The following sections cover the single tools behind them.
-
-## Reproduction
+## Single tools
 
 Run from the project root in a clean shell after provisioning the core Pixi environment. No system install command is included. The ROS mode also requires the core underlay. The following light checks leave the release locks unchanged.
 
@@ -65,9 +68,11 @@ Review timestamped reports and colcon logs under `extended/` or `extended/harmon
 
 For a deliberate metadata update, download the Jazzy cache and the Harmonic collection linked above. Run `"$py" extended/overlay.py refresh --cache jazzy-cache.yaml.gz --collection collection-harmonic.yaml`. Review both manifests and both tables, rerun the provider audit, and reconcile regression counts against changed releases before committing. This operation rewrites the lock files and never updates existing source trees.
 
-## Recorded checks
+## Earlier checks, 2026-12-17 to 2026-12-19
 
-The core Pixi Python 3.11 environment passed five offline lock and discovery tests. Colcon recognized all 273 extracted release manifests and all 16 Harmonic manifests fetched by pinned commit in a metadata-only run. Removing ros_gz_bridge or duplicating names caused failure as expected. This validates discovery logic only. The standalone Harmonic run below exercises the checkout verifier and build wrapper. The ROS overlay still awaits a full build and test run.
+These notes describe the state on those days. The development log and the release notes have the current results.
+
+The core Pixi Python 3.11 environment passed five offline lock and discovery tests. Colcon recognized all 273 extracted release manifests and all 16 Harmonic manifests fetched by pinned commit in a metadata-only run. Removing ros_gz_bridge or duplicating names caused failure as expected. This validates discovery logic only. The standalone Harmonic run below exercises the checkout verifier and build wrapper.
 
 On an M3 MacBook Air with macOS 27.3 and Apple Clang 21, the native probe verified 256 binary round trips per run with 256 bytes in each direction. The two successful runs measured median 27.709 and 14.667 µs, p99 62.542 and 16.333 µs, and maximum 149.125 and 28.791 µs. The first development run exposed a valid empty IOKit result with a null iterator, now handled per the SDK contract. Discovery counted five IOSerialBSDClient entries, zero USB host device matches and two visible AVFoundation cameras. Counts are process-visible metadata. No device identifiers, serial device data or camera frames were collected. PTY timing measures local software turnaround with no baud-rate pacing.
 

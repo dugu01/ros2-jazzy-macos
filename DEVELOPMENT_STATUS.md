@@ -1,5 +1,7 @@
 # Native Jazzy development log
 
+The newest section is at the end. Earlier sections describe the state on their date and can be outdated. The [release notes](RELEASE_NOTES.md) summarize the current state.
+
 ## 2026-12-17 • Baseline
 
 - Working copy under outputs/apple-ros. Downloads/apple-ros is unchanged. Tag `supplied-baseline` preserves the extracted sources, revision pins, lock, reports and original scripts (including the three pre-applied changes). Reverse application of apple-arm64.patch checked cleanly. 108 repository pins and 369 manifests. The unrelated Downloads/ros2-macos targets Lyrical and is not an underlay.

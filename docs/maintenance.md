@@ -2,7 +2,7 @@
 
 ## Inputs and provenance
 
-The archive contains the merged source, test harnesses, build scripts, pinned manifests, reports and licenses. The companion Git bundle provides two snapshots. The tag `upstream-reference` identifies the pristine reference tree reconstructed from the supplied snapshot by reversing the three original CMake edits. The main branch contains the merged tree. The development workspace also retains the original, longer incremental history. macOS may need to retrieve some of its historical Git objects from cloud storage. The portable bundle has no dependencies on that working directory.
+The archive contains the merged source, test harnesses, build scripts, pinned manifests, reports and licenses. Without Git history it is enough to build and test. The patch export and the source audit need the bundle. The companion Git bundle holds the history of the main branch. Its tag `upstream-reference` identifies the original upstream sources, reconstructed from the supplied snapshot by reversing the three original CMake edits.
 
 ```sh
 git clone apple-ros-jazzy.bundle apple-ros

@@ -1,7 +1,7 @@
 installed_path	format	architectures
 install/bin/check_urdf	Mach-O	arm64
 install/bin/ddsperf	Mach-O	arm64
-install/bin/fast-discovery-serverrd-1.0.1	Mach-O	arm64
+install/bin/fast-discovery-server-1.0.1	Mach-O	arm64
 install/bin/idlc	Mach-O	arm64
 install/bin/iox-introspection-client	Mach-O	arm64
 install/bin/iox-roudi	Mach-O	arm64

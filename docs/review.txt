@@ -12,7 +12,7 @@ iceoryx_introspection built no ament index marker, check project type and artifa
 iceoryx_posh built no ament index marker, check project type and artifacts
 kdl_parser_py undiscovered src/ros/kdl_parser/kdl_parser_py/AMENT_IGNORE
 lttngpy limited LTTNGPY_DISABLED ON
-osrf_testing_tools_cpp built no ament index marker, check project type and artifacts | external prefix detected, inspect CMakeCache
+osrf_testing_tools_cpp built no ament index marker, check project type and artifacts
 polled_camera undiscovered src/ros-perception/image_common/polled_camera/COLCON_IGNORE
 rmw_connextdds limited No RTI SDK implementation found
 rmw_connextdds_common limited No RTI SDK implementation found
