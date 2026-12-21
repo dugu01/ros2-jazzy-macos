@@ -67,17 +67,14 @@ jobs:
         if: steps.left.outputs.work == 'yes'
         id: build
         run: |
-          code=0; python3 checks/limit.py "$MINUTES" bash /opt/ros/jazzy/extended/setup.sh || code=$?
+          code=0; python3 checks/limit.py "$MINUTES" bash checks/gazebo-build.sh || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"; df -h /; du -sh /opt/ros/jazzy/extended/* | sort -h | tail -12
-          if [ $code != 0 ] && [ $code != 75 ]; then
-            tail -n 60 "$(ls -t /opt/ros/jazzy/extended/log/steps/setup-*.log | head -1)"
-          fi
       - name: Keep the progress
         if: ${{ !cancelled() && steps.build.outputs.code != '' }}
         run: |
           cd /opt/ros/jazzy
           tar -cf - extended | .pixi/envs/default/bin/zstd -q -T0 -3 -o "$RUNNER_TEMP/state.tar.zst"
-          ls -lh "$RUNNER_TEMP/state.tar.zst"; cp extended/log/steps/setup-*.log "$RUNNER_TEMP/"
+          ls -lh "$RUNNER_TEMP/state.tar.zst"; cp extended/log/steps/*.log "$RUNNER_TEMP/"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && steps.build.outputs.code != '' }}
         with:
@@ -90,7 +87,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outputs.code != '' }}
         with:
           name: logs-${{ matrix.part }}
-          path: ${{ runner.temp }}/setup-*.log
+          path: ${{ runner.temp }}/*.log
           retention-days: 14
       - name: Finished
         if: steps.build.outputs.code == '0'
