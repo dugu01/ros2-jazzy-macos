@@ -1,0 +1,47 @@
+# Installs the core on a new Mac of GitHub with the commands of the README. Start it by hand under "Actions".
+# Needs several hours. The complete tests need an unlocked screen and do not run here.
+name: Install the core
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 350
+    env:
+      JOBS: 3
+      WORKERS: 2
+      BUILD_TYPE: Release
+    steps:
+      - uses: actions/checkout@v5
+      - name: Show the computer
+        run: |
+          sw_vers
+          xcrun clang --version
+          sysctl hw.model hw.memsize hw.ncpu
+          df -h /
+      - name: Install the tools and libraries
+        run: bash bootstrap.sh
+      - name: Build
+        run: bash checks/compile.sh --event-handlers console_direct- console_cohesion- console_stderr-
+      - name: Check communication on both middlewares
+        run: |
+          source checks/env.sh
+          source install/local_setup.bash
+          python checks/python_abi.py
+          python checks/messages.py
+          python tests/integration.py
+      - name: Keep the logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.os }}
+          path: |
+            log/latest_build/**/std*.log
+            log/latest_build/events.log
+            logs/

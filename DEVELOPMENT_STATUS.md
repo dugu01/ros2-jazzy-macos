@@ -440,3 +440,16 @@ The source archive and the Git bundle were unpacked in a new folder and compared
 | Failure | Cause |
 | --- | --- |
 | Bootstrap stopped at the check of the RViz build settings | The folder was reached through a link, and the check compared paths as text. It now compares the folders themselves |
+
+## 2026-12-21 Camera calibration test
+
+`test_monocular` failed with an error of 4.13 where 4 is allowed. The entry above calls this a difference between OpenCV versions. That was only the trigger. The test draws its pictures by shrinking a pattern to a third without smoothing, and OpenCV 4.13 rounds these jagged edges a little differently than 4.6. Both versions find the circles equally well, and both give the same calibration from the same pictures.
+
+| Pictures | Error for circles, limit 4, OpenCV 4.13 | Over the limit in 40 sets of shifted views, OpenCV 4.6 |
+| --- | --- | --- |
+| As drawn before | 4.13 | 12 |
+| Smoothed | 2.12 | 0 |
+
+The test now draws eight times larger and averages, as a camera does. All limits are unchanged. With circle positions that are 1 % wrong it still fails, with an error of 9.3. All six tests of the package pass, and with that every step of `extended/test.sh` has passed.
+
+`triggered_boundingbox_camera` of gz-sensors failed once in the repeat and then passed 22 times. The test waits for one subscriber and reads what a second one stores.

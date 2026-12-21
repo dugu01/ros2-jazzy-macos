@@ -25,7 +25,7 @@ for name in "$@"; do
     camera_calibration)
       # A Python package without CTest. Its tests download two archives of calibration images
       # (17 and 25 MB) from download.ros.org into /tmp unless they are already there.
-      (cd src/image_pipeline/camera_calibration
+      (cd "$(bash control/prepare.sh image_pipeline)/camera_calibration"
         PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider test) || failed=1
       continue ;;
     *) build=build/$name ;;

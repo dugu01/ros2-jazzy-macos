@@ -20,7 +20,8 @@ On a MacBook Air M3 with 8 GB the core took about 50 minutes to build and the re
 Put the sources in their final folder first, because an installation cannot be moved. Then use a new terminal without another ROS environment.
 
 ```bash
-cd apple-ros
+git clone https://github.com/dugu01/ros2-jazzy-macos.git
+cd ros2-jazzy-macos
 JOBS=2 WORKERS=2 BUILD_TYPE=Release bash build.sh
 ```
 
@@ -38,6 +39,8 @@ bash -c 'source checks/env.sh; colcon list --base-paths src macos/drivers macos/
 The RViz and rqt tests open windows and need an unlocked screen. Start the tests while you are logged in at the screen. The script keeps the display awake until it ends. `ONLY_FAILED=1 bash checks/test.sh` repeats only the failed tests.
 
 For an incremental repair append `--packages-select PACKAGE_NAME` to the compile command. Use `--packages-up-to PACKAGE_NAME` when prerequisites also need to be rebuilt. Preserve colcon logs between attempts. Use the [integration guide](docs/integration.md) for runtime, performance and two-machine checks. The default camera fixture generates frames. Physical cameras and remote machines require separate validation.
+
+In a fork, the workflow [Install the core](.github/workflows/install.yml) builds the core on a Mac of GitHub. Start it by hand under Actions.
 
 ### Add Gazebo, navigation, arms and sensors
 

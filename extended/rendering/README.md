@@ -22,7 +22,7 @@ bash extended/rendering/drive.sh
 bash extended/rendering/window.sh
 ```
 
-`build.sh` accepts the steps `ogre`, `gazebo` and `ros`. `test.sh` accepts `rendering`, `sensors` and package names, and `ONLY_FAILED=1` repeats failed tests only. The tests of `camera_calibration` download 42 MB of images from download.ros.org into `/tmp`. One of them, `test_monocular`, fails with OpenCV 4.13: the circle grid gives an error of 4.13 where the test allows 4. With OpenCV 4.6, the version of Ubuntu 24.04, the same images on the same Mac give 3.87. `JOBS` sets the number of compiler processes, 2 by default. The step `gazebo` replaces gz-rendering in the installed Gazebo.
+`build.sh` accepts the steps `ogre`, `gazebo` and `ros`. `test.sh` accepts `rendering`, `sensors` and package names, and `ONLY_FAILED=1` repeats failed tests only. The tests of `camera_calibration` download 42 MB of images from download.ros.org into `/tmp`. `JOBS` sets the number of compiler processes, 2 by default. The step `gazebo` replaces gz-rendering in the installed Gazebo.
 
 `window.sh` opens a world in Gazebo's standard window, `shapes.sdf` if none is given. Gazebo cannot run its server and its window in one process on macOS, so the script starts both. For your own programs, start Bash and run `source extended/rendering/env.sh`.
 
@@ -73,6 +73,7 @@ The upstream checkouts stay unmodified. `build.sh` copies the sources and applie
 | OGRE Next, patch 7 | Builds with Ninja instead of Xcode |
 | OGRE Next, patch 8 | Metal can render without a window, so a server needs no display |
 | gz-rendering | Metal is the default on macOS. The noise shader for depth images did not compile on Metal and is rewritten. The tests for lidar, thermal, shadows and others run on macOS |
+| image_pipeline | The test of the camera calibration draws its pictures smoothly, as a camera sees them. Before, their jagged edges alone could exceed its limits, on every system. The limits are unchanged |
 | image_transport_plugins | Theora is found outside the system folders |
 | TurtleBot 3 simulation | The depth camera was 11 cm too high and 6 cm too far forward, because the sensor repeated the position of its link. This affects every system |
 
