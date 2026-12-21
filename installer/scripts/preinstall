@@ -1,0 +1,10 @@
+#!/bin/bash
+# Never replace a ROS installation that this package did not make.
+set -e
+root=/opt/ros/jazzy
+[[ -e $root || -L $root ]] || exit 0
+if [[ -L $root || ! -f $root/.installed-by-pkg ]]; then
+  echo "$root exists and was not made by this installer. Move it away first." >&2
+  exit 1
+fi
+rm -rf "$root/install" "$root/.pixi" "$root/licenses"

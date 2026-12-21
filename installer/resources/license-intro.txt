@@ -1,0 +1,4 @@
+This installer contains software by many authors. Each part keeps its own license. The files are in /opt/ros/jazzy/licenses after the installation. Some libraries use the GPL or LGPL. The list there says where to get their sources.
+
+The scripts and guides of this project use the license below.
+

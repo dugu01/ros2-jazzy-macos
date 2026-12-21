@@ -1,0 +1,113 @@
+# Builds the core in /opt/ros/jazzy, makes the installer and tries it on other Macs. Nothing is published.
+# Start it by hand under "Actions". Give the number of an earlier run to use its build again.
+name: Make the installer
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Run whose finished build is used again. Empty builds everything
+        default: ''
+      packages:
+        description: Only these ROS packages and what they need, for a quick try
+        default: ''
+permissions:
+  contents: read
+  actions: read
+env:
+  VERSION: 0.1.0
+jobs:
+  build:
+    if: inputs.build_run == ''
+    runs-on: macos-15
+    timeout-minutes: 350
+    env:
+      JOBS: 3
+      WORKERS: 2
+      BUILD_TYPE: Release
+      # The tools that most users have, so that no path of Xcode gets into the build.
+      DEVELOPER_DIR: /Library/Developer/CommandLineTools
+      PACKAGES: ${{ inputs.packages }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Copy the source to its final folder
+        run: |
+          sw_vers; xcrun clang --version; df -h /
+          sudo mkdir -p /opt/ros/jazzy && sudo chown "$USER" /opt/ros/jazzy
+          git archive HEAD | tar -x -C /opt/ros/jazzy
+      - name: Install the tools and libraries
+        run: bash /opt/ros/jazzy/bootstrap.sh
+      - name: Build
+        run: |
+          cd /opt/ros/jazzy
+          bash checks/compile.sh --event-handlers console_direct- console_cohesion- console_stderr- ${PACKAGES:+--packages-up-to $PACKAGES}
+      - name: Collect the licenses
+        run: /opt/ros/jazzy/.pixi/envs/default/bin/python installer/licenses.py /opt/ros/jazzy
+      - name: Pack the finished build
+        run: |
+          cd /opt/ros/jazzy
+          du -sh install .pixi/envs/default installer-licenses build
+          tar -cf - install .pixi/envs/default installer-licenses | .pixi/envs/default/bin/zstd -q -T0 -6 -o "$RUNNER_TEMP/build.tar.zst"
+          ls -lh "$RUNNER_TEMP/build.tar.zst"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build
+          path: ${{ runner.temp }}/build.tar.zst
+          compression-level: 0
+          retention-days: 14
+      - name: Keep the logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            /opt/ros/jazzy/log/latest_build/**/std*.log
+            /opt/ros/jazzy/log/latest_build/events.log
+            /opt/ros/jazzy/logs/
+  package:
+    needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.build_run != '') }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: build
+          run-id: ${{ inputs.build_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Unpack the build
+        run: |
+          sudo mkdir -p /opt/ros/jazzy && sudo chown "$USER" /opt/ros/jazzy
+          (command -v zstd || brew install -q zstd) >/dev/null
+          zstd -dc build.tar.zst | tar -xf - -C /opt/ros/jazzy && rm build.tar.zst
+      - name: Make the installer
+        run: bash installer/pack.sh "$VERSION" installer/out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: installer/out/ros2-jazzy-*
+          compression-level: 0
+          retention-days: 14
+  try:
+    needs: package
+    if: ${{ !cancelled() && needs.package.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+      - name: Install, use and remove it
+        env:
+          PARTIAL: ${{ inputs.packages && '1' || '' }}
+        run: shasum -a 256 -c ros2-jazzy-*.sha256 && bash installer/test.sh ros2-jazzy-*.pkg
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: try-logs-${{ matrix.os }}
+          path: logs/
