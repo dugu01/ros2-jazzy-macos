@@ -1,0 +1,51 @@
+name: Prepare a release
+# Puts a tested installer and the sources of its libraries into a draft. The draft is checked and published by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, for example 0.1.1
+        required: true
+      installer_run:
+        description: Successful run of "Make the installer"
+        required: true
+      sources_run:
+        description: Successful run that collected the sources of the libraries
+        required: true
+permissions:
+  contents: write
+  actions: read
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+      INSTALLER_RUN: ${{ inputs.installer_run }}
+      SOURCES_RUN: ${{ inputs.sources_run }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Both runs succeeded
+        run: |
+          for run in "$INSTALLER_RUN" "$SOURCES_RUN"; do
+            [ "$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .conclusion)" = success ] || { echo "Run $run did not succeed"; exit 1; }
+          done
+      - name: Collect the files
+        run: |
+          mkdir files
+          gh run download "$INSTALLER_RUN" -n installer -D installer-files
+          gh run download "$SOURCES_RUN" -n sources -D source-files
+          (cd installer-files && sha256sum -c ./*.sha256)
+          mv "installer-files/ros2-jazzy-$VERSION-macos-arm64.pkg" files/
+          [ "$(ls source-files | wc -l)" = 1 ]
+          mv source-files/*.tar "files/ros2-jazzy-$VERSION-library-sources.tar"
+          cd files; tar -tf "ros2-jazzy-$VERSION-library-sources.tar" | cut -d/ -f1 | sort -u | wc -l
+          sha256sum ros2-jazzy-* | tee SHA256SUMS; ls -l
+      - name: Make the draft
+        run: |
+          awk -v v="$VERSION" '/^## /{on=index($0, "## " v ",")==1; next} on' RELEASE_NOTES.md |
+            sed "s#(README.md#(https://github.com/$GH_REPO/blob/v$VERSION/README.md#g" > notes.md
+          test -s notes.md
+          gh release create "v$VERSION" --draft --prerelease --target "$GITHUB_SHA" --title "$VERSION development preview" --notes-file notes.md files/*
