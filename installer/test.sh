@@ -28,7 +28,8 @@ shells() {
 }
 app() {
   codesign --verify --strict '/Applications/ROS 2 Jazzy.app' &&
-  echo 'ros2 pkg prefix rclcpp; print history $HISTFILE; exit' | clean /opt/ros/jazzy/terminal.command 2>&1 | tee "$work/terminal.txt" && grep -q '/opt/ros/jazzy/install' "$work/terminal.txt"
+  echo 'ros2 pkg prefix rclcpp; print history $HISTFILE; exit' | clean /usr/bin/env TERM_PROGRAM=Apple_Terminal TERM_SESSION_ID=installer-test /opt/ros/jazzy/terminal.command 2>&1 | tee "$work/terminal.txt" &&
+  grep -q '/opt/ros/jazzy/install' "$work/terminal.txt" && ! grep -E 'denied|No such file' "$work/terminal.txt"
 }
 sample() {
   mkdir -p "$work/space" && cp -R "$here/sample" "$work/space/src" &&
