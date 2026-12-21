@@ -1,9 +1,43 @@
 # Release notes
 
-## 0.1.1, not released yet
+## 0.1.1, development preview
+
+**There is now an installer for ROS 2, RViz and rqt.** Nothing has to be compiled. The [README](README.md#install-without-compiling) describes the installation. Gazebo and the other additions still need a build from source.
+
+**Not tested on hardware. No physical robot, motor, lidar, serial adapter or joystick has been connected. Do not use it for safety-critical control.**
+
+### Files
+
+| File | Content |
+| --- | --- |
+| `ros2-jazzy-0.1.1-macos-arm64.pkg` | The installer, 548 MB. It takes 3.1 GB in `/opt/ros/jazzy` |
+| `ros2-jazzy-0.1.1-library-sources.tar` | Sources of the included libraries whose licenses ask for them, 1.7 GB. Not needed to use ROS |
+| `SHA256SUMS` | Checksums of both |
+
+### Corrected since 0.1.0
 
 - RViz opens on a Mac without a graphics chip, such as a virtual machine. It crashed at the start because it only accepted a hardware renderer. Macs with a graphics chip still use it.
 - Python programs can import `gz.math`. In 0.1.0 the module was built for the newest Python on the computer instead of the Python of ROS.
+
+### Tests of the installer
+
+| | macOS 15 | macOS 26 | macOS 27.3 |
+| --- | --- | --- | --- |
+| Mac | Virtual, GitHub | Virtual, GitHub | MacBook Air M3 |
+| Installation, app and terminal | Pass | Pass | Pass |
+| Talker and listener in C++ and Python | Pass | Pass | Pass |
+| RViz and turtlesim | Pass, drawn in software | Pass, drawn in software | Pass, tried by hand |
+| All 33 communication checks | Pass | Pass | Not repeated |
+| Own packages with messages, C++ and Python | Pass | Pass | Not repeated |
+| rqt, second installation over the first, removal | Pass | Pass | Not repeated |
+
+The complete package tests of 0.1.0 were not repeated.
+
+### Known problems
+
+- The installer is not signed or notarized by Apple. macOS may ask for a permission in System Settings.
+- macOS 14 was not tested.
+- The known problems of 0.1.0 below still apply.
 
 ## 0.1.0, development preview
 
@@ -58,4 +92,4 @@ The core was also installed on two new virtual Macs of GitHub with 3 processor c
 
 ### Not tested
 
-macOS 14, other Mac models, Gazebo and the other additions on any Mac but the MacBook Air, communication with Linux computers, runs of several days and physical hardware. There is no installer, signed or notarized package.
+macOS 14, other Mac models, Gazebo and the other additions on any Mac but the MacBook Air, communication with Linux computers, runs of several days and physical hardware. 0.1.0 has no installer.

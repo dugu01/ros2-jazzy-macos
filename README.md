@@ -2,11 +2,36 @@
 
 Builds ROS 2 Jazzy, RViz, rqt and Gazebo Harmonic from source for Macs with Apple silicon, without Docker or a virtual machine. Navigation, motor control, MoveIt, device drivers and simulated cameras can be added on top.
 
-**Development preview.** Everything was tested in simulation on one Mac. The core alone was also built on two Macs of GitHub. Nothing has been tested with a physical robot or device. The [release notes](RELEASE_NOTES.md) give the test results and known problems.
+**Development preview.** Everything was tested in simulation on one Mac. The core alone was also built and installed on Macs of GitHub. Nothing has been tested with a physical robot or device. The [release notes](RELEASE_NOTES.md) give the test results and known problems.
 
 ![Scout and the wall seen by its lidar, in RViz](extended/workflow/scout.png)
 
-## Requirements
+## Install without compiling
+
+The installer contains ROS 2 Jazzy, RViz and rqt. Gazebo, navigation, motor control, MoveIt, device drivers and cameras are not in it and need the [build from source](#build-from-source).
+
+It needs a Mac with Apple silicon, macOS 14 or newer and about 4 GB of free storage. macOS 14 was not tested.
+
+1. Download `ros2-jazzy-0.1.1-macos-arm64.pkg` from the [release](https://github.com/dugu01/ros2-jazzy-macos/releases/tag/v0.1.1) and open it.
+2. The installer is not signed, so macOS may block it. Then open System Settings, Privacy & Security, scroll down and click Open Anyway.
+3. Open ROS 2 Jazzy from Applications. It offers a terminal with ROS ready, or RViz.
+
+In any other terminal, load ROS first. Without this, the shell reports `command not found: ros2`.
+
+```sh
+source /opt/ros/jazzy/setup.zsh
+ros2 run demo_nodes_cpp talker
+```
+
+Use `setup.bash` in Bash. The first start of a program can take some seconds longer. To compile your own packages, install Apple's Command Line Tools with `xcode-select --install`.
+
+`turtle_teleop_key` reads the arrow keys in its terminal, so that terminal must be selected. With Stage Manager, drag the picture of the turtle window to the middle to see both.
+
+To remove everything, run `sudo bash /opt/ros/jazzy/uninstall.sh`. Your own workspaces stay.
+
+## Build from source
+
+### Requirements
 
 - A Mac with Apple silicon and macOS 14 or newer. Everything was tested on macOS 27.3. On macOS 15.8 and 26.7 only the core was built and its communication checked. macOS 14 was not tested
 - Apple's Command Line Tools (`xcode-select --install`). Xcode is not needed
@@ -15,7 +40,7 @@ Builds ROS 2 Jazzy, RViz, rqt and Gazebo Harmonic from source for Macs with Appl
 
 On a MacBook Air M3 with 8 GB the core took about 50 minutes to build and the rest about 3 hours. On the smaller Macs of GitHub the core took about 1.5 hours. The full tests take several hours more.
 
-## Install
+### Build
 
 Put the sources in their final folder first, because an installation cannot be moved. Then use a new terminal without another ROS environment.
 
