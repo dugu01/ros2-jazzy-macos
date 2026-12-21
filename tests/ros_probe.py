@@ -273,8 +273,10 @@ def turtle(node):
     until(node, lambda: poses and pub.get_subscription_count(), 'no turtlesim graph')
     motion = Twist()
     motion.linear.x = 1.
-    pub.publish(motion)
+    # Turtlesim stops a second after the last command and moves less in that time on a slow screen.
+    drive = node.create_timer(0.2, lambda: pub.publish(motion))
     until(node, lambda: poses[-1].x > poses[0].x + 0.3, 'turtle did not move')
+    node.destroy_timer(drive)
     pub.publish(Twist())
 
 

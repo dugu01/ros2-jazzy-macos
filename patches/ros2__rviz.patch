@@ -11232,6 +11232,55 @@ index 00000000..b3abb2c3
 +         }
 +     }
 + 	
+diff --git a/rviz_ogre_vendor/patches/0008-macos-software-renderer.patch b/rviz_ogre_vendor/patches/0008-macos-software-renderer.patch
+new file mode 100644
+index 00000000..5cac83ea
+--- /dev/null
++++ b/rviz_ogre_vendor/patches/0008-macos-software-renderer.patch
+@@ -0,0 +1,43 @@
++diff --git a/RenderSystems/GLSupport/src/OSX/OgreOSXCocoaWindow.mm b/RenderSystems/GLSupport/src/OSX/OgreOSXCocoaWindow.mm
++index d6e5634..9ec9919 100644
++--- a/RenderSystems/GLSupport/src/OSX/OgreOSXCocoaWindow.mm
+++++ b/RenderSystems/GLSupport/src/OSX/OgreOSXCocoaWindow.mm
++@@ -268,6 +268,7 @@ - (BOOL)acceptsFirstResponder
++             // Specifying "NoRecovery" gives us a context that cannot fall back to the software renderer.
++             // This makes the View-based context a compatible with the fullscreen context, enabling us to use
++             // the "shareContext" feature to share textures, display lists, and other OpenGL objects between the two.
+++            const int hardwareOnly = i;
++             attribs[i++] = NSOpenGLPFANoRecovery;
++             
++             attribs[i++] = NSOpenGLPFAAccelerated;
++@@ -285,6 +286,7 @@ - (BOOL)acceptsFirstResponder
++             attribs[i++] = NSOpenGLPFADepthSize;
++             attribs[i++] = (NSOpenGLPixelFormatAttribute) (hasDepthBuffer? 16 : 0);
++             
+++            const int multisampling = i;
++             if(fsaa_samples > 0)
++             {
++                 attribs[i++] = NSOpenGLPFAMultisample;
++@@ -303,6 +305,22 @@ - (BOOL)acceptsFirstResponder
++             attribs[i++] = (NSOpenGLPixelFormatAttribute) 0;
++ 
++             mGLPixelFormat = [[NSOpenGLPixelFormat alloc] initWithAttributes:attribs];
+++            if(!mGLPixelFormat)
+++            {
+++                // A Mac without a graphics chip, such as a virtual machine. Allow the software renderer
+++                // by removing NoRecovery and Accelerated.
+++                std::copy(attribs + hardwareOnly + 2, attribs + i, attribs + hardwareOnly);
+++                mGLPixelFormat = [[NSOpenGLPixelFormat alloc] initWithAttributes:attribs];
+++            }
+++            if(!mGLPixelFormat)
+++            {
+++                // Do without smooth edges and without a choice of the display, the first two entries.
+++                attribs[multisampling - 2] = (NSOpenGLPixelFormatAttribute) 0;
+++                mGLPixelFormat = [[NSOpenGLPixelFormat alloc] initWithAttributes:attribs + 2];
+++            }
+++            if(!mGLPixelFormat)
+++                OGRE_EXCEPT(Exception::ERR_RENDERINGAPI_ERROR, "This Mac offers no OpenGL renderer for the window",
+++                            "CocoaWindow::create");
++             
++             GLRenderSystemCommon *rs = static_cast<GLRenderSystemCommon*>(Root::getSingleton().getRenderSystem());
++             CocoaContext *mainContext = (CocoaContext*)rs->_getMainContext();
 diff --git a/rviz_rendering/src/rviz_rendering/ogre_render_window_impl.cpp b/rviz_rendering/src/rviz_rendering/ogre_render_window_impl.cpp
 index c40f82cd..cc779ed7 100644
 --- a/rviz_rendering/src/rviz_rendering/ogre_render_window_impl.cpp

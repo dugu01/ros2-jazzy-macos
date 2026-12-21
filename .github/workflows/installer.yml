@@ -10,6 +10,9 @@ on:
       packages:
         description: Only these ROS packages and what they need, for a quick try
         default: ''
+      rebuild:
+        description: Build only these packages again on top of build_run
+        default: ''
       installer_run:
         description: Run whose finished installer is only tried again
         default: ''
@@ -24,7 +27,7 @@ env:
   VERSION: 0.1.0
 jobs:
   build:
-    if: inputs.build_run == '' && inputs.installer_run == '' && !inputs.only_sources
+    if: (inputs.build_run == '' || inputs.rebuild != '') && inputs.installer_run == '' && !inputs.only_sources
     runs-on: macos-15
     timeout-minutes: 350
     env:
@@ -34,6 +37,7 @@ jobs:
       # The tools that most users have, so that no path of Xcode gets into the build.
       DEVELOPER_DIR: /Library/Developer/CommandLineTools
       PACKAGES: ${{ inputs.packages }}
+      REBUILD: ${{ inputs.rebuild }}
     steps:
       - uses: actions/checkout@v5
       - name: Copy the source to its final folder
@@ -43,9 +47,26 @@ jobs:
           git archive HEAD | tar -x -C /opt/ros/jazzy
       - name: Install the tools and libraries
         run: bash /opt/ros/jazzy/bootstrap.sh
+      - uses: actions/download-artifact@v4
+        if: inputs.rebuild != ''
+        with:
+          name: build
+          run-id: ${{ inputs.build_run }}
+          github-token: ${{ github.token }}
+      - name: Put the earlier build in place
+        if: inputs.rebuild != ''
+        run: |
+          .pixi/envs/default/bin/zstd -dc "$GITHUB_WORKSPACE/build.tar.zst" | tar -xf - install
+          rm "$GITHUB_WORKSPACE/build.tar.zst"
+          for package in $REBUILD; do rm -rf "install/opt/$package"; done
+        working-directory: /opt/ros/jazzy
       - name: Build
         run: |
           cd /opt/ros/jazzy
+          if [ -n "$REBUILD" ]; then
+            bash checks/compile.sh --event-handlers console_direct- console_cohesion- console_stderr- --packages-select $REBUILD
+            exit
+          fi
           bash checks/compile.sh --event-handlers console_direct- console_cohesion- console_stderr- ${PACKAGES:+--packages-up-to $PACKAGES}
       - name: Collect the licenses
         run: /opt/ros/jazzy/.pixi/envs/default/bin/python installer/licenses.py /opt/ros/jazzy
@@ -80,7 +101,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: build
-          run-id: ${{ inputs.build_run || github.run_id }}
+          run-id: ${{ inputs.rebuild == '' && inputs.build_run || github.run_id }}
           github-token: ${{ github.token }}
       - name: Unpack the build
         run: |
