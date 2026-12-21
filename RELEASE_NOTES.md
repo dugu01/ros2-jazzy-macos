@@ -1,5 +1,10 @@
 # Release notes
 
+## 0.1.1, not released yet
+
+- RViz opens on a Mac without a graphics chip, such as a virtual machine. It crashed at the start because it only accepted a hardware renderer. Macs with a graphics chip still use it.
+- Python programs can import `gz.math`. In 0.1.0 the module was built for the newest Python on the computer instead of the Python of ROS.
+
 ## 0.1.0, development preview
 
 ROS 2 Jazzy and Gazebo Harmonic built natively for Macs with Apple silicon, without Docker, a virtual machine or Rosetta. It is meant for developing and simulating robots.
