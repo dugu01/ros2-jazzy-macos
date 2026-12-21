@@ -15,6 +15,9 @@ ros() { clean ROS_DOMAIN_ID=61 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST /bin/bash
 mkdir -p "$work/home" "$work/copy"; cp -R "$project/tests" "$project/checks" "$work/copy/"; ln -s /opt/ros/jazzy/install "$work/copy/install"; mkdir "$work/copy/results"
 [[ ! -e /opt/ros ]] || { echo '/opt/ros already exists on this Mac' >&2; exit 2; }
 
+# Gazebo and the robot tools are a choice of the installer. Older packages and quick tries do not have them.
+choices=$(installer -pkg "$package" -target / -showChoicesXML 2>/dev/null); [[ $choices == *'<string>robots</string>'* ]] && robots=1 || robots=
+
 refuse() {
   # An installation that is not ours must survive.
   sudo mkdir -p /opt/ros/jazzy && sudo touch /opt/ros/jazzy/mine
@@ -22,6 +25,54 @@ refuse() {
   [[ -f /opt/ros/jazzy/mine && ! -e /opt/ros/jazzy/install ]] && sudo rm -r /opt/ros/jazzy && sudo rmdir /opt/ros
 }
 install_it() { sudo installer -pkg "$package" -target / || { tail -40 /var/log/install.log; return 1; }; }
+without() {
+  # The user removes the tick at Gazebo.
+  cat > "$work/choices.xml" <<'X'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><array><dict>
+  <key>choiceIdentifier</key><string>robots</string><key>choiceAttribute</key><string>selected</string><key>attributeSetting</key><integer>0</integer>
+</dict></array></plist>
+X
+  sudo installer -pkg "$package" -applyChoiceChangesXML "$work/choices.xml" -target / && [[ ! -e /opt/ros/jazzy/extended ]] || return 1
+  clean /bin/bash -c '/opt/ros/jazzy/bin/gz sim --versions'; [[ $? == 127 ]] && shells && window
+}
+window() {
+  # A new window of Terminal reads /etc/paths.d and finds the commands without loading ROS.
+  echo 'which ros2 rviz2 rqt colcon; ros2 pkg prefix demo_nodes_cpp; colcon --help | head -1; echo "ROS_DISTRO=[$ROS_DISTRO]"' |
+    clean /bin/zsh -l 2>&1 | tee "$work/window.txt"
+  grep -qx /opt/ros/jazzy/bin/ros2 "$work/window.txt" && grep -qx /opt/ros/jazzy/install "$work/window.txt" && grep -q 'usage: colcon' "$work/window.txt" &&
+    grep -qxF 'ROS_DISTRO=[]' "$work/window.txt"
+}
+gazebo() {
+  # What a tutorial does: start a world, connect its clock to ROS and read it there.
+  local s
+  for s in bash zsh; do clean /bin/$s -c "source /opt/ros/jazzy/setup.$s && gz sim --versions && ros2 pkg prefix ros_gz_bridge && ros2 pkg prefix nav2_bringup && ros2 pkg prefix moveit_ros_move_group" || return 1; done
+  echo 'gz sim --versions; echo "ROS_DISTRO=[$ROS_DISTRO]"' | clean /bin/zsh -l | tee "$work/window.txt"; grep -q '^8\.' "$work/window.txt" || return 1
+  ros 'python3 -c "import gz.sim8, gz.transport13, gz.msgs10.clock_pb2; print(gz.sim8.__file__)"' || return 1
+  ros 'gz sim -s -r shapes.sdf & sim=$!
+    "$(ros2 pkg prefix ros_gz_bridge)/lib/ros_gz_bridge/parameter_bridge" "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock" & bridge=$!
+    perl -e "alarm 60; exec @ARGV" ros2 topic echo --once /clock; code=$?; kill -INT $sim $bridge; wait; exit $code'
+}
+gazebo_window() {
+  # "gz sim" starts the server and the window together. Closing one ends the other.
+  ros 'gz sim -v 3 shapes.sdf > gazebo.txt 2>&1 & sim=$!
+    for i in $(seq 40); do sleep 1; gz service -l 2>/dev/null | grep -q ^/gui/ && break; done
+    pgrep -fl "^gz sim"; screencapture -x gazebo.png; gz service -l | grep /gui/ | head; kill -INT $sim; wait $sim; tail -40 gazebo.txt
+    sleep 1; ! pgrep -f "^gz sim" && [[ $i -lt 40 ]]'
+  local code=$?; mkdir -p "$project/logs"; cp "$work/gazebo.png" "$work/gazebo.txt" "$project/logs/"; return $code
+}
+robot() {
+  # The simulated robots of the project, with the installed programs: robot [NAME=VALUE...] COMMAND...
+  (cd "$work/robots" && clean "$@")
+}
+prepare_robots() {
+  local part; mkdir -p "$work/robots/extended/.cache"; cp -R "$project"/{activate.sh,checks,extended,macos} "$work/robots/"
+  ln -s /opt/ros/jazzy/install "$work/robots/install"; ln -s /opt/ros/jazzy/.pixi "$work/robots/.pixi"
+  (cd /opt/ros/jazzy/extended && ls -d install */install */.python */.pixi .cache/python) | while read -r part; do
+    ln -s "/opt/ros/jazzy/extended/$part" "$work/robots/extended/$part" || return 1
+  done
+}
 owner() { [[ $(stat -f %Su:%Sg /opt/ros/jazzy/install /opt/ros/jazzy/setup.bash | sort -u) == root:wheel ]] && [[ -z $(find /opt/ros/jazzy ! -type l -perm +022 | head -1) ]]; }
 shells() {
   local s; for s in bash zsh; do clean /bin/$s -c "source /opt/ros/jazzy/setup.$s && ros2 pkg prefix demo_nodes_cpp && python3 -c 'import rclpy, sys; print(sys.version)'" || return 1; done
@@ -72,15 +123,17 @@ P
 pkill -INT turtlesim_node; wait'
   sleep 5; mkdir -p "$project/logs/crashes"; cp ~/Library/Logs/DiagnosticReports/*.ips "$project/logs/crashes/" 2>/dev/null; ls "$project/logs/crashes"
 }
-remove() { sudo bash /opt/ros/jazzy/uninstall.sh && [[ ! -e /opt/ros && ! -e '/Applications/ROS 2 Jazzy.app' ]] && ! pkgutil --pkg-info io.github.dugu01.ros2-jazzy.core; }
+remove() { sudo bash /opt/ros/jazzy/uninstall.sh && [[ ! -e /opt/ros && ! -e '/Applications/ROS 2 Jazzy.app' && ! -e /etc/paths.d/ros2-jazzy ]] && ! pkgutil --pkgs | grep ros2-jazzy; }
 
 sw_vers; xcode-select -p
 step 'Keep a foreign installation' refuse
+[[ -z $robots ]] || step 'Install without Gazebo' without
 step 'Install' install_it
 step 'Owner and permissions' owner
 step 'Paths and libraries' /opt/ros/jazzy/.pixi/envs/default/bin/python "$here/check.py"
 step 'Bash and Zsh' shells
 step 'App and its terminal' app
+step 'Commands in a new terminal' window
 step 'Python modules' ros 'test ! -e /opt/ros/jazzy/install/share/gz_math_vendor || python3 -c "import gz.math; print(gz.math.Vector3d(1, 2, 3))"'
 if [[ -z ${PARTIAL:-} ]]; then
   step 'Sample project with Xcode' sample
@@ -95,8 +148,22 @@ if [[ -z ${PARTIAL:-} ]]; then
   step 'Windows' ros 'cd copy && python tests/integration.py --rmw rmw_fastrtps_cpp --cases turtle rviz rqt'
   echo '::group::Screen of this Mac'; screen; echo '::endgroup::'
 fi
+if [[ -n $robots ]]; then
+  step 'Gazebo connected to ROS' gazebo
+  step 'Gazebo window' gazebo_window
+  prepare_robots
+  step 'Robot with lidar over the bridge' robot SCOUT_ENGINE=dart SCOUT_ROBOT=1 bash extended/workflow/run.sh
+  step 'Mapping and navigation' robot bash extended/navigation/route.sh --mapping --detour
+  step 'Motors in Gazebo' robot bash extended/control/drive.sh --gazebo
+  step 'Arm around an obstacle' robot bash extended/moveit/arm.sh
+  step 'TurtleBot with all navigation plugins' robot bash extended/nav2/drive.sh
+  step 'Point clouds, serial, UDP and joysticks' robot bash extended/devices/check.sh
+  step 'Rendered cameras' robot bash extended/rendering/check.sh
+  mkdir -p "$project/logs"; cp -R "$work/robots/extended/reports" "$project/logs/robots" 2>/dev/null
+fi
 step 'Install again over it' install_it
 step 'Bash and Zsh after the second installation' shells
+[[ -z $robots ]] || step 'Gazebo after the second installation' gazebo
 step 'Uninstall' remove
 mkdir -p "$project/logs"; cp -R "$work/copy/logs" "$project/logs/installed" 2>/dev/null; cp -R "$work/space/log" "$project/logs/sample" 2>/dev/null
 echo; echo "${#failed[@]} failed: ${failed[*]:-none}"; ((${#failed[@]} == 0))

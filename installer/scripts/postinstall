@@ -1,0 +1,3 @@
+#!/bin/bash
+# Find ros2 in every new terminal, after all other programs.
+echo /opt/ros/jazzy/bin > /etc/paths.d/ros2-jazzy && chmod 644 /etc/paths.d/ros2-jazzy

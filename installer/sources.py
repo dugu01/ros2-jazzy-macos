@@ -1,6 +1,6 @@
 """Download the sources of the bundled libraries under the GPL, LGPL, MPL and EPL.
 
-Usage: sources.py ROOT OUTPUT_FOLDER, after bootstrap.sh in ROOT. Every archive is
+Usage: sources.py ROOT OUTPUT_FOLDER, after bootstrap.sh in ROOT and the first step of extended/setup.sh. Every archive is
 compared with the checksum in the recipe of conda-forge. The recipes and their
 patches are kept too, so that others can build the same library.
 """
@@ -27,12 +27,16 @@ def digests(path):
 def main():
     problems, done, sizes = [], {}, {}
     folders = {p.parent.parent.name: p.parent for p in (ROOT / '.cache/pixi').rglob('info/index.json')}
-    for meta in sorted((ROOT / '.pixi/envs/default/conda-meta').glob('*.json')):
+    prefixes = [ROOT / '.pixi/envs/default', *(ROOT / 'extended').glob('*/.pixi/envs/default')]
+    packages = {p.name: p for prefix in prefixes for p in (prefix / 'conda-meta').glob('*.json')}
+    for _, meta in sorted(packages.items()):
         data = json.loads(meta.read_text())
         if not re.search(r'GPL|MPL|EPL', data.get('license') or ''):
             continue
-        name = data['name']
-        recipe = folders[f"{name}-{data['version']}-{data['build']}"] / 'recipe'
+        name, full = data['name'], f"{data['name']}-{data['version']}-{data['build']}"
+        recipe = folders[full] / 'recipe'
+        # Gazebo and the robot tools may need another version of the same library.
+        name = full if name in sizes else name
         text = next((recipe / n).read_text() for n in ('meta.yaml', 'rendered_recipe.yaml', 'recipe.yaml') if (recipe / n).is_file())
         hashes = set(re.findall(r'\b(?:[0-9a-f]{64}|[0-9a-f]{32})\b', text))
         links = re.findall(r'\b(?:url|git|git_url):\s*[\'"]?(https?://[^\s\'"]+)', text)

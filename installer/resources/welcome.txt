@@ -1,7 +1,9 @@
 This installs ROS 2 Jazzy with RViz and rqt for Macs with Apple silicon. Nothing is compiled on your Mac.
 
+You can also install Gazebo and the robot tools: the simulator connected to ROS, navigation, motor control, MoveIt, device drivers and simulated cameras. Remove the tick if you only need ROS. To add them later, open this installer again.
+
 It is a development preview. It has not been tested with a physical robot. Do not use it for safety-critical control.
 
-Everything goes to /opt/ros/jazzy. A small app, ROS 2 Jazzy, is added to Applications.
+Everything goes to /opt/ros/jazzy. A small app, ROS 2 Jazzy, is added to Applications. A file in /etc/paths.d makes the commands available in new terminals.
 
 This is an independent project. It is not made or endorsed by Apple, Open Robotics or the ROS project.

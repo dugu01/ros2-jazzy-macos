@@ -4,10 +4,15 @@
   <welcome file="welcome.txt"/>
   <license file="license.txt"/>
   <conclusion file="conclusion.txt"/>
-  <options customize="never" require-scripts="false" rootVolumeOnly="true" hostArchitectures="arm64"/>
+  <options customize="always" require-scripts="false" rootVolumeOnly="true" hostArchitectures="arm64"/>
   <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
   <volume-check><allowed-os-versions><os-version min="14.0"/></allowed-os-versions></volume-check>
-  <choices-outline><line choice="core"/></choices-outline>
-  <choice id="core" title="ROS 2 Jazzy"><pkg-ref id="io.github.dugu01.ros2-jazzy.core"/></choice>
+  <choices-outline>
+    <line choice="core"/>
+    <line choice="robots"/>
+  </choices-outline>
+  <choice id="core" title="ROS 2 Jazzy" start_selected="true" start_enabled="false" description="ROS 2 with RViz and rqt. Always installed."><pkg-ref id="io.github.dugu01.ros2-jazzy.core"/></choice>
+  <choice id="robots" title="Gazebo and robot tools" start_selected="true" description="The Gazebo simulator connected to ROS, navigation and mapping, motor control, MoveIt for arms, device drivers and simulated cameras. To add them later, open this installer again."><pkg-ref id="io.github.dugu01.ros2-jazzy.robots"/></choice>
   <pkg-ref id="io.github.dugu01.ros2-jazzy.core" version="@VERSION@">core.pkg</pkg-ref>
+  <pkg-ref id="io.github.dugu01.ros2-jazzy.robots" version="@VERSION@">robots.pkg</pkg-ref>
 </installer-gui-script>

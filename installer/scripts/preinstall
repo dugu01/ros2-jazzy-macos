@@ -7,4 +7,5 @@ if [[ -L $root || ! -f $root/.installed-by-pkg ]]; then
   echo "$root exists and was not made by this installer. Move it away first." >&2
   exit 1
 fi
-rm -rf "$root/install" "$root/.pixi" "$root/licenses"
+# Gazebo and the robot tools fit only the ROS they came with. The installer adds them again if they are selected.
+rm -rf "$root/install" "$root/.pixi" "$root/licenses" "$root/extended" "$root/bin"

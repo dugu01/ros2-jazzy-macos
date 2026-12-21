@@ -39,9 +39,10 @@ jobs:
           gh run download "$SOURCES_RUN" -n sources -D source-files
           (cd installer-files && sha256sum -c ./*.sha256)
           mv "installer-files/ros2-jazzy-$VERSION-macos-arm64.pkg" files/
-          [ "$(ls source-files | wc -l)" = 1 ]
-          mv source-files/*.tar "files/ros2-jazzy-$VERSION-library-sources.tar"
-          cd files; tar -tf "ros2-jazzy-$VERSION-library-sources.tar" | cut -d/ -f1 | sort -u | wc -l
+          for file in source-files/ros2-jazzy-sources-*.tar; do
+            number=${file##*-}; mv "$file" "files/ros2-jazzy-$VERSION-library-sources-$number"
+          done
+          cd files; for file in *-library-sources-*.tar; do tar -tf "$file"; done | cut -d/ -f1 | sort -u | wc -l
           sha256sum ros2-jazzy-* | tee SHA256SUMS; ls -l
       - name: Make the draft
         run: |

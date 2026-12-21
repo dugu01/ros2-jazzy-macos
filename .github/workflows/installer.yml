@@ -16,6 +16,9 @@ on:
       installer_run:
         description: Run whose finished installer is only tried again
         default: ''
+      gazebo_run:
+        description: Finished run of "Build Gazebo and the robot tools". Empty makes an installer without them
+        default: ''
       only_sources:
         description: Only collect the sources of the GPL and LGPL libraries
         type: boolean
@@ -24,7 +27,7 @@ permissions:
   contents: read
   actions: read
 env:
-  VERSION: 0.1.1
+  VERSION: 0.2.0
 jobs:
   build:
     if: (inputs.build_run == '' || inputs.rebuild != '') && inputs.installer_run == '' && !inputs.only_sources
@@ -108,6 +111,22 @@ jobs:
           sudo mkdir -p /opt/ros/jazzy && sudo chown "$USER" /opt/ros/jazzy
           (command -v zstd || brew install -q zstd) >/dev/null
           zstd -dc build.tar.zst | tar -xf - -C /opt/ros/jazzy && rm build.tar.zst
+      - name: Add Gazebo and the robot tools
+        if: inputs.gazebo_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GAZEBO_RUN: ${{ inputs.gazebo_run }}
+        run: |
+          sudo rm -rf /Applications/Xcode*.app ~/Library/Android; sudo xcode-select -s /Library/Developer/CommandLineTools; df -h /
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GAZEBO_RUN/artifacts?name=gazebo" --jq .total_count | grep -qx 1 || { echo 'That run is not finished'; exit 1; }
+          gh run download "$GAZEBO_RUN" -n state -D state
+          zstd -dc state/state.tar.zst | tar -xf - -C /opt/ros/jazzy && rm -r state; df -h /
+          # The licenses are in the downloaded libraries, so download them again.
+          bash bootstrap.sh >/dev/null
+          for name in support dart navigation control moveit nav2 rendering; do
+            PIXI_CACHE_DIR="$PWD/.cache/pixi" .tools/pixi install --locked --manifest-path "extended/$name/pixi.toml"
+          done
+          PIXI_CACHE_DIR="$PWD/.cache/pixi" /opt/ros/jazzy/.pixi/envs/default/bin/python installer/licenses.py /opt/ros/jazzy --robots
       - name: Make the installer
         run: bash installer/pack.sh "$VERSION" installer/out
       - uses: actions/upload-artifact@v4
@@ -148,7 +167,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Install the tools and libraries
-        run: bash bootstrap.sh
+        env:
+          PIXI_CACHE_DIR: ${{ github.workspace }}/.cache/pixi
+        run: |
+          bash bootstrap.sh
+          for name in support dart navigation control moveit nav2 rendering; do
+            .tools/pixi install --locked --manifest-path "extended/$name/pixi.toml"
+          done
       - name: Collect the sources
         run: .pixi/envs/default/bin/python installer/sources.py . "$RUNNER_TEMP/sources"
       - uses: actions/upload-artifact@v4

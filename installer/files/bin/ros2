@@ -1,0 +1,11 @@
+#!/bin/bash
+# Makes ros2, rviz2, rqt, colcon and gz available in every terminal. Loads ROS only for the one command.
+# /etc/paths.d/ros2-jazzy puts this folder at the end of the search path.
+name=${0##*/}
+source /opt/ros/jazzy/setup.bash
+program=$(type -P "$name")
+if [[ -z $program || $program == /opt/ros/jazzy/bin/* ]]; then
+  echo "$name is not installed. Open the installer of ROS 2 Jazzy again and select it." >&2
+  exit 127
+fi
+exec "$program" "$@"

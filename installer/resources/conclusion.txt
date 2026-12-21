@@ -1,8 +1,12 @@
-Open ROS 2 Jazzy from Applications, or prepare any terminal with:
+Open ROS 2 Jazzy from Applications, or open a new terminal and try:
+
+ros2 run demo_nodes_cpp talker
+
+If you installed Gazebo, also try: gz sim shapes.sdf
+
+The commands ros2, rviz2, rqt, colcon and gz work in every new terminal. For your own scripts and packages, load all of ROS with:
 
 source /opt/ros/jazzy/setup.zsh
-
-Then try: ros2 run demo_nodes_cpp talker
 
 ROS talks to other computers in your network by default. To keep it on this Mac, run: export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 

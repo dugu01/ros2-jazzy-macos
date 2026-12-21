@@ -16,7 +16,8 @@ ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else HOME).resolve()
 MAGIC = (b'\xcf\xfa\xed\xfe', b'\xca\xfe\xba\xbe', b'\xca\xfe\xba\xbf')
 SYSTEM = ('/usr/lib/', '/System/Library/')
 FOREIGN = re.compile(rb'(/Users/[A-Za-z]|/Applications/Xcode|/Library/Developer|/opt/homebrew/|/usr/local/(?:Cellar|opt)/|'
-                     rb'/opt/ros/jazzy/(?:build|src|log|\.cache|\.tools)/)[^\s"\';:)<>]*')
+                     rb'/opt/ros/jazzy/(?:build|src|log|\.cache|\.tools)/|'
+                     rb'/opt/ros/jazzy/extended/(?:build|src|log|[a-z0-9]+/(?:build|src|log|generated))/)[^\s"\';:)<>]*')
 # Files that compilers, CMake, shells and Python read when someone uses the installation.
 USED = {'.cmake', '.pc', '.sh', '.bash', '.zsh', '.py', '.xml', '.yaml', '.dsv', '.prl', '.pri', '.la', '.conf', ''}
 
@@ -46,10 +47,17 @@ def place(text, image):
     return Path(text.replace(HOME, str(ROOT), 1) if text.startswith(HOME) else text)
 
 
+def part(path, folders):
+    return next((str(p.relative_to(ROOT)) for p in folders if p in path.parents), '')
+
+
 def main():
     images, problems, foreign = [], [], Counter()
     examples = {}
-    folders = [ROOT / 'install', ROOT / '.pixi/envs/default']
+    # The folders that this project built, and the libraries of others.
+    extended = ROOT / 'extended'
+    own = [p for p in (ROOT / 'install', extended / 'install', *sorted(extended.glob('*/install'))) if p.is_dir()]
+    folders = own + [ROOT / '.pixi/envs/default', *sorted(extended.glob('*/.pixi/envs/default')), *sorted(extended.glob('*/.python'))]
     for path in (p for folder in folders for p in folder.rglob('*')):
         if path.is_symlink():
             if not path.exists():
@@ -61,12 +69,12 @@ def main():
             data = f.read(4)
             if data in MAGIC and path.suffix not in ('.class', '.pyc', '.o'):
                 images.append(path)
-            elif path.suffix in USED and folders[0] in path.parents and path.stat().st_size < 4_000_000:
+            elif path.suffix in USED and any(p in path.parents for p in own) and path.stat().st_size < 4_000_000:
                 data += f.read()
                 if b'\0' in data[:1024]:
                     continue
                 for match in FOREIGN.finditer(data):
-                    key = (match[1].decode(), path.suffix or 'program', path.relative_to(ROOT).parts[0])
+                    key = (match[1].decode(), path.suffix or 'program', part(path, own))
                     foreign[key] += 1
                     examples.setdefault(key, []).append(f'{path.relative_to(ROOT)}: {match[0].decode()[:160]}')
     with ThreadPoolExecutor(4) as pool:
@@ -98,9 +106,10 @@ def main():
             elif not place(ref, path).exists() or not str(place(ref, path).resolve()).startswith(str(ROOT)):
                 problems.append(f'missing or foreign library {ref}: {name}')
         for r in rpaths:
-            if name.parts[0] == 'install' and FOREIGN.match(r.encode()):
-                foreign[(FOREIGN.match(r.encode())[1].decode(), 'search path in a library', name.parts[0])] += 1
-                examples.setdefault((FOREIGN.match(r.encode())[1].decode(), 'search path in a library', name.parts[0]), []).append(f'{name}: {r}')
+            if part(path, own) and FOREIGN.match(r.encode()):
+                key = (FOREIGN.match(r.encode())[1].decode(), 'search path in a library', part(path, own))
+                foreign[key] += 1
+                examples.setdefault(key, []).append(f'{name}: {r}')
     print(f'{len(images)} programs and libraries checked. {dict(lost)}')
     for key, count in foreign.most_common():
         print(f'PATH {count:6} {key}')
