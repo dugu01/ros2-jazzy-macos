@@ -10,7 +10,8 @@ source = here / subdir / name
 target = here.parent / 'harmonic' / subdir / name
 if not source.is_file() or not target.parent.is_dir():
     raise SystemExit('Build both Harmonic and the DART engine first.')
-subprocess.run(['lipo', '-verify_arch', 'arm64', str(source)], check=True)
+# The file goes first. Older tools of Apple take everything after the option for an architecture.
+subprocess.run(['lipo', str(source), '-verify_arch', 'arm64'], check=True)
 if target.is_symlink() and target.resolve() == source.resolve():
     print('Already registered', target)
 elif os.path.lexists(target):

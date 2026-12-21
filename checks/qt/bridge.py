@@ -22,7 +22,7 @@ class QtBridge(unittest.TestCase):
         self.assertIs(qt_gui_cpp, libqt_gui_cpp_sip.qt_gui_cpp)
         path = Path(libqt_gui_cpp_sip.__file__)
         print(f'Testing {path}', flush=True)
-        subprocess.run(['xcrun', 'lipo', '-verify_arch', 'arm64', str(path)], check=True)
+        subprocess.run(['xcrun', 'lipo', str(path), '-verify_arch', 'arm64'], check=True)
         linkage = subprocess.check_output(['otool', '-L', str(path)], text=True)
         for library in ('libqt_gui_cpp', 'libQt5Widgets', 'libQt5Core'):
             self.assertIn(library, linkage)
