@@ -35,6 +35,42 @@ sample() {
   ros 'cd space && colcon build --event-handlers console_direct+' &&
   ros 'source space/install/local_setup.bash; ros2 run greeting_cpp sender & sleep 1; ros2 run greeting_py receiver; code=$?; pkill -INT sender; wait; exit $code'
 }
+screen() {
+  # What the windows had to work with. Helps to tell a fault of the installation from a Mac without a graphics chip.
+  system_profiler SPDisplaysDataType | head -30
+  cat > "$work/gl.c" <<'C'
+#include <OpenGL/OpenGL.h>
+#include <OpenGL/gl3.h>
+#include <stdio.h>
+int main(void)
+{
+  int kinds[] = {kCGLOGLPVersion_Legacy, kCGLOGLPVersion_GL3_Core, kCGLOGLPVersion_GL4_Core};
+  for (int i = 0; i < 3; ++i) {
+    for (int hardware = 0; hardware < 2; ++hardware) {
+      CGLPixelFormatAttribute want[] = {kCGLPFAOpenGLProfile, kinds[i], hardware ? kCGLPFAAccelerated : 0, 0};
+      CGLPixelFormatObj format = NULL; GLint count = 0; CGLContextObj context = NULL;
+      CGLError error = CGLChoosePixelFormat(want, &format, &count);
+      if (format) {CGLCreateContext(format, NULL, &context);}
+      if (context) {CGLSetCurrentContext(context);}
+      printf("OpenGL profile %x, hardware only %d: error %d, formats %d, renderer %s, version %s\n", kinds[i], hardware, error, count,
+        context ? (const char *)glGetString(GL_RENDERER) : "none", context ? (const char *)glGetString(GL_VERSION) : "none");
+    }
+  }
+}
+C
+  xcrun clang -w -framework OpenGL -o "$work/gl" "$work/gl.c" && "$work/gl"
+  ros 'ros2 run turtlesim turtlesim_node & sleep 4; timeout=8; python3 - <<P
+import rclpy, time
+from turtlesim.msg import Pose
+rclpy.init(); node = rclpy.create_node("rate"); seen = []
+node.create_subscription(Pose, "turtle1/pose", lambda m: seen.append(time.monotonic()), 100)
+end = time.monotonic() + 8
+while time.monotonic() < end: rclpy.spin_once(node, timeout_sec=0.2)
+print("turtlesim updates per second:", round(len(seen) / 8, 1), "(62 on a Mac with a screen)")
+P
+pkill -INT turtlesim_node; wait'
+  sleep 5; mkdir -p "$project/logs/crashes"; cp ~/Library/Logs/DiagnosticReports/*.ips "$project/logs/crashes/" 2>/dev/null; ls "$project/logs/crashes"
+}
 remove() { sudo bash /opt/ros/jazzy/uninstall.sh && [[ ! -e /opt/ros && ! -e '/Applications/ROS 2 Jazzy.app' ]] && ! pkgutil --pkg-info io.github.dugu01.ros2-jazzy.core; }
 
 sw_vers; xcode-select -p
@@ -55,6 +91,7 @@ if [[ -z ${PARTIAL:-} ]]; then
   step 'Talker and listener' ros 'cd copy && python checks/messages.py'
   step 'Communication checks' ros 'cd copy && python tests/integration.py'
   step 'Windows' ros 'cd copy && python tests/integration.py --rmw rmw_fastrtps_cpp --cases turtle rviz rqt'
+  echo '::group::Screen of this Mac'; screen; echo '::endgroup::'
 fi
 step 'Install again over it' install_it
 step 'Bash and Zsh after the second installation' shells

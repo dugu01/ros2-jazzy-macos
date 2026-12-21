@@ -10,6 +10,9 @@ on:
       packages:
         description: Only these ROS packages and what they need, for a quick try
         default: ''
+      installer_run:
+        description: Run whose finished installer is only tried again
+        default: ''
       only_sources:
         description: Only collect the sources of the GPL and LGPL libraries
         type: boolean
@@ -21,7 +24,7 @@ env:
   VERSION: 0.1.0
 jobs:
   build:
-    if: inputs.build_run == '' && !inputs.only_sources
+    if: inputs.build_run == '' && inputs.installer_run == '' && !inputs.only_sources
     runs-on: macos-15
     timeout-minutes: 350
     env:
@@ -69,7 +72,7 @@ jobs:
             /opt/ros/jazzy/logs/
   package:
     needs: build
-    if: ${{ !cancelled() && !inputs.only_sources && (needs.build.result == 'success' || inputs.build_run != '') }}
+    if: ${{ !cancelled() && !inputs.only_sources && inputs.installer_run == '' && (needs.build.result == 'success' || inputs.build_run != '') }}
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -94,7 +97,7 @@ jobs:
           retention-days: 14
   try:
     needs: package
-    if: ${{ !cancelled() && needs.package.result == 'success' }}
+    if: ${{ !cancelled() && (needs.package.result == 'success' || inputs.installer_run != '') }}
     strategy:
       fail-fast: false
       matrix:
@@ -106,6 +109,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: installer
+          run-id: ${{ inputs.installer_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Install, use and remove it
         env:
           PARTIAL: ${{ inputs.packages && '1' || '' }}
