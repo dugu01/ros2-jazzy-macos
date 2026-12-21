@@ -31,7 +31,7 @@
 | Own packages with messages, C++ and Python | Pass | Pass | Not repeated |
 | rqt, second installation over the first, removal | Pass | Pass | Not repeated |
 
-The complete package tests of 0.1.0 were not repeated.
+The MacBook Air tested the same programs before a last correction of the terminal settings. The complete package tests of 0.1.0 were not repeated.
 
 ### Known problems
 
