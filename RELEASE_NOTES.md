@@ -1,6 +1,6 @@
 # Release notes
 
-## 0.1.0, development preview, not yet published
+## 0.1.0, development preview
 
 ROS 2 Jazzy and Gazebo Harmonic built natively for Macs with Apple silicon, without Docker, a virtual machine or Rosetta. It is meant for developing and simulating robots.
 
