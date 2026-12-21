@@ -704,7 +704,7 @@ index 391923e..7c53579 100644
  
  if(COMPILER_SUPPORTS_AVX512)
    add_compile_options(-mno-avx512f)
-@@ -65,7 +68,16 @@ if(COMPILER_SUPPORTS_FMA)
+@@ -65,7 +68,34 @@ if(COMPILER_SUPPORTS_FMA)
  endif()
  
  # If building one the same hardware to be deployed on, try `-march=native`!
@@ -716,13 +716,31 @@ index 391923e..7c53579 100644
 +  add_compile_options(-Wno-unknown-warning-option -Wno-pessimizing-move -Wno-braced-scalar-init)
 +  set(xtensor_clang_header ${CMAKE_CURRENT_SOURCE_DIR}/include/nav2_mppi_controller/tools/xtensor_clang.hpp)
 +  add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include ${xtensor_clang_header}>")
++  # Clang 19 finds two specializations of xt::rebind_container for xt::svector equally good. Clang 18
++  # and older do not use the newer matching of template parameters, and Clang 21 orders them.
++  include(CheckCXXSourceCompiles)
++  set(CMAKE_REQUIRED_INCLUDES ${xtensor_INCLUDE_DIRS})
++  set(CMAKE_REQUIRED_FLAGS -std=c++20)
++  set(xtensor_probe "#include <xtensor/xarray.hpp>\nint main() { xt::xarray<float> a = {1.0F}; return static_cast<int>(a(0)) - 1; }")
++  check_cxx_source_compiles("${xtensor_probe}" XTENSOR_COMPILES)
++  if(NOT XTENSOR_COMPILES)
++    set(CMAKE_REQUIRED_FLAGS "-std=c++20 -fno-relaxed-template-template-args -Wno-deprecated-no-relaxed-template-template-args")
++    check_cxx_source_compiles("${xtensor_probe}" XTENSOR_COMPILES_WITHOUT_RELAXED_MATCHING)
++    if(NOT XTENSOR_COMPILES_WITHOUT_RELAXED_MATCHING)
++      message(FATAL_ERROR "xtensor does not compile with this compiler")
++    endif()
++    add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-fno-relaxed-template-template-args>"
++                        -Wno-unknown-warning-option -Wno-deprecated-no-relaxed-template-template-args)
++  endif()
++  unset(CMAKE_REQUIRED_INCLUDES)
++  unset(CMAKE_REQUIRED_FLAGS)
 +else()
 +  add_compile_options(-finline-limit=10000000)
 +endif()
  
  add_library(mppi_controller SHARED
    src/controller.cpp
-@@ -94,7 +106,7 @@ add_library(mppi_critics SHARED
+@@ -94,7 +124,7 @@ add_library(mppi_critics SHARED
  set(libraries mppi_controller mppi_critics)
  
  foreach(lib IN LISTS libraries)

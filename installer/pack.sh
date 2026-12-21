@@ -74,5 +74,6 @@ fi
 file=$out/ros2-jazzy-$version-macos-arm64.pkg
 productbuild --distribution "$work/distribution.xml" --resources "$work/resources" --package-path "$work" "$file"
 (cd "$out" && shasum -a 256 "$(basename "$file")" > "$(basename "$file").sha256" && cat "$(basename "$file").sha256")
-du -shA "$work"/{core,robots}{,.pkg} "$file" 2>/dev/null; [[ ! -d $work/robots ]] || du -mA -d4 "$work/robots/opt/ros/jazzy/extended" | sort -n | tail -25
+for part in core robots; do [[ ! -d $work/$part ]] || du -shA "$work/$part" "$work/$part.pkg"; done; du -shA "$file"
+if [[ -d $work/robots ]]; then du -mA -d4 "$work/robots/opt/ros/jazzy/extended" | sort -n | tail -25; fi
 [[ $(stat -f %z "$file") -lt 2000000000 ]] || { echo 'GitHub takes files of up to 2 GB.' >&2; exit 1; }
