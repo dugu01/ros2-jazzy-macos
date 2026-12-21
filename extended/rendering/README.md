@@ -24,7 +24,7 @@ bash extended/rendering/window.sh
 
 `build.sh` accepts the steps `ogre`, `gazebo` and `ros`. `test.sh` accepts `rendering`, `sensors` and package names, and `ONLY_FAILED=1` repeats failed tests only. The tests of `camera_calibration` download 42 MB of images from download.ros.org into `/tmp`. `JOBS` sets the number of compiler processes, 2 by default. The step `gazebo` replaces gz-rendering in the installed Gazebo.
 
-`window.sh` opens a world in Gazebo's standard window, `shapes.sdf` if none is given. Gazebo cannot run its server and its window in one process on macOS, so the script starts both. For your own programs, start Bash and run `source extended/rendering/env.sh`.
+`window.sh` opens a world in Gazebo's standard window, `shapes.sdf` if none is given. Upstream, `gz sim world.sdf` refuses to start on macOS and asks for the server and the window separately. Here the command starts both and ends them together, so launch files that use it work unchanged. For your own programs, start Bash and run `source extended/rendering/env.sh`.
 
 ## Sensor check
 

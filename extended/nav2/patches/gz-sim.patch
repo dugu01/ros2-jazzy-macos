@@ -1,3 +1,63 @@
+diff --git a/src/cmd/cmdsim.rb.in b/src/cmd/cmdsim.rb.in
+--- a/src/cmd/cmdsim.rb.in
++++ b/src/cmd/cmdsim.rb.in
+@@ -28,6 +28,7 @@ end
+ require 'optparse'
+ require 'erb'
+ require 'pathname'
++require 'rbconfig'
+ 
+ # Constants.
+ LIBRARY_NAME = '@library_location@'
+@@ -224,6 +225,28 @@ class Cmd
+     end
+   end
+ 
++  # macOS does not let a forked process open windows, so start the server and
++  # the GUI as two new processes with the same arguments. Both end together.
++  def runBoth(args)
++    gz = [RbConfig.ruby, File.expand_path($PROGRAM_NAME)]
++    names = { '-s' => 'Gazebo Sim Server', '-g' => 'Gazebo Sim GUI' }
++    pids = {}
++    # Ignore a second signal while the processes are ending.
++    stop = proc do
++      Signal.trap('INT', 'IGNORE')
++      Signal.trap('TERM', 'IGNORE')
++      pids.to_a.reverse.each { |pid, name| self.killProcess(pid, name, 5.0) }
++    end
++    ['INT', 'TERM'].each { |s| Signal.trap(s) { stop.call; exit!(1) } }
++    names.each do |option, name|
++      pids[Process.spawn(*gz, *args, option, :pgroup => true)] = name
++    end
++    pid, status = Process.wait2
++    pids.delete(pid)
++    stop.call
++    status.exitstatus || 1
++  end
++
+   #
+   # Return a structure describing the options.
+   #
+@@ -380,6 +403,7 @@ class Cmd
+   end # parse()
+ 
+   def execute(args)
++    all_args = args.dup
+     options = parse(args)
+ 
+     library_name_path = Pathname.new(LIBRARY_NAME)
+@@ -521,10 +545,7 @@ Please use [GZ_SIM_RESOURCE_PATH] instead."
+       if options['server'] == 0 && options['gui'] == 0
+ 
+         if plugin.end_with? ".dylib"
+-          puts "On macOS `gz sim` currently only works with either the -s argument
+-or the -g argument, you cannot run both server and gui in one terminal.
+-See https://github.com/gazebosim/gz-sim/issues/44 for more info."
+-          exit(-1)
++          exit(self.runBoth(all_args))
+         end
+ 
+         if plugin.end_with? ".dll"
 diff --git a/src/systems/scene_broadcaster/SceneBroadcaster.cc b/src/systems/scene_broadcaster/SceneBroadcaster.cc
 index 7e163eb..854c73f 100644
 --- a/src/systems/scene_broadcaster/SceneBroadcaster.cc

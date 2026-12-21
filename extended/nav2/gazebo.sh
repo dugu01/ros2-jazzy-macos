@@ -35,7 +35,7 @@ ctest --test-dir build/gz-common --output-on-failure \
 # The installed headers stay, since the changed class is private to the library.
 cmake -DCMAKE_INSTALL_COMPONENT=Unspecified -P build/gz-common/src/cmake_install.cmake
 
-stage gz-sim src/systems/user_commands src/systems/scene_broadcaster
-cmake -S gazebo -B build/gz-sim "${options[@]}" -DSOURCE="$nav2_dir/build/gz-sim-source/src/systems"
+stage gz-sim src/cmd/cmdsim.rb.in src/systems/user_commands src/systems/scene_broadcaster
+cmake -S gazebo -B build/gz-sim "${options[@]}" -DSOURCE="$nav2_dir/build/gz-sim-source/src"
 cmake --build build/gz-sim
 cmake --install build/gz-sim
