@@ -1,6 +1,7 @@
 """Check native architecture branches without compiling an Intel binary."""
 import os
 from pathlib import Path
+import re
 import subprocess
 from tempfile import TemporaryDirectory
 
@@ -27,8 +28,10 @@ def probe(directory, package, target):
     if run.returncode or (marker in run.stdout) != (target == 'arm64'):
         raise RuntimeError(run.stdout)
     if rviz and 'CONDA_PREFIX' in os.environ:
+        # CMake can name the same folder differently, such as /tmp for /private/tmp.
         prefix = Path(os.environ['CONDA_PREFIX']).resolve()
-        if f'-DASSIMP_DIR:PATH={prefix}/' not in run.stdout:
+        found = re.search('-DASSIMP_DIR:PATH=([^;\n]+)', run.stdout)
+        if not found or prefix not in Path(found[1]).resolve().parents:
             raise RuntimeError(run.stdout)
     print('PASS', package, target)
 

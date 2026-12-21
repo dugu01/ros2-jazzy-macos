@@ -432,3 +432,11 @@ Timed waits of ordinary threads can still end up to 10 ms late on macOS, includi
 Seen while reading the code, not changed and not seen failing: `UdpSocket::asyncSend` of the UDP driver keeps a reference to a buffer that the sender node may already have released if the system cannot send at once.
 
 Not tested: a second Mac, other macOS versions and physical hardware.
+
+## 2026-12-21 Release files for the 0.1.0 preview
+
+The source archive and the Git bundle were unpacked in a new folder and compared with the main branch. From the archive, which has no Git history, the bootstrap with its checks passed and the 61 packages up to rcutils built. The code is the same as in the full test run above, apart from the check below.
+
+| Failure | Cause |
+| --- | --- |
+| Bootstrap stopped at the check of the RViz build settings | The folder was reached through a link, and the check compared paths as text. It now compares the folders themselves |
