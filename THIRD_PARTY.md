@@ -1,5 +1,7 @@
 # Licenses of the included software
 
+The [Apache License 2.0](LICENSE) covers the files written for this project. The parts below have other authors.
+
 `src/` contains the sources of 108 repositories at the commits in [revisions.txt](revisions.txt), with the changes in [patches](patches/series.tsv). They keep their own licenses. Read the license files and the `package.xml` of a package before you redistribute it. Most use Apache 2.0 or BSD.
 
 These packages in `src/` name a GPL or LGPL license in their `package.xml`:
@@ -19,7 +21,7 @@ Fourteen repositories have no license file of their own: navigation_msgs, plugin
 | --- | --- |
 | [macos/drivers and macos/tests](macos/) | [Apache 2.0](macos/LICENSE) |
 | Changes adapted from RoboStack | [MIT, Jazzy](licenses/RoboStack-MIT.txt) and [MIT, Lyrical](licenses/RoboStack-Lyrical-MIT.txt) |
-| Patches in `patches/` and `extended/*/patches` | The license of the project they change |
+| All `.patch` files, such as those in `patches/` and `extended/` | The license of the project they change |
 
 The scripts download more libraries, listed in `pixi.lock` and the files in `extended/`. They are not part of this repository and have their own licenses.
 

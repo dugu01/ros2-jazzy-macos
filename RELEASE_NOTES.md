@@ -40,6 +40,10 @@ The [package table](docs/compatibility.tsv) lists each core package. The [develo
 - An installation cannot be moved to another folder. Build again after moving it.
 - RTI Connext support and LTTng tracing are not built. ROS trace events go to Apple's signposts instead.
 
+### License
+
+[Apache License 2.0](LICENSE) for the files of this project. The included packages keep their own, see [THIRD_PARTY.md](THIRD_PARTY.md).
+
 ### Not tested
 
 Other Macs and macOS versions, communication with Linux computers, runs of several days and physical hardware. There is no installer, signed or notarized package.

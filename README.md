@@ -92,7 +92,7 @@ Stop workspace processes and use a clean terminal. Run `bash uninstall.sh` to pr
 - [Source pins](revisions.txt), [upstream audit](docs/sources.tsv), [patch manifest](patches/series.tsv) and [maintainer notes](docs/maintenance.md)
 - [Real-time probes](docs/realtime.md), [Qt and SIP](docs/qt.md) and [separate robotics overlays](extended/README.md)
 
-The included packages keep their own licenses, see [THIRD_PARTY.md](THIRD_PARTY.md). The files apple-arm64.patch, configuration-test.txt and cross-build.txt are kept from the start of the project and are not used. `src/` already contains all changes listed in the patch manifest.
+The files apple-arm64.patch, configuration-test.txt and cross-build.txt are kept from the start of the project and are not used. `src/` already contains all changes listed in the patch manifest.
 
 ## Guides
 
@@ -106,3 +106,9 @@ The included packages keep their own licenses, see [THIRD_PARTY.md](THIRD_PARTY.
 | [Devices](extended/devices/README.md) | Point clouds, serial ports, joysticks |
 | [Cameras](extended/rendering/README.md) | Simulated cameras, depth cameras, rendered lidar |
 | [Development log](DEVELOPMENT_STATUS.md) | Every failure found so far and its cause |
+
+## License
+
+Copyright 2026 Apple ROS contributors. The scripts, checks and guides of this project use the [Apache License 2.0](LICENSE). The included packages and the patches for them keep the licenses of their projects, see [THIRD_PARTY.md](THIRD_PARTY.md).
+
+This is an independent project. It is not made or endorsed by Apple, Open Robotics or the ROS project.
