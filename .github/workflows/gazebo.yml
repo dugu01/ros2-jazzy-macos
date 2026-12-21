@@ -1,0 +1,110 @@
+name: Build Gazebo and the robot tools
+# Several jobs one after the other, because one job has a time limit. Each continues where the one before stopped.
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Run of "Make the installer" with a finished core
+        required: true
+      state_run:
+        description: Earlier run of this workflow to continue. Empty starts from the beginning
+        default: ''
+      minutes:
+        description: Building time of each job
+        default: '280'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 355
+    strategy:
+      max-parallel: 1
+      fail-fast: true
+      matrix:
+        part: [1, 2, 3]
+    env:
+      BUILD_TYPE: Release
+      DEVELOPER_DIR: /Library/Developer/CommandLineTools
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      STATE_RUN: ${{ matrix.part == 1 && inputs.state_run || github.run_id }}
+      FIRST: ${{ matrix.part == 1 && inputs.state_run == '' }}
+      BUILD_RUN: ${{ inputs.build_run }}
+      MINUTES: ${{ inputs.minutes }}
+    steps:
+      - name: Is there anything left to do
+        id: left
+        run: |
+          done=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/artifacts?name=gazebo" --jq .total_count)
+          echo "work=$([ "$done" = 0 ] && echo yes || echo no)" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+        if: steps.left.outputs.work == 'yes'
+      - name: Copy the source to its final folder
+        if: steps.left.outputs.work == 'yes'
+        run: |
+          # The build does not use Xcode, and the room is needed.
+          sudo rm -rf /Applications/Xcode*.app ~/Library/Android; df -h /
+          sudo mkdir -p /opt/ros/jazzy && sudo chown "$USER" /opt/ros/jazzy
+          git archive HEAD | tar -x -C /opt/ros/jazzy
+      - name: Install the tools and libraries
+        if: steps.left.outputs.work == 'yes'
+        run: bash /opt/ros/jazzy/bootstrap.sh
+      - name: Put the core and the earlier progress in place
+        if: steps.left.outputs.work == 'yes'
+        run: |
+          zstd="/opt/ros/jazzy/.pixi/envs/default/bin/zstd"
+          gh run download "$BUILD_RUN" -n build -D core
+          "$zstd" -dc core/build.tar.zst | tar -xf - -C /opt/ros/jazzy install; rm -r core
+          if [ "$FIRST" != true ]; then
+            gh run download "$STATE_RUN" -n state -D state
+            "$zstd" -dc state/state.tar.zst | tar -xf - -C /opt/ros/jazzy; rm -r state
+            git archive HEAD extended | tar -x -C /opt/ros/jazzy   # scripts corrected since then
+          fi
+          df -h /
+      - name: Build
+        if: steps.left.outputs.work == 'yes'
+        id: build
+        run: |
+          code=0; python3 checks/limit.py "$MINUTES" bash /opt/ros/jazzy/extended/setup.sh || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"; df -h /; du -sh /opt/ros/jazzy/extended/* | sort -h | tail -12
+          if [ $code != 0 ] && [ $code != 75 ]; then
+            tail -n 60 "$(ls -t /opt/ros/jazzy/extended/log/steps/setup-*.log | head -1)"
+          fi
+      - name: Keep the progress
+        if: ${{ !cancelled() && steps.build.outputs.code != '' }}
+        run: |
+          cd /opt/ros/jazzy
+          tar -cf - extended | .pixi/envs/default/bin/zstd -q -T0 -3 -o "$RUNNER_TEMP/state.tar.zst"
+          ls -lh "$RUNNER_TEMP/state.tar.zst"; cp extended/log/steps/setup-*.log "$RUNNER_TEMP/"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.build.outputs.code != '' }}
+        with:
+          name: state
+          path: ${{ runner.temp }}/state.tar.zst
+          compression-level: 0
+          retention-days: 14
+          overwrite: true
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.build.outputs.code != '' }}
+        with:
+          name: logs-${{ matrix.part }}
+          path: ${{ runner.temp }}/setup-*.log
+          retention-days: 14
+      - name: Finished
+        if: steps.build.outputs.code == '0'
+        run: ls /opt/ros/jazzy/extended/.cache/steps > "$RUNNER_TEMP/finished.txt"
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.code == '0'
+        with:
+          name: gazebo
+          path: ${{ runner.temp }}/finished.txt
+          retention-days: 14
+      - name: Result
+        if: ${{ !cancelled() && steps.build.outputs.code != '' }}
+        env:
+          CODE: ${{ steps.build.outputs.code }}
+          PART: ${{ matrix.part }}
+        run: |
+          case $CODE in 0) echo 'Everything is built' ;; 75) [ "$PART" -lt 3 ] ;; *) exit 1 ;; esac
