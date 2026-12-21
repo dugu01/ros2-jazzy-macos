@@ -1,5 +1,6 @@
 #!/bin/bash
 # Build and test either the ROS overlay or the independent Gazebo collection.
+# RUN_TESTS=0 only builds.
 set -eo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(dirname "$here")"
@@ -76,6 +77,7 @@ colcon build --base-paths src --merge-install --continue-on-error --parallel-wor
     "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/opt/local;/usr/local;/opt/miniconda3" \
     "-DCMAKE_INSTALL_RPATH=$rpath" \
     -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON "${extra_args[@]}" 2>&1 | tee "$report/build.log" || status=1
+if [[ ${RUN_TESTS:-1} == 0 ]]; then exit "$status"; fi
 if [[ ${1:-ros} == harmonic && -f build/sdformat14/sdf/1.11/root.xsd ]]; then
   XML_CATALOG_FILES="$(python "$here/sdf_catalog.py")"
   export XML_CATALOG_FILES

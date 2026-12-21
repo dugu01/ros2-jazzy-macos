@@ -305,9 +305,13 @@ class Office(Scout):
         self.wait(reset.service_is_ready, 10, 'Discovering global localization')
         begin, attempts, travel = self.clock, 0, len(self.actual)
         good = bad = seen = 0
+        spread_at = begin
         while good < 8:
-            if not attempts or bad >= 15:
+            # Spread again after 15 wrong matches in a row, or when the particles have not
+            # gathered into one position within 100 s, which happens in this symmetric office.
+            if not attempts or bad >= 15 or self.clock - spread_at > 100:
                 attempts += 1
+                spread_at = self.clock
                 future = reset.call_async(Empty.Request())
                 self.wait(future.done, 10, f'Spreading particles over the map, attempt {attempts}')
                 good = bad = 0

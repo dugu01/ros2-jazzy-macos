@@ -29,6 +29,10 @@ All ROS and Gazebo rows have unmeasured runtime performance on this port. Source
 
 [Community macOS work](https://github.com/idesign0/ros2_macOS/tree/jazzy) and [RoboStack Jazzy patches](https://github.com/RoboStack/robostack/tree/6380a6b670c6ac6432f08dfefadc8b880a05b2ff/distros/jazzy/patch) provide useful comparisons for native builds, MPPI compiler flags, GLUT, Python module linkage and Qt. The navigation overlay incorporates RoboStack’s costmap changes. See the attribution in its README. Review the release, target architecture and proposed feature changes before reuse.
 
+## Build everything
+
+With the [core](../README.md) built, `bash extended/setup.sh` downloads and builds all parts in the right order and `bash extended/test.sh` tests them. The following sections cover the single tools behind them.
+
 ## Reproduction
 
 Run from the project root in a clean shell after provisioning the core Pixi environment. No system install command is included. The ROS mode also requires the core underlay. The following light checks leave the release locks unchanged.

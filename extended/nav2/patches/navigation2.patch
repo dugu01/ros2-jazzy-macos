@@ -1408,10 +1408,38 @@ index 421a00f..33bfabf 100644
  
    bool createPath(
 diff --git a/nav2_waypoint_follower/test/test_task_executors.cpp b/nav2_waypoint_follower/test/test_task_executors.cpp
-index 87d1b2b..81b408a 100644
 --- a/nav2_waypoint_follower/test/test_task_executors.cpp
 +++ b/nav2_waypoint_follower/test/test_task_executors.cpp
-@@ -114,7 +114,6 @@ TEST(WaypointFollowerTest, PhotoAtWaypoint)
+@@ -20,6 +20,12 @@
+ #include <utility>
+ #include <thread>
+ 
++#ifdef __APPLE__
++#include <mach/mach.h>
++#include <mach/thread_policy.h>
++#include <pthread.h>
++#endif
++
+ #include "gtest/gtest.h"
+ #include "rclcpp/rclcpp.hpp"
+ #include "nav2_util/lifecycle_node.hpp"
+@@ -38,6 +44,15 @@
+ 
+ TEST(WaypointFollowerTest, WaitAtWaypoint)
+ {
++#ifdef __APPLE__
++  // macOS may end a sleep up to 10 ms late to save power, which is the whole tolerance below.
++  // Ask for the strictest timer tier for this thread.
++  thread_latency_qos_policy_data_t policy{LATENCY_QOS_TIER_0};
++  ASSERT_EQ(
++    KERN_SUCCESS, thread_policy_set(
++      pthread_mach_thread_np(pthread_self()), THREAD_LATENCY_QOS_POLICY,
++      reinterpret_cast<thread_policy_t>(&policy), THREAD_LATENCY_QOS_POLICY_COUNT));
++#endif
+   auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("testWaypointNode");
+ 
+   node->declare_parameter("WAW.waypoint_pause_duration", 50);
+@@ -114,7 +129,6 @@
    pub->on_activate();
    std::condition_variable cv;
    std::mutex mtx;
@@ -1419,7 +1447,7 @@ index 87d1b2b..81b408a 100644
    bool data_published = false;
    auto publish_message =
      [&]() -> void
-@@ -134,10 +133,9 @@ TEST(WaypointFollowerTest, PhotoAtWaypoint)
+@@ -134,10 +148,9 @@
        }
        pub->publish(std::move(msg));
        rclcpp::spin_some(node->shared_from_this()->get_node_base_interface());
@@ -1431,7 +1459,7 @@ index 87d1b2b..81b408a 100644
      };
  
    std::unique_ptr<nav2_waypoint_follower::PhotoAtWaypoint> paw(
-@@ -150,7 +148,10 @@ TEST(WaypointFollowerTest, PhotoAtWaypoint)
+@@ -150,7 +163,10 @@
    EXPECT_FALSE(paw->processAtWaypoint(pose, 0));
  
    std::thread t1(publish_message);
@@ -1443,3 +1471,34 @@ index 87d1b2b..81b408a 100644
    // has image now, since we force waiting until image is published
    EXPECT_TRUE(paw->processAtWaypoint(pose, 0));
    t1.join();
+diff --git a/nav2_smoother/test/CMakeLists.txt b/nav2_smoother/test/CMakeLists.txt
+--- a/nav2_smoother/test/CMakeLists.txt
++++ b/nav2_smoother/test/CMakeLists.txt
+@@ -1,11 +1,20 @@
+-ament_add_gtest(test_smoother_server
+-  test_smoother_server.cpp
+-)
++# The test replaces pluginlib's createUniqueInstance for its dummy smoother. On Linux the
++# library calls that replacement. On macOS the library keeps its own copy of the template
++# hidden inside it, so the test compiles the server itself and calls the replacement too.
++if(APPLE)
++  ament_add_gtest(test_smoother_server
++    test_smoother_server.cpp
++    ${PROJECT_SOURCE_DIR}/src/nav2_smoother.cpp
++  )
++else()
++  ament_add_gtest(test_smoother_server
++    test_smoother_server.cpp
++  )
++  target_link_libraries(test_smoother_server
++    ${library_name}
++  )
++endif()
+ 
+-target_link_libraries(test_smoother_server
+-  ${library_name}
+-)
+-
+ ament_target_dependencies(test_smoother_server
+   ${dependencies}
+ )

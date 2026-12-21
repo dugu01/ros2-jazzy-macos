@@ -7,15 +7,15 @@ Build the [core](../../README.md) and fetch the [overlay sources](../README.md) 
 ```bash
 PIXI_CACHE_DIR="$PWD/.cache/pixi" .tools/pixi install --locked --manifest-path extended/control/pixi.toml
 .pixi/envs/default/bin/python -m pip install --only-binary=:all: --no-deps --require-hashes --target extended/control/.python -r extended/control/requirements.txt
-bash extended/control/build.sh
 bash extended/control/build.sh sdformat
+bash extended/control/build.sh
 bash extended/control/build.sh gazebo
 bash extended/control/test.sh
 bash extended/control/drive.sh
 bash extended/control/drive.sh --gazebo
 ```
 
-`build.sh` and `test.sh` accept package names. `JOBS` sets the number of compiler processes, 3 by default. The build stops if less than 2 GB is free. `CTEST_ARGS=--rerun-failed` repeats failed tests only. The tests use domain 78 and the robot uses 77.
+`build.sh` and `test.sh` accept package names. `JOBS` sets the number of compiler processes, 3 by default. The build stops if less than 2 GB is free. `ONLY_FAILED=1` repeats failed tests only. The tests use domain 78 and the robot uses 77.
 
 To use the packages in your own terminal, start Bash and run `source extended/control/env.sh`.
 

@@ -1,8 +1,9 @@
 #!/bin/bash
-# Run the tests of the built packages, or of the packages named. CTEST_ARGS adds options such as --rerun-failed.
+# Run the tests of the built packages, or of the packages named. ONLY_FAILED=1 repeats failed tests only.
 # nav2_system_tests drives a TurtleBot in Gazebo, so run nothing else next to it.
 set -eo pipefail
 source "$(dirname "$0")/env.sh"
+source "$root/extended/ctest.sh"
 export ROS_DOMAIN_ID="${NAV2_TEST_DOMAIN:-84}"
 [[ $# -gt 0 ]] || set -- ros_gz_image ros_gz_sim robot_localization tf_transformations nav2_minimal_tb3_sim nav2_minimal_tb4_description \
   nav2_minimal_tb4_sim nav2_collision_monitor nav2_constrained_smoother opennav_docking_core opennav_docking opennav_docking_bt \
@@ -22,7 +23,6 @@ for pkg in "$@"; do
     continue
   fi
   [[ -f build/$pkg/CTestTestfile.cmake ]] || { echo "$pkg is not built" >&2; failed=1; continue; }
-  # shellcheck disable=SC2086
-  ctest --test-dir "build/$pkg" -j1 --timeout 300 --output-on-failure $CTEST_ARGS || failed=1
+  run_ctest "build/$pkg" --timeout 300 || failed=1
 done
 exit "$failed"

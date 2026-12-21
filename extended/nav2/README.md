@@ -24,7 +24,7 @@ bash extended/nav2/drive.sh
 bash extended/nav2/reset.sh
 ```
 
-`gazebo.sh` replaces three libraries of the installed Gazebo, see below. The laser of the simulated TurtleBot is rendered, so prepare the [rendered sensors](../rendering/README.md) before the tests. `build.sh` and `test.sh` accept package names. `JOBS` and `WORKERS` set the number of compiler processes and of packages at a time, 2 each by default. The build stops if less than 1 GB is free. `CTEST_ARGS=--rerun-failed` repeats failed tests only. `nav2_system_tests` drives a robot in Gazebo, so run nothing next to it.
+`gazebo.sh` replaces three libraries of the installed Gazebo, see below. The laser of the simulated TurtleBot is rendered, so prepare the [rendered sensors](../rendering/README.md) before the tests. `build.sh` and `test.sh` accept package names. `JOBS` and `WORKERS` set the number of compiler processes and of packages at a time, 2 each by default. The build stops if less than 1 GB is free. `ONLY_FAILED=1` repeats failed tests only. `nav2_system_tests` drives a robot in Gazebo, so run nothing next to it.
 
 To start the TurtleBot 3 with the launch file of Nav2 and the RViz panels, start Bash and run:
 

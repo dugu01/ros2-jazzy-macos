@@ -1,5 +1,6 @@
 #!/bin/bash
 # Use the pinned standalone Harmonic installation. No second Gazebo checkout.
+# RUN_TESTS=0 only builds.
 set -eo pipefail
 cd "$(dirname "$0")/../.."
 prefix="$PWD/extended/harmonic/install"
@@ -37,6 +38,7 @@ colcon --log-base log/bridge-build build --base-paths src --merge-install --para
   "-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/opt/local;/usr/local;/opt/miniconda3" \
   "-DCMAKE_INSTALL_RPATH=$PWD/install/lib;$root/install/lib;$prefix/lib;$CONDA_PREFIX/lib;$support/lib" \
   -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON
+[[ ${RUN_TESTS:-1} != 0 ]] || exit 0
 source install/local_setup.bash
 export HOME="$PWD/.cache/bridge-test-home" ROS_HOME="$PWD/.cache/bridge-test-home/.ros"
 mkdir -p "$ROS_HOME"

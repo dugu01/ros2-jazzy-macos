@@ -2,7 +2,9 @@ argcomplete==3.9.1
 ast_serialize==0.13.1
 attrs==26.1.0
 catkin-pkg==1.1.1
+certifi==2026.11.20
 cffi==2.1.1
+charset-normalizer==3.5.3
 clang-format==18.1.8
 colcon-argcomplete==0.3.3
 colcon-bash==0.5.0
@@ -37,6 +39,7 @@ docutils==0.23.1
 empy==3.3.4
 flake8==7.5.0
 fonttools==4.69.1
+idna==3.22
 importlib_metadata==10.2.0
 iniconfig==2.3.1
 jsonschema==4.26.0
@@ -72,14 +75,17 @@ pytest-timeout==2.4.0
 python-dateutil==4.0.0
 PyYAML==6.0.5
 referencing==0.37.0
+requests==2.34.2
 rosdep==0.27.0
 rosdistro==1.1.0
 rospkg==1.6.3
 rpds-py==2026.9.1
+semver==3.2.2
 snowballstemmer==3.2.1
 typeguard==2.13.3
 typing_extensions==4.16.0
 tzdata==2026.6
+urllib3==2.8.1
 vcstool==0.3.0
 zipp==4.1.2
 pyqtgraph==0.13.7

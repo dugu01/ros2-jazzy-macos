@@ -1,5 +1,6 @@
 #!/bin/bash
 # Build the pinned gz-physics sources again in a private prefix with DART.
+# RUN_TESTS=0 only builds.
 set -eo pipefail
 cd "$(dirname "$0")/../.."
 if [[ $(uname -s) != Darwin || $(uname -m) != arm64 || $PWD == *" "* ]]; then
@@ -45,4 +46,4 @@ cmake -S "$prepared" -B . -G Ninja \
 cmake --build . --parallel "$CMAKE_BUILD_PARALLEL_LEVEL"
 cmake --install .
 python "$here/dart/register.py"
-ctest --output-on-failure -j1 --output-junit physics.xml
+[[ ${RUN_TESTS:-1} == 0 ]] || ctest --output-on-failure -j1 --output-junit physics.xml

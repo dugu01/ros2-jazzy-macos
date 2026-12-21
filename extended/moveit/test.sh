@@ -1,7 +1,8 @@
 #!/bin/bash
-# Run the tests of the built MoveIt packages, or of the packages named. CTEST_ARGS adds options such as --rerun-failed.
+# Run the tests of the built MoveIt packages, or of the packages named. ONLY_FAILED=1 repeats failed tests only.
 set -eo pipefail
 source "$(dirname "$0")/env.sh"
+source "$root/extended/ctest.sh"
 export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST ROS_DOMAIN_ID="${MOVEIT_TEST_DOMAIN:-80}"
 if [[ $# == 0 ]]; then
   set -- random_numbers geometric_shapes srdfdom ompl ruckig stomp warehouse_ros_sqlite xacro launch_param_builder \
@@ -21,7 +22,6 @@ for pkg in "$@"; do
   fi
   [[ -f build/$pkg/CTestTestfile.cmake ]] || continue
   echo "== $pkg"
-  # shellcheck disable=SC2086
-  ctest --test-dir "build/$pkg" -j1 --timeout 300 --output-on-failure $CTEST_ARGS || failed=1
+  run_ctest "build/$pkg" --timeout 300 || failed=1
 done
 exit "$failed"

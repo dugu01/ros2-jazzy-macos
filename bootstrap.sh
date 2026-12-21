@@ -2,7 +2,7 @@
 # Bootstrap on a native Apple Silicon Mac. Keep tools and caches inside the checkout.
 set -eo pipefail
 cd "$(dirname "$0")"
-[[ $(uname -s) == Darwin && $(uname -m) == arm64 && $(sysctl -in sysctl.proc_translated) != 1 ]]
+[[ $(uname -s) == Darwin && $(uname -m) == arm64 && $(/usr/sbin/sysctl -in sysctl.proc_translated) != 1 ]]
 [[ $(sw_vers -productVersion | cut -d. -f1) -ge 14 ]] || { echo "Requires macOS 14+" >&2; exit 2; }
 [[ "$PWD" != *" "* ]] || { echo "Use a path without spaces." >&2; exit 2; }
 xcrun --find clang

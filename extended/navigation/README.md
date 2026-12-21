@@ -85,7 +85,7 @@ bash extended/navigation/bigmap.sh
 
 - `map` drives 150 m through all rooms with SLAM Toolbox, closes loops and saves the map and the pose graph. The map is compared with the real walls. `--no-loops` turns loop closing off.
 - `graph` loads the saved pose graph, starts from a rough pose and drives on with SLAM Toolbox in localization mode.
-- `relocate` starts AMCL without a pose, and later carries the robot away twice. The laser match detects this and AMCL searches the whole map.
+- `relocate` starts AMCL without a pose, and later carries the robot away twice. The laser match detects this and AMCL searches the whole map. The particles are spread again after 15 wrong matches in a row, or when they have not gathered into one position within 100 s.
 - `patrol` drives between random places among the people. With 30 minutes or more it also fails if a process grows by more than 10 MB. `--seed` repeats the order of the places, `--no-people` leaves the people out.
 - `bigmap.sh` serves, plans on and saves a map of 4000 x 4000 cells.
 

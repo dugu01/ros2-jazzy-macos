@@ -11,7 +11,7 @@ bash extended/moveit/test.sh
 bash extended/moveit/arm.sh
 ```
 
-`build.sh` and `test.sh` accept package names. `JOBS` sets the number of compiler processes, 3 by default. The build stops if less than 1 GB is free. `CTEST_ARGS=--rerun-failed` repeats failed tests only. The tests use domain 80 and the arm uses 79.
+`build.sh` and `test.sh` accept package names. `JOBS` sets the number of compiler processes, 3 by default. The build stops if less than 1 GB is free. `ONLY_FAILED=1` repeats failed tests only. The tests use domain 80 and the arm uses 79.
 
 To open the upstream demo with RViz, start Bash and run:
 

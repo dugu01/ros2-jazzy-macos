@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Run CTest on each installed Harmonic package, accounting for the whole manifest."""
+"""Run CTest on each installed Harmonic package, accounting for the whole manifest.
+
+ONLY_FAILED=1 repeats failed tests only.
+"""
 import csv
 from datetime import datetime, timezone
 import os
@@ -17,6 +20,28 @@ PREFIX = HERE.parent / ".pixi/envs/default"
 EXTRA = HERE / "support/.pixi/envs/default"
 
 
+def ruby_tests():
+    """Give two Ruby tests of gz-math the random numbers of Apple's C++ library, as upstream does for the C++ tests.
+
+    The values were calculated separately with the generator and distribution of the standard library.
+    """
+    build = WS / "build/gz-math7"
+    commands = build / "src/ruby/CTestTestfile.cmake"
+    if not commands.is_file():
+        return
+    text = commands.read_text()
+    for name, old, new in [("Rand", "i == 11", "i == 15"),
+                           ("GaussMarkovProcess", "gmp.Value() + 3.99148", "gmp.Value() + 4.927867")]:
+        source = WS / f"src/gz-math/src/ruby/{name}_TEST.rb"
+        test = source.read_text()
+        if test.count(old) != 1:
+            raise ValueError(f"Unexpected content of {source}")
+        copy = build / f"src/ruby/{name}_TEST.rb"
+        copy.write_text(test.replace(old, new))
+        text = text.replace(f'"{source}"', f'"{copy}"')
+    commands.write_text(text)
+
+
 def main():
     if (platform.system(), platform.machine()) != ("Darwin", "arm64"):
         sys.exit("A native arm64 Mac is required.")
@@ -30,6 +55,7 @@ def main():
         PKG_CONFIG_PATH=f"{install}/lib/pkgconfig:{PREFIX}/lib/pkgconfig:{EXTRA}/lib/pkgconfig",
         PYTHONNOUSERSITE="1", CMAKE_BUILD_PARALLEL_LEVEL="1", CTEST_PARALLEL_LEVEL="1",
     )
+    ruby_tests()
     if (WS / 'build/sdformat14/sdf/1.11/root.xsd').is_file():
         environment['XML_CATALOG_FILES'] = str(prepare())
     environment.update(
@@ -60,11 +86,20 @@ def main():
                 print(name, state)
                 incomplete = True
                 continue
+            last = build / "Testing/Temporary"
+            again = []
+            if os.environ.get("ONLY_FAILED") == "1" and (last / "LastTest.log").is_file():
+                failures = last / "LastTestsFailed.log"
+                if not failures.is_file() or not failures.stat().st_size:
+                    writer.writerow([name, "passed before", "-", "-", "-", "-"])
+                    print(name, "passed before", flush=True)
+                    continue
+                again = ["--rerun-failed"]
             junit = reports / f"{name}.xml"
             with (reports / f"{name}.log").open("w") as log:
                 status = subprocess.run(
                     [str(PREFIX / "bin/ctest"), "--test-dir", str(build), "-j1",
-                     "--output-on-failure", "--output-junit", str(junit)],
+                     "--output-on-failure", "--output-junit", str(junit), *again],
                     env=environment, cwd=WS, stdout=log, stderr=subprocess.STDOUT,
                 ).returncode
             attrs = ET.parse(junit).getroot().attrib if junit.exists() else {}

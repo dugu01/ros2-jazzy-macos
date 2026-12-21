@@ -54,7 +54,22 @@ bash checks/test.sh
 bash -c 'source checks/env.sh; colcon list --base-paths src macos/drivers macos/tests --names-only >results/discovered.txt && python checks/audit.py'
 ```
 
+The RViz and rqt tests open windows and need an unlocked screen. Start the tests while you are logged in at the screen. The script keeps the display awake until it ends. `ONLY_FAILED=1 bash checks/test.sh` repeats only the failed tests.
+
 For an incremental repair append `--packages-select PACKAGE_NAME` to the compile command. Use `--packages-up-to PACKAGE_NAME` when prerequisites also need to be rebuilt. Preserve colcon logs between attempts. Use the [integration guide](docs/integration.md) for runtime, performance and two-machine checks. The default camera fixture generates frames. Physical cameras and remote machines require separate validation.
+
+### Add Gazebo, navigation, arms and sensors
+
+With the core built, two scripts do the rest. Each step of `setup.sh` is described in its own guide under [extended](extended/README.md).
+
+```bash
+bash extended/setup.sh
+bash extended/test.sh
+```
+
+`setup.sh` downloads the pinned libraries and sources and builds everything in the right order. If a step fails, read the log it names and run the same command again. Finished steps are skipped.
+
+`test.sh` runs the package tests and then the simulated robots, one after the other. It takes hours, and the robots drive in real time, so leave the Mac alone and connected to power. One step opens Gazebo's window. `bash extended/test.sh nav2` repeats the steps whose name begins with nav2.
 
 ## Uninstall
 

@@ -10,7 +10,7 @@ bash extended/devices/test.sh
 bash extended/devices/check.sh
 ```
 
-`build.sh` fetches the missing sources. `build.sh` and `test.sh` accept package names. `JOBS` sets the number of compiler processes, 3 by default. The build stops if less than 1 GB is free. `CTEST_ARGS=--rerun-failed` repeats failed tests only. The tests use domain 81 and the check uses 83.
+`build.sh` fetches the missing sources. `build.sh` and `test.sh` accept package names. `JOBS` sets the number of compiler processes, 3 by default. The build stops if less than 1 GB is free. `ONLY_FAILED=1` repeats failed tests only. The tests use domain 81 and the check uses 83.
 
 ## Use
 

@@ -16,3 +16,9 @@ if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR AND BUILD_TESTING AND
     "${_fuel_headers}/gtest" SYMBOLIC)
   include_directories(BEFORE "${_fuel_headers}")
 endif()
+
+# The Ruby of the support prefix would otherwise be combined with the headers of
+# the old Ruby framework in the macOS SDK, which do not compile as C++.
+if(PROJECT_NAME MATCHES "^gz-math")
+  set(CMAKE_FIND_FRAMEWORK LAST)
+endif()

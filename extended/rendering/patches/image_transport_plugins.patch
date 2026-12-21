@@ -1,3 +1,34 @@
+diff --git a/compressed_image_transport/CMakeLists.txt b/compressed_image_transport/CMakeLists.txt
+--- a/compressed_image_transport/CMakeLists.txt
++++ b/compressed_image_transport/CMakeLists.txt
+@@ -54,6 +54,8 @@
+ 
+ if(BUILD_TESTING)
+   find_package(ament_lint_auto REQUIRED)
++  # Headers named .h are C++ too
++  set(ament_cmake_cppcheck_LANGUAGE "c++")
+   ament_lint_auto_find_test_dependencies()
+ endif()
+ 
+diff --git a/zstd_image_transport/src/zlib_cpp.cpp b/zstd_image_transport/src/zlib_cpp.cpp
+--- a/zstd_image_transport/src/zlib_cpp.cpp
++++ b/zstd_image_transport/src/zlib_cpp.cpp
+@@ -112,6 +112,7 @@
+     std::size_t out_size = MAX_CHUNK_SIZE - zs_.avail_out;
+     std::shared_ptr<DataBlock> out_data = AllocateData(out_size);
+     // Copy and add to output data list.
++    // cppcheck-suppress uninitvar  // zlib fills the buffer
+     memcpy(out_data->ptr, out_buffer, out_size);
+     out_data_list.push_back(std::move(out_data));
+   } while (zs_.avail_out == 0);
+@@ -158,6 +159,7 @@
+     std::size_t out_size = MAX_CHUNK_SIZE - zs_.avail_out;
+     // Allocate outcome buffer.
+     std::shared_ptr<DataBlock> out_data = AllocateData(out_size);
++    // cppcheck-suppress uninitvar  // zlib fills the buffer
+     memcpy(out_data->ptr, out_buffer, out_size);
+     out_data_list.push_back(std::move(out_data));
+   } while (zs_.avail_out == 0);
 diff --git a/theora_image_transport/CMakeLists.txt b/theora_image_transport/CMakeLists.txt
 index 654b83f..96354d4 100644
 --- a/theora_image_transport/CMakeLists.txt

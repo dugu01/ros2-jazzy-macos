@@ -393,3 +393,40 @@ Nine sensors are compared with a calculated scene. All 35 checks pass on both mi
 | Robot saw the box in the wrong place | The depth camera of the TurtleBot 3 was 11 cm too high in the simulation, on every system |
 
 Not tested: physical cameras, lens distortion, video recording and timing of large scenes.
+
+## 2026-12-21 Installation from scratch and one full test run
+
+A new clone was installed with only the written instructions and tested once in full, on the same M3 MacBook Air with 8 GB. The 370 core packages built in 48 minutes without a failure. Of 48,001 core cases 66 failed. Of the 47 steps in `extended/test.sh` 6 failed. After that only failed tests and those touched by a fix were repeated, so there is no second full run. The state after the repeats is given below.
+
+`extended/setup.sh` and `extended/test.sh` are new. They build and test everything on top of the core in the right order and continue where they stopped. `ONLY_FAILED=1` repeats failed tests only.
+
+The installation showed gaps that an existing folder hides:
+
+| Failure | Cause |
+| --- | --- |
+| gz-math did not compile | CMake took Ruby headers of macOS that do not match the Ruby in use |
+| Two Ruby tests of gz-math | They expect the random numbers of the Linux library. The macOS values were calculated separately |
+| ros2_control did not build | It needs `sdformat_urdf`, which was built after it |
+| cv_bridge missing | It was in no build order |
+| camera_calibration did not start | `semver` was not installed. Its tests also need `requests`. Both are locked now |
+
+Failed tests:
+
+| Failure | Cause |
+| --- | --- |
+| 2 timer tests of rcl | The system clock of macOS counts in microseconds, so two readings can be equal. The tests now wait for the next step |
+| 30 RViz picture tests | The screen was locked. `checks/test.sh` now keeps the display awake |
+| showimage on Cyclone | Not ready before the deadline during the full run, as on 2026-12-19. 5 of 5 repeats passed. No change |
+| Endurance laps and one office drive | Goal sent before bt_navigator had a position. The drives now wait half a simulated second |
+| Office relocation, on the repeat | A search whose particles never gathered was not started again. 9 of 9 searches succeeded afterwards |
+| Nav2 smoother server, 9 cases | The test replaces a pluginlib function. On macOS the library calls its own hidden copy, so the test now compiles the server itself. This had failed before without being noticed |
+| UDP driver | The test wrote two bytes past its buffer and crashed in 6 of 16 runs. Fixed, checked with Apple's guard allocator and 12 repeats |
+| Behaviour tree timeout, waypoint pause | macOS ended waits up to 10 ms late. Failed in 73 of 224 and 6 of 57 repeats. The timer thread of BehaviorTree.CPP and the waypoint test now ask for the strictest timer tier, about 2 ms |
+
+State after the repeats: the core reports 47,839 cases, 219 skipped, without an error or failure. Its 99 runtime checks pass except the two Apple leaks checks, which stay inconclusive. In `extended/test.sh` one test still fails, `test_monocular` of camera_calibration. Its circle grid gives an error of 4.13 with OpenCV 4.13 where the test allows 4. OpenCV 4.6, the version of Ubuntu 24.04, gives 3.87 on the same Mac, so this is a difference between OpenCV versions. The limit was not changed, and the step stays red.
+
+Timed waits of ordinary threads can still end up to 10 ms late on macOS, including timers of rclcpp. Control threads avoid this with `configure_sched_fifo`, see [extended/control](extended/control/README.md).
+
+Seen while reading the code, not changed and not seen failing: `UdpSocket::asyncSend` of the UDP driver keeps a reference to a buffer that the sender node may already have released if the system cannot send at once.
+
+Not tested: a second Mac, other macOS versions and physical hardware.

@@ -247,7 +247,11 @@ def main():
         if args.action == "fetch":
             src.mkdir(parents=True, exist_ok=True)
         require(src.is_dir() and not src.is_symlink(), f"Expected source directory {src}")
-        extra = {p.name for p in src.iterdir()} - set(locked) - {".DS_Store"}
+        known = set(locked) | {".DS_Store"}
+        if not args.harmonic:
+            # devices/fetch.sh puts its repositories beside the others.
+            known |= set(yaml.safe_load((HERE / "devices/devices.repos").read_text())["repositories"])
+        extra = {p.name for p in src.iterdir()} - known
         require(not extra, f"Unexpected entries in src: {sorted(extra)}")
         for name, source in locked.items():
             verify_source(src, name, source, tags[name], args.action == "fetch")

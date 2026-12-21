@@ -395,3 +395,15 @@
 +  std::vector<uint8_t> data(60000, 1);
 +  EXPECT_EQ(sender.send(data), data.size());
 +}
+--- a/udp_driver/test/test_udp_driver_nodes.cpp
++++ b/udp_driver/test/test_udp_driver_nodes.cpp
+@@ -97,7 +97,8 @@
+         // push back each byte to the byte vector
+         message.data.resize((count + 1) * 2);
+         for (int i = 0; i <= count; i++) {
+-          std::memcpy(&message.data[i * 2], &i, sizeof(i));
++          const auto value = static_cast<uint16_t>(i);
++          std::memcpy(&message.data[i * 2], &value, sizeof(value));
+         }
+         pub->publish(message);
+         if (count++ == 9) {

@@ -301,6 +301,10 @@ class Scout:
             self.transition(name, Transition.TRANSITION_ACTIVATE)
         self.wait(lambda: self.obstacles > 0, 15, 'Checking live lidar obstacles on global costmap')
         self.wait(self.client.server_is_ready, 12, 'Waiting for NavigateToPose')
+        # A goal sent at once can find bt_navigator's clock just before its first buffered
+        # transform, and Nav2 then aborts it: "Initial robot pose is not available".
+        ready = self.clock
+        self.wait(lambda: self.clock >= ready + 0.5, 10, 'Letting bt_navigator collect transforms')
 
     def launch_nav(self, cancel):
         tree = HERE / 'scout.xml'

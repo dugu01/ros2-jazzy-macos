@@ -12,7 +12,7 @@ for name in "$@"; do
   suffix=:$name
   fix=
   case $name in
-    behaviortree_cpp) repo=behaviortree_cpp_v4; suffix= ;;
+    behaviortree_cpp) repo=behaviortree_cpp_v4; suffix=; fix=bt-timer ;;
     nav_2d_msgs|nav_2d_utils) suffix=:nav2_dwb_controller/$name ;;
     nav2_controller) fix="controller-sqrt controller-arrival" ;;
     nav2_regulated_pure_pursuit_controller) fix=rpp-arrival ;;

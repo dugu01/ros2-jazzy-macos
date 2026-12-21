@@ -1,0 +1,52 @@
+--- a/include/behaviortree_cpp/utils/timer_queue.h
++++ b/include/behaviortree_cpp/utils/timer_queue.h
+@@ -16,6 +16,12 @@
+ 
+ namespace details
+ {
++#ifdef __APPLE__
++// macOS may end a timed wait up to 10 ms late to save power. This asks for the
++// strictest timer tier for the calling thread, about 2 ms.
++void requestPreciseTimers();
++#endif
++
+ class Semaphore
+ {
+ public:
+@@ -195,6 +201,9 @@
+ private:
+   void run()
+   {
++#ifdef __APPLE__
++    details::requestPreciseTimers();
++#endif
+     while(!m_finish.load())
+     {
+       auto end = calcWaitTime();
+--- a/src/decorators/timeout_node.cpp
++++ b/src/decorators/timeout_node.cpp
+@@ -14,8 +14,24 @@
+ 
+ #include <memory>
+ 
++#ifdef __APPLE__
++#include <mach/mach.h>
++#include <mach/thread_policy.h>
++#include <pthread.h>
++#endif
++
+ namespace BT
+ {
++#ifdef __APPLE__
++void details::requestPreciseTimers()
++{
++  thread_latency_qos_policy_data_t policy{ LATENCY_QOS_TIER_0 };
++  thread_policy_set(pthread_mach_thread_np(pthread_self()), THREAD_LATENCY_QOS_POLICY,
++                    reinterpret_cast<thread_policy_t>(&policy),
++                    THREAD_LATENCY_QOS_POLICY_COUNT);
++}
++#endif
++
+ 
+ NodeStatus TimeoutNode::tick()
+ {

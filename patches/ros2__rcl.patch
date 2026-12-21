@@ -243,7 +243,7 @@ index 503bdfd5..6c500637 100644
  using osrf_testing_tools_cpp::memory_tools::on_unexpected_malloc;
  using osrf_testing_tools_cpp::memory_tools::on_unexpected_realloc;
 diff --git a/rcl/test/rcl/test_timer.cpp b/rcl/test/rcl/test_timer.cpp
-index 8384e43d..ee512589 100644
+index 8384e43d..7d320d93 100644
 --- a/rcl/test/rcl/test_timer.cpp
 +++ b/rcl/test/rcl/test_timer.cpp
 @@ -23,7 +23,7 @@
@@ -255,7 +255,43 @@ index 8384e43d..ee512589 100644
  
  class TestTimerFixture : public ::testing::Test
  {
-@@ -991,6 +991,11 @@ TEST_F(TestPreInitTimer, test_timer_call) {
+@@ -67,6 +67,19 @@ public:
+   }
+ };
+ 
++// The macOS system clock advances in steps of 1 microsecond, so two readings in a row are
++// often equal. Tests that need system time to have passed since a timer was created wait
++// for the next step, as it always has on Linux with its nanosecond clock.
++static void wait_for_system_clock_step(rcl_clock_t * clock)
++{
++  rcl_time_point_value_t start = 0;
++  ASSERT_EQ(RCL_RET_OK, rcl_clock_get_now(clock, &start)) << rcl_get_error_string().str;
++  rcl_time_point_value_t now = start;
++  while (now == start) {
++    ASSERT_EQ(RCL_RET_OK, rcl_clock_get_now(clock, &now)) << rcl_get_error_string().str;
++  }
++}
++
+ static uint8_t times_called = 0;
+ static void callback_function(rcl_timer_t * timer, int64_t last_call)
+ {
+@@ -671,6 +684,7 @@ TEST_F(TestTimerFixture, test_system_time_to_ros_time) {
+     EXPECT_EQ(RCL_RET_OK, rcl_timer_fini(&timer)) << rcl_get_error_string().str;
+   });
+ 
++  wait_for_system_clock_step(&clock);
+   int64_t time_until_pre = 0;
+   ASSERT_EQ(RCL_RET_OK, rcl_timer_get_time_until_next_call(&timer, &time_until_pre)) <<
+     rcl_get_error_string().str;
+@@ -871,6 +885,7 @@ TEST_F(TestTimerFixture, test_on_schedule_change_callback_clock_change) {
+     EXPECT_EQ(RCL_RET_OK, rcl_timer_fini(&timer)) << rcl_get_error_string().str;
+   });
+ 
++  wait_for_system_clock_step(&clock);
+   times_rescheduled = 0;
+   ASSERT_EQ(
+     RCL_RET_OK, rcl_timer_set_on_schedule_change_callback(
+@@ -991,6 +1006,11 @@ TEST_F(TestPreInitTimer, test_timer_call) {
    EXPECT_EQ(RCL_S_TO_NS(1), old_period);
    ASSERT_EQ(RCL_RET_OK, rcl_timer_call(&timer)) << rcl_get_error_string().str;
    EXPECT_EQ(times_called, 4);

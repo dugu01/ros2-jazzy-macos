@@ -16,12 +16,13 @@ Follow the steps for the [other Nav2 packages](../nav2/README.md) up to `build.s
 PIXI_CACHE_DIR="$PWD/.cache/pixi" .tools/pixi install --locked --manifest-path extended/rendering/pixi.toml
 .pixi/envs/default/bin/python -m pip install --only-binary=:all: --no-deps --require-hashes --target extended/rendering/.python -r extended/rendering/requirements.txt
 bash extended/rendering/build.sh
+bash extended/rendering/test.sh
 bash extended/rendering/check.sh
 bash extended/rendering/drive.sh
 bash extended/rendering/window.sh
 ```
 
-`build.sh` accepts the steps `ogre`, `gazebo` and `ros`. `JOBS` sets the number of compiler processes, 2 by default. The step `gazebo` replaces gz-rendering in the installed Gazebo.
+`build.sh` accepts the steps `ogre`, `gazebo` and `ros`. `test.sh` accepts `rendering`, `sensors` and package names, and `ONLY_FAILED=1` repeats failed tests only. The tests of `camera_calibration` download 42 MB of images from download.ros.org into `/tmp`. One of them, `test_monocular`, fails with OpenCV 4.13: the circle grid gives an error of 4.13 where the test allows 4. With OpenCV 4.6, the version of Ubuntu 24.04, the same images on the same Mac give 3.87. `JOBS` sets the number of compiler processes, 2 by default. The step `gazebo` replaces gz-rendering in the installed Gazebo.
 
 `window.sh` opens a world in Gazebo's standard window, `shapes.sdf` if none is given. Gazebo cannot run its server and its window in one process on macOS, so the script starts both. For your own programs, start Bash and run `source extended/rendering/env.sh`.
 
