@@ -54,9 +54,17 @@ gazebo() {
   for s in bash zsh; do clean /bin/$s -c "source /opt/ros/jazzy/setup.$s && gz sim --versions && ros2 pkg prefix ros_gz_bridge && ros2 pkg prefix nav2_bringup && ros2 pkg prefix moveit_ros_move_group" || return 1; done
   echo 'gz sim --versions; echo "ROS_DISTRO=[$ROS_DISTRO]"' | clean /bin/zsh -l | tee "$work/window.txt"; grep -q '^8\.' "$work/window.txt" || return 1
   ros 'python3 -c "import gz.sim8, gz.transport13, gz.msgs10.clock_pb2; print(gz.sim8.__file__)"' || return 1
-  ros 'gz sim -s -r shapes.sdf & sim=$!
+  # A program that does not end is a failure too: report what is left and what Gazebo said.
+  ros 'gz sim -v 3 -s -r shapes.sdf > server.txt 2>&1 & sim=$!
     "$(ros2 pkg prefix ros_gz_bridge)/lib/ros_gz_bridge/parameter_bridge" "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock" & bridge=$!
-    perl -e "alarm 60; exec @ARGV" ros2 topic echo --once /clock; code=$?; kill -INT $sim $bridge; wait; exit $code'
+    perl -e "alarm 60; exec @ARGV" ros2 topic echo --once /clock; code=$?; kill -INT $sim $bridge
+    for i in $(seq 20); do sleep 1; kill -0 $sim 2>/dev/null || kill -0 $bridge 2>/dev/null || break; done
+    if kill -0 $sim 2>/dev/null || kill -0 $bridge 2>/dev/null; then
+      echo "Still running after 20 seconds:"; ps -o pid,stat,etime,command -p $sim,$bridge; code=1
+      sample $sim 3 -file sample.txt > /dev/null 2>&1 && grep -m30 -E "Thread|\+" sample.txt
+      kill -KILL $sim $bridge
+    fi
+    wait; [[ $code == 0 ]] || { tail -30 server.txt; pgrep -fl "gz sim|ros2|_ros2_daemon"; ros2 daemon status; }; exit $code'
 }
 gazebo_window() {
   # "gz sim" starts the server and the window together. Closing one ends the other.
