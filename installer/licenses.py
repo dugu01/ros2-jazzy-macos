@@ -16,6 +16,8 @@ import sys
 import xml.etree.ElementTree as ET
 
 ROOT = Path(sys.argv[1]).resolve()
+# The project, with its own license. ROOT may be an installation without it.
+PROJECT = Path(__file__).resolve().parents[1]
 ROBOTS = '--robots' in sys.argv
 BASE = ROOT / 'extended' if ROBOTS else ROOT
 PREFIXES = sorted(BASE.glob('*/.pixi/envs/default')) if ROBOTS else [ROOT / '.pixi/envs/default']
@@ -141,8 +143,8 @@ def main():
         table.writerow(('kind', 'name', 'version', 'license', 'source', 'license_files'))
         table.writerows(rows)
     for name in ('LICENSE', 'THIRD_PARTY.md'):
-        shutil.copyfile(ROOT / name, OUT / name)
-    shutil.copytree(ROOT / 'licenses', OUT / 'adapted-changes')
+        shutil.copyfile(PROJECT / name, OUT / name)
+    shutil.copytree(PROJECT / 'licenses', OUT / 'adapted-changes')
     print(len(rows), 'entries,', len(missing), 'libraries without a license text')
     for item in missing:
         print('NO TEXT', item)
