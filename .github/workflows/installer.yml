@@ -17,7 +17,7 @@ on:
         description: Run whose finished installer is only tried again
         default: ''
       only:
-        description: With installer_run, try only the steps whose names match this pattern
+        description: Try only the steps whose names match this pattern
         default: ''
       gazebo_run:
         description: Finished run of "Build Gazebo and the robot tools". Empty makes an installer without them

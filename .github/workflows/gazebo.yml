@@ -9,6 +9,9 @@ on:
       state_run:
         description: Earlier run of this workflow to continue. Empty starts from the beginning
         default: ''
+      repeat:
+        description: Finished steps of state_run to build again, such as nav2
+        default: ''
       minutes:
         description: Building time of each job
         default: '280'
@@ -33,6 +36,7 @@ jobs:
       FIRST: ${{ matrix.part == 1 && inputs.state_run == '' }}
       BUILD_RUN: ${{ inputs.build_run }}
       MINUTES: ${{ inputs.minutes }}
+      REPEAT: ${{ matrix.part == 1 && inputs.repeat || '' }}
     steps:
       - name: Is there anything left to do
         id: left

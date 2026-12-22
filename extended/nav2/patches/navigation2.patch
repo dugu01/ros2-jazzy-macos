@@ -682,6 +682,26 @@ index 10b2efd..0be6fd0 100644
    ament_find_gtest()
    add_subdirectory(test)
  endif()
+diff --git a/nav2_graceful_controller/src/graceful_controller.cpp b/nav2_graceful_controller/src/graceful_controller.cpp
+--- a/nav2_graceful_controller/src/graceful_controller.cpp
++++ b/nav2_graceful_controller/src/graceful_controller.cpp
+@@ -160,8 +160,14 @@
+   // Compute distance to goal as the path's integrated distance to account for path curvatures
+   double dist_to_goal = nav2_util::geometry_utils::calculate_path_length(transformed_plan);
+ 
+-  // If we've reached the XY goal tolerance, just rotate
+-  if (dist_to_goal < goal_dist_tolerance_ || goal_reached_) {
++  // If we've reached the XY goal tolerance, just rotate.
++  // The goal checker measures straight from the robot to the goal, so do the same here. The length of the
++  // path alone starts at the nearest point of the path and could be short while the robot is beside the
++  // end of the path: it would then turn in place forever without reaching the goal. Like Nav2 after #6192.
++  const auto & goal_position = transformed_plan.poses.back().pose.position;
++  if (goal_reached_ || (dist_to_goal < goal_dist_tolerance_ &&
++    std::hypot(goal_position.x, goal_position.y) < goal_dist_tolerance_))
++  {
+     goal_reached_ = true;
+     double angle_to_goal = tf2::getYaw(transformed_plan.poses.back().pose.orientation);
+     // Check for collisions between our current pose and goal pose
 diff --git a/nav2_mppi_controller/CMakeLists.txt b/nav2_mppi_controller/CMakeLists.txt
 index 391923e..7c53579 100644
 --- a/nav2_mppi_controller/CMakeLists.txt

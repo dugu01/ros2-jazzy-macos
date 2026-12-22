@@ -2,7 +2,12 @@
 # Run extended/setup.sh for the GitHub build. After a failure, list every compiler error and try the
 # later steps that do not need the failed one, so that one run shows as much as possible.
 cd /opt/ros/jazzy || exit 1
-bash extended/setup.sh && exit
+# REPEAT names finished steps to build again, such as nav2 after a change of its patch. Then the rest as usual.
+if [[ -n ${REPEAT:-} ]]; then
+  bash extended/setup.sh $REPEAT && bash extended/setup.sh && exit
+else
+  bash extended/setup.sh && exit
+fi
 steps=extended/.cache/steps
 first=$(grep -l FAILED $steps/setup-* | head -1); first=${first##*/setup-}
 errors() {
