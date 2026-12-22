@@ -58,6 +58,10 @@ def main():
     extended = ROOT / 'extended'
     own = [p for p in (ROOT / 'install', extended / 'install', *sorted(extended.glob('*/install'))) if p.is_dir()]
     folders = own + [ROOT / '.pixi/envs/default', *sorted(extended.glob('*/.pixi/envs/default')), *sorted(extended.glob('*/.python'))]
+    # Python loads modules only from these. The other libraries bring their own Python, which ROS does not use.
+    importable = own + [ROOT / '.pixi/envs/default', *sorted(extended.glob('*/.python')), extended / '.cache/python']
+    # The Ruby modules of Gazebo are loaded by the Ruby of the support libraries.
+    ruby = extended / 'support/.pixi/envs/default/bin'
     for path in (p for folder in folders for p in folder.rglob('*')):
         if path.is_symlink():
             if not path.exists():
@@ -85,7 +89,7 @@ def main():
     for path, valid, refs, rpaths, oldest in results:
         name = path.relative_to(ROOT)
         built_for = re.search(r'\.cpython-(\d+)', path.name)
-        if built_for and built_for[1] != python:
+        if built_for and built_for[1] != python and any(p in path.parents for p in importable):
             problems.append(f'made for Python {built_for[1]}: {name}')
         if not valid:
             problems.append(f'no arm64 code: {name}')
@@ -103,6 +107,8 @@ def main():
                         lost['search path comes from the program'] += 1
                     else:
                         problems.append(f'missing library {ref}: {name}')
+            elif ref.startswith('@executable_path/') and path.suffix == '.bundle' and (ruby / ref[len('@executable_path/'):]).exists():
+                continue
             elif not place(ref, path).exists() or not str(place(ref, path).resolve()).startswith(str(ROOT)):
                 problems.append(f'missing or foreign library {ref}: {name}')
         for r in rpaths:

@@ -50,6 +50,7 @@ grep -rlE --include='*.pc' --include='*.cmake' '/opt/ros/jazzy/build/[^/]+/[^/]+
   echo "Correcting ${f#"$target"/}"
   sed -i '' -E 's#/opt/ros/jazzy/build/[^/]+/[^/;" ]+_install#/opt/ros/jazzy/install#g' "$f"
 done
+rm -rf "$target/.pixi/envs/default/etc/conda/test-files"; /usr/bin/python3 -I "$here/sdk_paths.py" "$target/install"
 echo "$version" > "$target/.installed-by-pkg"
 app="$work/core/Applications/ROS 2 Jazzy.app"
 osacompile -o "$app" "$here/launcher.applescript"
@@ -68,6 +69,9 @@ if [[ -d $root/extended/install ]]; then
   done
   cp -R "$root/extended/installer-licenses" "$target/extended/licenses"
   cp -R "$here/license-texts/." "$target/extended/licenses/libraries/"
+  # Tests of the libraries of others, and paths into the SDK of the Command Line Tools, which Xcode keeps elsewhere.
+  rm -rf "$target"/extended/*/.pixi/envs/default/etc/conda/test-files
+  /usr/bin/python3 -I "$here/sdk_paths.py" "$target/extended"
   cp "$here/robots/environment.sh" "$target/extended/"; ln -s ros2 "$target/bin/gz"
   finish robots
 else

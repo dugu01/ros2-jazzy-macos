@@ -70,7 +70,7 @@ prepare_robots() {
   local part; mkdir -p "$work/robots/extended/.cache"; cp -R "$project"/{activate.sh,checks,extended,macos} "$work/robots/"
   ln -s /opt/ros/jazzy/install "$work/robots/install"; ln -s /opt/ros/jazzy/.pixi "$work/robots/.pixi"
   (cd /opt/ros/jazzy/extended && ls -d install */install */.python */.pixi .cache/python) | while read -r part; do
-    ln -s "/opt/ros/jazzy/extended/$part" "$work/robots/extended/$part" || return 1
+    mkdir -p "$work/robots/extended/$(dirname "$part")" && ln -s "/opt/ros/jazzy/extended/$part" "$work/robots/extended/$part" || return 1
   done
 }
 owner() { [[ $(stat -f %Su:%Sg /opt/ros/jazzy/install /opt/ros/jazzy/setup.bash | sort -u) == root:wheel ]] && [[ -z $(find /opt/ros/jazzy ! -type l -perm +022 | head -1) ]]; }
@@ -151,7 +151,7 @@ fi
 if [[ -n $robots ]]; then
   step 'Gazebo connected to ROS' gazebo
   step 'Gazebo window' gazebo_window
-  prepare_robots
+  step 'Copy of the project for the robots' prepare_robots
   step 'Robot with lidar over the bridge' robot SCOUT_ENGINE=dart SCOUT_ROBOT=1 bash extended/workflow/run.sh
   step 'Mapping and navigation' robot bash extended/navigation/route.sh --mapping --detour
   step 'Motors in Gazebo' robot bash extended/control/drive.sh --gazebo
