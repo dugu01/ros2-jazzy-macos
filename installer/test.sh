@@ -2,11 +2,15 @@
 # Installs the package on this Mac, tries it like a new user and removes it again.
 # Needs sudo without a password, so it is meant for the Macs of GitHub.
 # Usage: test.sh FILE.pkg. PARTIAL=1 is for a package with only some of the ROS packages.
+# ONLY=PATTERN runs only the steps whose names match it, such as ONLY='TurtleBot|Gazebo window'.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd); project=$(dirname "$here"); package=$1; work=$(mktemp -d "${RUNNER_TEMP:-/tmp}/try.XXXXXX")
 work=$(cd "$work" && pwd -P); failed=()
 step() {
   local name=$1; shift
+  # ONLY=PATTERN tries again only the steps whose names match, with what they need.
+  case $name in Install|'Copy of the project for the robots'|Uninstall) ;; *)
+    if [[ -n ${ONLY:-} && ! $name =~ $ONLY ]]; then echo "SKIP $name"; return; fi;; esac
   echo "::group::$name"; if "$@"; then echo "::endgroup::"; echo "PASS $name"; else echo "::endgroup::"; echo "FAIL $name"; failed+=("$name"); fi
 }
 # A terminal as a new user has it, without Homebrew or settings of the build.
@@ -56,11 +60,20 @@ gazebo() {
 }
 gazebo_window() {
   # "gz sim" starts the server and the window together. Closing one ends the other.
-  ros 'gz sim -v 3 shapes.sdf > gazebo.txt 2>&1 & sim=$!
-    for i in $(seq 40); do sleep 1; gz service -l 2>/dev/null | grep -q ^/gui/ && break; done
-    pgrep -fl "^gz sim"; screencapture -x gazebo.png; gz service -l | grep /gui/ | head; kill -INT $sim; wait $sim; tail -40 gazebo.txt
-    sleep 1; ! pgrep -f "^gz sim" && [[ $i -lt 40 ]]'
-  local code=$?; mkdir -p "$project/logs"; cp "$work/gazebo.png" "$work/gazebo.txt" "$project/logs/"; return $code
+  # Gazebo saves the picture of its 3D view itself: a scene drawn with many colors, not an empty view.
+  ros 'mkdir -p shots; gz sim -v 4 shapes.sdf > gazebo.txt 2>&1 & sim=$!
+    for i in $(seq 60); do sleep 1; gz service -l 2>/dev/null | grep -q ^/gui/screenshot && break; done
+    sleep 10; pgrep -fl "^gz sim"
+    gz service -s /gui/screenshot --reqtype gz.msgs.StringMsg --reptype gz.msgs.Boolean --timeout 5000 --req "data: \"$PWD/shots\""
+    for j in $(seq 20); do sleep 1; ls shots/*.png > /dev/null 2>&1 && break; done; sleep 1
+    screencapture -x gazebo.png; kill -INT $sim; wait $sim; grep -iE "error|Saved image|render" gazebo.txt | tail -20
+    sleep 1; ! pgrep -f "^gz sim" && [[ $i -lt 60 ]] && cp shots/*.png scene.png && sips -s format bmp scene.png --out scene.bmp > /dev/null &&
+    python3 -c "
+import sys
+data = open(\"scene.bmp\", \"rb\").read(); start = int.from_bytes(data[10:14], \"little\")
+colors = {data[k:k + 3] for k in range(start, len(data) - 3, 3 * 97)}
+print(\"Gazebo view:\", len(data) // 1024, \"KB,\", len(colors), \"colors\"); sys.exit(len(colors) < 20)"'
+  local code=$?; mkdir -p "$project/logs"; cp "$work"/{gazebo.png,gazebo.txt,scene.png} "$project/logs/" 2>/dev/null; return $code
 }
 robot() {
   # The simulated robots of the project, with the installed programs: robot [NAME=VALUE...] COMMAND...
@@ -146,7 +159,7 @@ if [[ -z ${PARTIAL:-} ]]; then
   step 'Talker and listener' ros 'cd copy && python checks/messages.py'
   step 'Communication checks' ros 'cd copy && python tests/integration.py'
   step 'Windows' ros 'cd copy && python tests/integration.py --rmw rmw_fastrtps_cpp --cases turtle rviz rqt'
-  echo '::group::Screen of this Mac'; screen; echo '::endgroup::'
+  [[ -n ${ONLY:-} ]] || { echo '::group::Screen of this Mac'; screen; echo '::endgroup::'; }
 fi
 if [[ -n $robots ]]; then
   step 'Gazebo connected to ROS' gazebo

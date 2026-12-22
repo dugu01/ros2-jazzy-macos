@@ -16,6 +16,9 @@ on:
       installer_run:
         description: Run whose finished installer is only tried again
         default: ''
+      only:
+        description: With installer_run, try only the steps whose names match this pattern
+        default: ''
       gazebo_run:
         description: Finished run of "Build Gazebo and the robot tools". Empty makes an installer without them
         default: ''
@@ -154,6 +157,7 @@ jobs:
       - name: Install, use and remove it
         env:
           PARTIAL: ${{ inputs.packages && '1' || '' }}
+          ONLY: ${{ inputs.only }}
         run: shasum -a 256 -c ros2-jazzy-*.sha256 && bash installer/test.sh ros2-jazzy-*.pkg
       - uses: actions/upload-artifact@v4
         if: always()

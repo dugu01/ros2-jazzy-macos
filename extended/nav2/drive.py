@@ -61,9 +61,7 @@ def graph(path):
 def parameters(path):
     """Add all plugins to the parameters that Nav2 comes with."""
     p = yaml.safe_load(Path(share('nav2_bringup'), 'params', 'nav2_params.yaml').read_text())
-    tests = Path(__file__).resolve().parents[1] / 'control/generated/navigation2/nav2_system_tests'
-    dwb = yaml.safe_load((tests / 'src/system/nav2_system_params.yaml').read_text())
-    dwb = dwb['controller_server']['ros__parameters']['FollowPath']
+    dwb = yaml.safe_load(Path(__file__).with_name('dwb.yaml').read_text())
     dwb['xy_goal_tolerance'] = REACH
     planner = p['planner_server']['ros__parameters']
     lattice = Path(share('nav2_smac_planner'), 'sample_primitives/5cm_resolution/0.5m_turning_radius/diff/output.json')
