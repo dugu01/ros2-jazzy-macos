@@ -90,10 +90,12 @@ jobs:
           path: ${{ runner.temp }}/*.log
           retention-days: 14
       - name: Finished
-        if: steps.build.outputs.code == '0'
+        # An empty value equals '0' in these comparisons, so test the step that sets it first.
+        if: steps.left.outputs.work == 'yes' && steps.build.outputs.code == '0'
         run: ls /opt/ros/jazzy/extended/.cache/steps > "$RUNNER_TEMP/finished.txt"
       - uses: actions/upload-artifact@v4
-        if: steps.build.outputs.code == '0'
+        # An empty value equals '0' in these comparisons, so test the step that sets it first.
+        if: steps.left.outputs.work == 'yes' && steps.build.outputs.code == '0'
         with:
           name: gazebo
           path: ${{ runner.temp }}/finished.txt
