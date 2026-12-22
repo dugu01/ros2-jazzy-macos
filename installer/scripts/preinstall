@@ -7,5 +7,11 @@ if [[ -L $root || ! -f $root/.installed-by-pkg ]]; then
   echo "$root exists and was not made by this installer. Move it away first." >&2
   exit 1
 fi
+# The ROS 2 daemon is a cache that "ros2" starts again when it needs it. One left running on the files that
+# are replaced here would no longer answer, and "ros2 topic echo" would wait for ever.
+daemon="^/opt/ros/jazzy/\.pixi/envs/default/bin/python -c from ros2cli\.daemon\.daemonize "
+pkill -f "$daemon" || true
+for _ in 1 2 3 4 5; do pgrep -f "$daemon" > /dev/null || break; sleep 1; done
+pkill -KILL -f "$daemon" || true
 # Gazebo and the robot tools fit only the ROS they came with. The installer adds them again if they are selected.
 rm -rf "$root/install" "$root/.pixi" "$root/licenses" "$root/extended" "$root/bin"

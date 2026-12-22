@@ -55,7 +55,8 @@ gazebo() {
   echo 'gz sim --versions; echo "ROS_DISTRO=[$ROS_DISTRO]"' | clean /bin/zsh -l | tee "$work/window.txt"; grep -q '^8\.' "$work/window.txt" || return 1
   ros 'python3 -c "import gz.sim8, gz.transport13, gz.msgs10.clock_pb2; print(gz.sim8.__file__)"' || return 1
   # A program that does not end is a failure too: report what is left and what Gazebo said.
-  ros 'gz sim -v 3 -s -r shapes.sdf > server.txt 2>&1 & sim=$!
+  # With job control the programs get Ctrl-C like in a terminal, instead of ignoring it as background programs.
+  ros 'set -m; gz sim -v 3 -s -r shapes.sdf > server.txt 2>&1 & sim=$!
     "$(ros2 pkg prefix ros_gz_bridge)/lib/ros_gz_bridge/parameter_bridge" "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock" & bridge=$!
     perl -e "alarm 60; exec @ARGV" ros2 topic echo --once /clock; code=$?; kill -INT $sim $bridge
     for i in $(seq 20); do sleep 1; kill -0 $sim 2>/dev/null || kill -0 $bridge 2>/dev/null || break; done
