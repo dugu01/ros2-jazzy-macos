@@ -1,22 +1,30 @@
 # ROS 2 Jazzy on Apple silicon
 
-Builds ROS 2 Jazzy, RViz, rqt and Gazebo Harmonic from source for Macs with Apple silicon, without Docker or a virtual machine. Navigation, motor control, MoveIt, device drivers and simulated cameras can be added on top.
+ROS 2 Jazzy, RViz, rqt and Gazebo Harmonic for Macs with Apple silicon, without Docker or a virtual machine, with navigation, motor control, MoveIt, device drivers and simulated cameras. Install it without compiling, or build it from source.
 
-**Development preview.** Everything was tested in simulation on one Mac. The core alone was also built and installed on Macs of GitHub. Nothing has been tested with a physical robot or device. The [release notes](RELEASE_NOTES.md) give the test results and known problems.
+**Development preview.** Everything was tested in simulation. The build from source was tested on a MacBook Air, the installer on the virtual Macs of GitHub with macOS 15 and 26. Nothing has been tested with a physical robot or device. The [release notes](RELEASE_NOTES.md) give the test results and known problems.
 
 ![Scout and the wall seen by its lidar, in RViz](extended/workflow/scout.png)
 
 ## Install without compiling
 
-The installer contains ROS 2 Jazzy, RViz and rqt. Gazebo, navigation, motor control, MoveIt, device drivers and cameras are not in it and need the [build from source](#build-from-source).
+The installer contains ROS 2 Jazzy, RViz and rqt. A choice in it, selected by default, adds Gazebo and the robot tools:
 
-It needs a Mac with Apple silicon, macOS 14 or newer and about 4 GB of free storage. macOS 14 was not tested.
+- Gazebo Harmonic with DART physics, connected to ROS with ros_gz_bridge
+- mapping and navigation with SLAM Toolbox and Nav2
+- motor control with ros2_control
+- arm planning with MoveIt
+- drivers for point clouds, serial ports, UDP and joysticks
+- simulated cameras, depth cameras and lidar
 
-1. Download `ros2-jazzy-0.1.1-macos-arm64.pkg` from the [release](https://github.com/dugu01/ros2-jazzy-macos/releases/tag/v0.1.1) and open it.
+It needs a Mac with Apple silicon, macOS 14 or newer and about 8 GB of free storage. It takes 5.7 GB in `/opt/ros/jazzy`, 3 GB without Gazebo. A graphics chip is not needed: Gazebo and RViz also draw on the virtual Macs of GitHub. macOS 14 was not tested.
+
+1. Download `ros2-jazzy-0.2.0-macos-arm64.pkg` from the [release](https://github.com/dugu01/ros2-jazzy-macos/releases/tag/v0.2.0) and open it.
 2. The installer is not signed, so macOS may block it. Then open System Settings, Privacy & Security, scroll down and click Open Anyway.
-3. Open ROS 2 Jazzy from Applications. It offers a terminal with ROS ready, or RViz.
+3. Under Installation Type, keep or remove the tick at Gazebo and the robot tools.
+4. Open ROS 2 Jazzy from Applications. It offers a terminal with ROS ready, RViz and, if installed, Gazebo.
 
-In any other terminal, load ROS first. Without this, the shell reports `command not found: ros2`.
+`ros2`, `rviz2`, `rqt`, `colcon` and `gz` work in every new terminal. To use the other ROS programs and your own packages in a terminal, load ROS first:
 
 ```sh
 source /opt/ros/jazzy/setup.zsh
@@ -24,6 +32,15 @@ ros2 run demo_nodes_cpp talker
 ```
 
 Use `setup.bash` in Bash. The first start of a program can take some seconds longer. To compile your own packages, install Apple's Command Line Tools with `xcode-select --install`.
+
+Gazebo opens its window with `gz sim shapes.sdf`. On a Mac, this command starts the simulation and the window together, and closing the window ends both. To connect Gazebo's clock to ROS, run in a second terminal:
+
+```sh
+source /opt/ros/jazzy/setup.zsh
+ros2 run ros_gz_bridge parameter_bridge '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock'
+```
+
+The [guides](#guides) show what the simulated robots do. Their scripts are made for a [build from source](#build-from-source).
 
 `turtle_teleop_key` reads the arrow keys in its terminal, so that terminal must be selected. With Stage Manager, drag the picture of the turtle window to the middle to see both.
 
@@ -33,7 +50,7 @@ To remove everything, run `sudo bash /opt/ros/jazzy/uninstall.sh`. Your own work
 
 ### Requirements
 
-- A Mac with Apple silicon and macOS 14 or newer. Everything was tested on macOS 27.3. On macOS 15.8 and 26.7 only the core was built and its communication checked. macOS 14 was not tested
+- A Mac with Apple silicon and macOS 14 or newer. Everything was built and tested on macOS 27.3. The Macs of GitHub built everything on macOS 15 and tested the installer on macOS 15 and 26. macOS 14 was not tested
 - Apple's Command Line Tools (`xcode-select --install`). Xcode is not needed
 - About 40 GB of free storage. Everything together took 21 GB after the tests
 - A folder without spaces in its path that iCloud Drive does not manage

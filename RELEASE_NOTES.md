@@ -1,5 +1,58 @@
 # Release notes
 
+## 0.2.0, development preview
+
+**The installer now also contains Gazebo and the robot tools.** A choice in the installer, selected by default, adds Gazebo Harmonic with DART physics and its connection to ROS, mapping and navigation with SLAM Toolbox and Nav2, ros2_control, MoveIt, drivers for point clouds, serial ports, UDP and joysticks, and simulated cameras. Nothing has to be compiled. The [README](README.md#install-without-compiling) describes the installation.
+
+**Not tested on hardware. No physical robot, motor, lidar, serial adapter or joystick has been connected. Do not use it for safety-critical control.**
+
+### Files
+
+| File | Content |
+| --- | --- |
+| `ros2-jazzy-0.2.0-macos-arm64.pkg` | The installer, 986 MB. It takes 5.7 GB in `/opt/ros/jazzy`, 3 GB without Gazebo |
+| `ros2-jazzy-0.2.0-library-sources-*.tar` | Sources of the included libraries whose licenses ask for them, 1.9 GB in two files. Not needed to use ROS |
+| `SHA256SUMS` | Checksums of all files |
+
+### New since 0.1.1
+
+- Gazebo and the robot tools as a choice of the installer. The app ROS 2 Jazzy can also open Gazebo.
+- `ros2`, `rviz2`, `rqt`, `colcon` and `gz` work in every new terminal, without loading ROS first.
+- `gz sim world.sdf` starts the simulation and its window together, as on Linux. Gazebo itself only allows them separately on macOS. Closing the window or pressing Control-C ends both.
+- Gazebo and RViz draw on Macs without a graphics chip, such as the virtual Macs of GitHub.
+
+### Corrected since 0.1.1
+
+- Installing over an earlier installation, or removing it, stops a running ROS 2 daemon of the old files first. Before, `ros2 topic echo` and similar commands could wait for ever afterwards.
+- Own packages that use the installed libraries build with Xcode as well as with the Command Line Tools.
+- The Graceful controller of Nav2 could turn on the spot near the goal until Nav2 gave up. It now does so only when the robot itself is within the goal tolerance, as in newer Nav2 versions.
+- MoveIt and the MPPI controller of Nav2 also build with the compiler of macOS 15.
+
+### Tests of the installer
+
+| | macOS 15 | macOS 26 |
+| --- | --- | --- |
+| Mac | Virtual, GitHub | Virtual, GitHub |
+| Installation with and without Gazebo, again over it, removal | Pass | Pass |
+| Paths and libraries of all installed files | Pass | Pass |
+| App, terminal, commands in a new terminal | Pass | Pass |
+| Own packages with Xcode and with the Command Line Tools | Pass | Pass |
+| All 33 communication checks, RViz, rqt and turtlesim | Pass | Pass |
+| Gazebo connected to ROS, its window and its 3D view | Pass | Pass |
+| Robot with lidar, mapping and navigation, motors in Gazebo | Pass | Pass |
+| MoveIt arm around an obstacle | Pass | Pass |
+| TurtleBot with all Nav2 planners, controllers, docking and routes | Pass | Pass |
+| Point clouds, serial, UDP, joysticks, simulated cameras and lidar | Pass | Pass |
+
+The first complete run found the problems corrected above. After each correction, the tests it touches were repeated. The installer was not tried on a Mac with a screen; the MacBook Air tested the build from source.
+
+### Known problems
+
+- The installer is not signed or notarized by Apple. macOS may ask for a permission in System Settings.
+- The scripts of the simulated robots in the guides are made for a build from source.
+- macOS 14 was not tested.
+- The known problems of 0.1.0 below still apply.
+
 ## 0.1.1, development preview
 
 **There is now an installer for ROS 2, RViz and rqt.** Nothing has to be compiled. The [README](README.md#install-without-compiling) describes the installation. Gazebo and the other additions still need a build from source.
