@@ -10,7 +10,8 @@ mkdir -p "$work/resources"
 finish() {
   # finish NAME PKGBUILD_OPTIONS...: make the package NAME from the files in $work/NAME
   local name=$1; shift
-  xattr -cr "$work/$name"
+  # -s: a link of the second part may point into the first part, so leave its target alone.
+  xattr -crs "$work/$name"
   if [[ -d $work/$name/Applications ]]; then codesign --force --sign - "$work/$name/Applications/"*.app; fi
   chmod -R u+rwX,go+rX,go-w "$work/$name"
   # Without this, macOS may install an app inside the package over a copy elsewhere on the disk.
@@ -66,6 +67,7 @@ if [[ -d $root/extended/install ]]; then
     mkdir -p "$target/extended/$(dirname "$part")"; cp -cR "$root/extended/$part" "$target/extended/$(dirname "$part")/"
   done
   cp -R "$root/extended/installer-licenses" "$target/extended/licenses"
+  cp -R "$here/license-texts/." "$target/extended/licenses/libraries/"
   cp "$here/robots/environment.sh" "$target/extended/"; ln -s ros2 "$target/bin/gz"
   finish robots
 else
